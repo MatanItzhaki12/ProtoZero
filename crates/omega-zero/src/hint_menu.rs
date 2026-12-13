@@ -45,6 +45,10 @@ pub struct HintState {
     pub qr: Option<Qr>,
     /// The phone's page, served while the menu is open.
     pub page: Option<PhonePage>,
+    /// Settings' page a phone pastes an API key on, served while PASTE KEY is open, and its
+    /// QR code.
+    pub key_page: Option<crate::hint_key_page::KeyPage>,
+    pub key_qr: Option<Qr>,
     pub answer: Answer,
     /// How far AI HINT's answer is scrolled, in lines.
     pub scroll: usize,
@@ -59,6 +63,8 @@ impl Default for HintState {
         HintState {
             hint: None,
             qr: None,
+            key_page: None,
+            key_qr: None,
             page: None,
             answer: Answer::None,
             scroll: 0,
@@ -109,7 +115,7 @@ impl App {
     }
 
     /// The phone can reach the handheld: it is on the Wi-Fi, or a test stands in for it.
-    fn phone_reachable(&self) -> bool {
+    pub(crate) fn phone_reachable(&self) -> bool {
         self.hint.address.is_some() || self.online()
     }
 
@@ -263,6 +269,7 @@ impl App {
 
     /// An answer come back, taken in each frame while it is asked.
     pub(crate) fn tick_hint(&mut self) {
+        self.tick_key_page();
         let Answer::Asking(provider, rx) = &self.hint.answer else {
             return;
         };

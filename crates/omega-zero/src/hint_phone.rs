@@ -4,7 +4,8 @@
 //! text, and no chat app's link takes a picture, so the phone fetches them from the handheld.
 //!
 //! The page is at a path no one could guess, on a port the system picks, and answers only while
-//! the QR code is up (or for [`OPEN_FOR`] at most): leaving the page stops it.
+//! the QR code is up (or for [`OPEN_FOR`] at most): leaving the page stops it. [`PhonePage::serve`]
+//! serves any such page; Settings' API key page (hint_key_page.rs) is one too.
 
 use std::fmt::Write as _;
 use std::io::{self, Read, Write};
@@ -33,21 +34,86 @@ pub fn lan_address() -> Option<IpAddr> {
     }
 }
 
-/// The page while it is served; dropping it stops the server.
+/// A page while it is served; dropping it stops the server.
 pub struct PhonePage {
     url: String,
     stop: Arc<AtomicBool>,
 }
 
+/// A request to a page, its path from the page's own address (`/` for the page itself).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Request {
+    pub post: bool,
+    pub path: String,
+    pub body: Vec<u8>,
+}
+
+/// What a page answers.
+pub struct Reply {
+    pub status: &'static str,
+    pub kind: &'static str,
+    pub body: Vec<u8>,
+}
+
+impl Reply {
+    pub fn html(body: String) -> Reply {
+        Reply {
+            status: "200 OK",
+            kind: "text/html; charset=utf-8",
+            body: body.into_bytes(),
+        }
+    }
+
+    pub fn png(body: Vec<u8>) -> Reply {
+        Reply {
+            status: "200 OK",
+            kind: "image/png",
+            body,
+        }
+    }
+
+    pub fn missing() -> Reply {
+        Reply {
+            status: "404 Not Found",
+            kind: "text/plain",
+            body: b"Not here".to_vec(),
+        }
+    }
+}
+
+/// The most a phone may send: a form's key and model, with room to spare.
+const BODY_MAX: usize = 4096;
+
 impl PhonePage {
-    /// Serves the page for `hint` at `ip`, on a thread of its own.
-    /// `picture` gives the screenshot as a PNG, taken on that thread before the first phone is
-    /// answered.
+    /// Serves Ask on Phone's page for `hint` at `ip`. `picture` gives the screenshot as a PNG,
+    /// taken on the page's thread before the first phone is answered.
     pub fn open(
         ip: IpAddr,
         hint: Hint,
         picture: impl FnOnce() -> Option<Vec<u8>> + Send + 'static,
     ) -> io::Result<PhonePage> {
+        PhonePage::serve(ip, "omega-hint-page", move || {
+            let png = picture();
+            let html = page(&hint, png.is_some());
+            move |request: &Request| match (request.path.as_str(), &png) {
+                ("/", _) => Reply::html(html.clone()),
+                ("/screen.png", Some(png)) => Reply::png(png.clone()),
+                _ => Reply::missing(),
+            }
+        })
+    }
+
+    /// Serves a page at `ip`, on a thread named `thread`, at a path no one could guess: `setup`
+    /// runs on that thread first and gives what answers each request there; any other path is
+    /// not found.
+    pub fn serve<F>(
+        ip: IpAddr,
+        thread: &str,
+        setup: impl FnOnce() -> F + Send + 'static,
+    ) -> io::Result<PhonePage>
+    where
+        F: FnMut(&Request) -> Reply,
+    {
         let listener = TcpListener::bind(SocketAddr::new(ip, 0))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
@@ -59,11 +125,10 @@ impl PhonePage {
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         std::thread::Builder::new()
-            .name("omega-hint-page".into())
+            .name(thread.into())
             .spawn(move || {
-                let png = picture();
-                let html = page(&hint, png.is_some());
-                serve(&listener, &token, &html, png.as_deref(), &stopped);
+                let mut reply = setup();
+                serve(&listener, &token, &mut reply, &stopped);
             })?;
         Ok(PhonePage { url, stop })
     }
@@ -92,61 +157,141 @@ fn token() -> String {
     format!("{:016x}", h.finish())
 }
 
-fn serve(listener: &TcpListener, token: &str, html: &str, png: Option<&[u8]>, stop: &AtomicBool) {
+fn serve(
+    listener: &TcpListener,
+    token: &str,
+    reply: &mut dyn FnMut(&Request) -> Reply,
+    stop: &AtomicBool,
+) {
     let until = Instant::now() + OPEN_FOR;
     while !stop.load(Ordering::Acquire) && Instant::now() < until {
         match listener.accept() {
             Ok((stream, _)) => {
-                if let Err(e) = answer(stream, token, html, png) {
-                    crate::log!("hint page: {e}");
+                if let Err(e) = answer(stream, token, reply) {
+                    crate::log!("phone page: {e}");
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
             Err(e) => {
-                crate::log!("hint page: {e}");
+                crate::log!("phone page: {e}");
                 std::thread::sleep(POLL);
             }
         }
     }
 }
 
-/// Answers one request: the page, its picture, or nothing for any other path.
-fn answer(mut stream: TcpStream, token: &str, html: &str, png: Option<&[u8]>) -> io::Result<()> {
+/// Answers one request: through `reply` under the page's path, not found anywhere else.
+fn answer(
+    mut stream: TcpStream,
+    token: &str,
+    reply: &mut dyn FnMut(&Request) -> Reply,
+) -> io::Result<()> {
     stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
-    let mut request = Vec::new();
-    let mut buf = [0u8; 1024];
-    while !request.windows(4).any(|w| w == b"\r\n\r\n") && request.len() < 8192 {
-        match stream.read(&mut buf)? {
-            0 => break,
-            n => request.extend_from_slice(&buf[..n]),
-        }
-    }
-    let request = String::from_utf8_lossy(&request);
-    let path = request
-        .strip_prefix("GET ")
-        .and_then(|rest| rest.split(' ').next())
-        .unwrap_or("");
-    let page_at = format!("/{token}/");
-    let picture_at = format!("/{token}/screen.png");
-    let (status, kind, body): (&str, &str, &[u8]) = match (path, png) {
-        (p, _) if p == page_at => ("200 OK", "text/html; charset=utf-8", html.as_bytes()),
-        (p, Some(png)) if p == picture_at => ("200 OK", "image/png", png),
-        _ => ("404 Not Found", "text/plain", b"Not here"),
+    let answer = match read_request(&mut stream)? {
+        Some(request) => match request.path.strip_prefix(&format!("/{token}")) {
+            Some(path) if path.starts_with('/') => reply(&Request {
+                path: path.to_string(),
+                ..request
+            }),
+            _ => Reply::missing(),
+        },
+        None => Reply::missing(),
     };
     write!(
         stream,
-        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nConnection: close\r\n\r\n",
-        body.len()
+        answer.status,
+        answer.kind,
+        answer.body.len()
     )?;
-    stream.write_all(body)?;
+    stream.write_all(&answer.body)?;
     stream.flush()
 }
 
+/// A GET or a POST, with a POST's body as long as its Content-Length says, up to
+/// [`BODY_MAX`]; none for anything else.
+fn read_request(stream: &mut TcpStream) -> io::Result<Option<Request>> {
+    let mut got = Vec::new();
+    let mut buf = [0u8; 1024];
+    let head_end = loop {
+        if let Some(at) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+            break at + 4;
+        }
+        if got.len() > 8192 {
+            return Ok(None);
+        }
+        match stream.read(&mut buf)? {
+            0 => return Ok(None),
+            n => got.extend_from_slice(&buf[..n]),
+        }
+    };
+    let head = String::from_utf8_lossy(&got[..head_end]).into_owned();
+    let mut words = head.split(' ');
+    let post = match words.next() {
+        Some("GET") => false,
+        Some("POST") => true,
+        _ => return Ok(None),
+    };
+    let path = words.next().unwrap_or("").to_string();
+    let length = head
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .find(|(name, _)| name.trim().eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, v)| v.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    if length > BODY_MAX {
+        return Ok(None);
+    }
+    let mut body = got[head_end..].to_vec();
+    while body.len() < length {
+        match stream.read(&mut buf)? {
+            0 => break,
+            n => body.extend_from_slice(&buf[..n]),
+        }
+    }
+    body.truncate(length);
+    Ok(Some(Request { post, path, body }))
+}
+
+/// A form's fields as a browser posts them, `name=value&...`, each decoded.
+pub fn form_fields(body: &[u8]) -> Vec<(String, String)> {
+    String::from_utf8_lossy(body)
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(name, value)| (decoded(name), decoded(value)))
+        .collect()
+}
+
+/// `text` as a form encodes it, a plus a space and `%XX` a byte, decoded.
+fn decoded(text: &str) -> String {
+    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let pair = bytes
+            .get(i + 1)
+            .copied()
+            .and_then(hex)
+            .zip(bytes.get(i + 2).copied().and_then(hex));
+        match (bytes[i], pair) {
+            (b'+', _) => out.push(b' '),
+            (b'%', Some((hi, lo))) => {
+                out.push(hi << 4 | lo);
+                i += 2;
+            }
+            (b, _) => out.push(b),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// `text` safe in HTML, in an element or an attribute.
-fn escaped(text: &str) -> String {
+pub(crate) fn escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -161,8 +306,8 @@ fn escaped(text: &str) -> String {
     out
 }
 
-/// The page: the game, the screenshot if there is one, the question, and the chat apps, `chat`
-/// first and larger. Each app's button copies the question before it opens the app.
+/// The page: the game, the screenshot if there is one, the question, and the chat apps. Each
+/// app's button copies the question before it opens the app.
 pub fn page(hint: &Hint, picture: bool) -> String {
     let question = hint.question(picture);
     let mut apps = String::new();
@@ -200,7 +345,8 @@ pub fn page(hint: &Hint, picture: bool) -> String {
     )
 }
 
-const STYLE: &str = "body{margin:0 auto;max-width:34rem;padding:1rem;font:16px/1.4 system-ui,\
+pub(crate) const STYLE: &str =
+    "body{margin:0 auto;max-width:34rem;padding:1rem;font:16px/1.4 system-ui,\
 sans-serif;background:#111;color:#eee}h1{font-size:1.3rem;margin:0}.system{margin:0 0 1rem;\
 color:#aaa}img{width:100%;image-rendering:pixelated;border-radius:.4rem}ol{padding-left:1.3rem}\
 textarea{box-sizing:border-box;width:100%;height:7rem;font:inherit;background:#222;color:#eee;\

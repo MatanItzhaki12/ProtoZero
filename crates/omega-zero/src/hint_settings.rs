@@ -2,15 +2,19 @@
 //! handheld, its API key and model, kept in `Config/ai_keys.ini`, a reminder that Gemini's API
 //! has a free tier.
 //!
-//! A key can be typed on the keyboard, which takes one as long as any service's, or written in
-//! the file from a computer: `gemini_key = ...`, `claude_key = ...` and so on, by the names
-//! [`Provider::key`] gives.
+//! A on API Key, on the Wi-Fi, opens PASTE KEY: a QR code for a page the handheld serves, where
+//! the key is pasted on a phone (hint_key_page.rs). Off the Wi-Fi it opens the keyboard, which
+//! takes a key as long as any service's. The file can be written from a computer too:
+//! `gemini_key = ...`, `claude_key = ...` and so on, by the names [`Provider::key`] gives.
 
 use omega_input::Btn;
 
-use crate::app::App;
+use crate::app::{App, Phase};
+use crate::hint::Qr;
 use crate::hint_ai::Provider;
-use crate::options::{OptionRow, Step};
+use crate::hint_key_page::KeyPage;
+use crate::nav::Dir;
+use crate::options::{OptionRow, OptionsPage, OptionsScreen, Step};
 
 /// The choice after `at` in `all`, or before it, round from one end to the other: from none
 /// of them, the first or the last.
@@ -108,8 +112,10 @@ impl App {
             }
             (OptionRow::HintKey | OptionRow::HintModel, Btn::A | Btn::Y, None) => self.refuse(),
             (OptionRow::HintKey, Btn::A, Some(p)) => {
-                let key = crate::hint_ai::keyed(&root, p).key;
-                self.open_typing_for(Step::AiKey, key, p.name());
+                if !(self.phone_reachable() && self.open_key_page(p)) {
+                    let key = crate::hint_ai::keyed(&root, p).key;
+                    self.open_typing_for(Step::AiKey, key, p.name());
+                }
             }
             (OptionRow::HintModel, Btn::A, Some(p)) => {
                 let model = crate::hint_ai::keyed(&root, p).model;
@@ -132,6 +138,84 @@ impl App {
             _ => "model",
         };
         self.keep_hint(p, what, typed);
+    }
+
+    /// PASTE KEY opened over GAME HINTS, its page served for `provider`'s key: false where it
+    /// cannot be served.
+    fn open_key_page(&mut self, provider: Provider) -> bool {
+        let (Some(root), Some(ip)) = (
+            self.root.clone(),
+            self.hint.address.or_else(crate::hint_phone::lan_address),
+        ) else {
+            return false;
+        };
+        let model = crate::hint_ai::keyed(&root, provider).model;
+        let page = match KeyPage::open(ip, provider, &model) {
+            Ok(page) => page,
+            Err(e) => {
+                crate::log!("ai hint: could not serve the key page: {e}");
+                return false;
+            }
+        };
+        let Some(qr) = Qr::of(page.url()) else {
+            return false;
+        };
+        self.hint.key_qr = Some(qr);
+        self.hint.key_page = Some(page);
+        self.go(
+            Phase::Options(OptionsScreen::new(OptionsPage::HintKey)),
+            Dir::Deeper,
+        );
+        true
+    }
+
+    /// PASTE KEY's QR code, while its page is served.
+    pub(crate) fn hint_key_qr(&self) -> Option<&Qr> {
+        self.hint.key_qr.as_ref()
+    }
+
+    /// PASTE KEY's note: what to do with the code.
+    pub(crate) fn hint_key_note(&self) -> String {
+        match &self.hint.key_page {
+            Some(page) => format!("Scan it to paste your {} key", page.provider.name()),
+            None => String::new(),
+        }
+    }
+
+    /// The address PASTE KEY's QR code holds, while its page is served.
+    pub fn key_page_url(&self) -> Option<&str> {
+        self.hint.key_page.as_ref().map(KeyPage::url)
+    }
+
+    /// Each frame: the key a phone saved is kept, and PASTE KEY goes back to GAME HINTS on API
+    /// Key; PASTE KEY left, its page stops.
+    pub(crate) fn tick_key_page(&mut self) {
+        let Some(page) = &self.hint.key_page else {
+            return;
+        };
+        let open = matches!(&self.phase, Phase::Options(s) if s.page == OptionsPage::HintKey);
+        let saved = match open {
+            true => page.take(),
+            false => None,
+        };
+        if open && saved.is_none() {
+            return;
+        }
+        let provider = page.provider;
+        self.hint.key_page = None;
+        self.hint.key_qr = None;
+        let Some(saved) = saved else {
+            return;
+        };
+        self.keep_hint(provider, "key", &saved.key);
+        self.keep_hint(provider, "model", &saved.model);
+        self.go(
+            Phase::Options(OptionsScreen {
+                row: OptionRow::HintKey,
+                ..OptionsScreen::new(OptionsPage::Hints)
+            }),
+            Dir::Back,
+        );
     }
 
     fn keep_hint(&mut self, provider: Provider, what: &str, value: &str) {

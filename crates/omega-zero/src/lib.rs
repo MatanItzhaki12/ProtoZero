@@ -36,6 +36,7 @@ pub mod headphones;
 pub mod headphones_menu;
 pub mod hint;
 pub mod hint_ai;
+pub mod hint_key_page;
 pub mod hint_menu;
 pub mod hint_phone;
 mod hint_settings;

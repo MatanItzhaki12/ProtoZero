@@ -308,11 +308,11 @@ any game, from any point, with RetroAchievements or without.
 | Row | Choices | Default |
 |---|---|---|
 | AI on Handheld | Off, Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek, OpenRouter | Off |
-| API Key | SET or NONE for the service picked: A types it (up to 255 characters), Y clears it. Its note says where the service's keys are made | |
+| API Key | SET or NONE for the service picked. A, on the Wi-Fi, opens PASTE KEY: a QR code for a page on your phone where you paste the key (and may name a model) and tap Save; the handheld keeps it and goes back. Off the Wi-Fi, A types it on the keyboard (up to 255 characters). Y clears it. Its note says where the service's keys are made | |
 | Model | The model asked: A names another, Y goes back to the default | Gemini `gemini-flash-latest`, Claude `claude-haiku-5-5`, ChatGPT `gpt-5-mini`, Grok `grok-4`, Mistral `mistral-small-latest`, DeepSeek `deepseek-chat`, OpenRouter `openrouter/auto` |
 | Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com: A picks Gemini | |
 
-A key is long to type on the keyboard, so it can be written on a computer instead, in
+A key is long to type on the keyboard: paste it from your phone through PASTE KEY, or write it on a computer, in
 `Config/ai_keys.ini`, a line a service: `gemini_key = ...`, `claude_key = ...`, `chatgpt_key`,
 `grok_key`, `mistral_key`, `deepseek_key`, `openrouter_key`, and `<service>_model = ...` for a
 model of your own. The file holds secrets: keep the card to yourself.
@@ -634,6 +634,7 @@ there:
 | First boot's look-up of the date, time and zone | `omega-net-time` |
 | Game Hint's Ask AI: the screenshot and the request | `omega-ai-hint` |
 | Game Hint's phone page: the screenshot, then serving the page until it is left | `omega-hint-page` |
+| Settings' PASTE KEY page, served until a key is saved or the panel is left | `omega-key-page` |
 
 Each frame's animations step by the time between the last two frames the panel showed, as
 their swaps returned, rather than by when the frame began, which moves with how long recent

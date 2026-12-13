@@ -333,7 +333,7 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     assert_eq!(read_app_state(d.path()).hint_ai, "gemini");
     assert_eq!(a.option_text(OptionRow::HintKey), "NONE");
     assert_eq!(a.option_text(OptionRow::HintModel), "gemini-flash-latest");
-    // A on API Key: the keyboard, which takes a key longer than a passphrase
+    // A on API Key off the Wi-Fi: the keyboard, which takes a key longer than a passphrase
     to_row(&mut a, OptionRow::HintKey);
     let note = a.options_view().unwrap().note;
     assert!(note.contains("aistudio.google.com"), "{note}");
@@ -357,6 +357,88 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     assert_eq!(a.option_text(OptionRow::HintAi), "OFF");
     press(&mut a, Btn::Left);
     assert_eq!(a.option_text(OptionRow::HintAi), "OPENROUTER");
+}
+
+/// `body` posted to `url`, as a phone's browser posts a form.
+fn post(url: &str, body: &str) -> String {
+    use std::io::{Read, Write};
+    let rest = url.strip_prefix("http://").unwrap();
+    let (host, path) = rest.split_at(rest.find('/').unwrap());
+    let mut s = std::net::TcpStream::connect(host).unwrap();
+    write!(
+        s,
+        "POST {path} HTTP/1.1\r\nHost: {host}\r\n\
+         Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).unwrap();
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// GAME HINTS on API Key with Gemini picked, the handheld standing as though on the Wi-Fi.
+fn on_api_key_online() -> (tempfile::TempDir, App) {
+    let (d, mut a) = on_hints_settings();
+    a.use_hint_address("127.0.0.1".parse().unwrap());
+    to_row(&mut a, OptionRow::HintFree);
+    press(&mut a, Btn::A);
+    to_row(&mut a, OptionRow::HintKey);
+    (d, a)
+}
+
+#[test]
+fn on_the_wifi_api_key_shows_a_qr_code_for_a_page_the_phone_pastes_the_key_on() {
+    let (d, mut a) = on_api_key_online();
+    press(&mut a, Btn::A);
+    assert!(a.typing().is_none(), "the keyboard opened");
+    assert!(matches!(a.phase(), Phase::Options(s) if s.page == OptionsPage::HintKey));
+    let view = a.options_view().unwrap();
+    assert_eq!(view.title, "PASTE KEY");
+    let url = a.key_page_url().expect("no page served").to_string();
+    assert_eq!(view.qr, omega_zero::hint::Qr::of(&url));
+    assert_eq!(view.note, "Scan it to paste your Gemini key");
+
+    let form = get(&url);
+    assert!(form.contains("Gemini API key"), "{form}");
+    assert!(form.contains("value=\"gemini-flash-latest\""), "{form}");
+    // an empty key is asked for again, and nothing is kept
+    let again = post(&format!("{url}save"), "key=&model=gemini-flash-latest");
+    assert!(again.contains("Paste the key first"), "{again}");
+    a.update(1.0 / 60.0);
+    assert!(matches!(a.phase(), Phase::Options(s) if s.page == OptionsPage::HintKey));
+
+    let saved = post(&format!("{url}save"), "key=+AIza-pasted+&model=gemini-pro");
+    assert!(saved.contains("Saved"), "{saved}");
+    a.update(1.0 / 60.0);
+    a.finish_slide();
+    assert!(
+        matches!(a.phase(), Phase::Options(s) if s.page == OptionsPage::Hints && s.row == OptionRow::HintKey)
+    );
+    let kept = keyed(d.path(), Provider::Gemini);
+    assert_eq!(kept.key, "AIza-pasted");
+    assert_eq!(kept.model, "gemini-pro");
+    assert_eq!(a.option_text(OptionRow::HintKey), "SET");
+    assert!(a.key_page_url().is_none(), "the page is still served");
+}
+
+#[test]
+fn b_on_paste_key_goes_back_and_stops_the_page() {
+    let (d, mut a) = on_api_key_online();
+    press(&mut a, Btn::A);
+    let url = a.key_page_url().expect("no page served").to_string();
+    // its rows are none: Up, Down and A do nothing
+    press(&mut a, Btn::Down);
+    press(&mut a, Btn::A);
+    assert!(matches!(a.phase(), Phase::Options(s) if s.page == OptionsPage::HintKey));
+    press(&mut a, Btn::B);
+    a.update(1.0 / 60.0);
+    assert!(
+        matches!(a.phase(), Phase::Options(s) if s.page == OptionsPage::Hints && s.row == OptionRow::HintKey)
+    );
+    assert!(a.key_page_url().is_none(), "the page is still served");
+    assert!(url.contains("127.0.0.1"));
+    assert_eq!(keyed(d.path(), Provider::Gemini).key, "", "a key was kept");
 }
 
 #[test]
@@ -434,4 +516,23 @@ fn every_hint_page_fits_the_screen_the_qr_code_whole() {
         face.h
     );
     assert!(qr.size <= omega_zero::hint::QR_MAX);
+}
+
+#[test]
+fn paste_key_fits_the_screen_the_qr_code_whole_and_its_note_unclipped() {
+    use omega_zero::options::options_panel_face;
+    let (_d, mut a) = on_api_key_online();
+    press(&mut a, Btn::A);
+    let pal = omega_ui::kit::palette::palette(0);
+    let [_, page_h] = omega_ui::kit::layout::page();
+    let view = a.options_view().unwrap();
+    let face = options_panel_face(&view, pal);
+    keep_png(&face, "paste_key");
+    assert!(face.h <= page_h, "PASTE KEY is {} tall of {page_h}", face.h);
+    // the longest service name still fits the note's one line
+    let longest = "Scan it to paste your OpenRouter key";
+    assert!(
+        omega_zero::pause_menu::wrapped_all(longest, omega_zero::pause_menu::note_room()).len()
+            == 1
+    );
 }

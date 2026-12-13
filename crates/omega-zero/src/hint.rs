@@ -108,6 +108,14 @@ pub fn percent(text: &str) -> String {
 /// The most modules across a QR code the page draws at two art pixels each.
 pub const QR_MAX: u32 = 77;
 
+/// How many art pixels a QR code's module takes each way: two, so a phone reads it off the
+/// screen from a hand's width away.
+const QR_PX: u32 = 2;
+/// The light border round the code, in modules, which a reader needs to find it.
+const QR_QUIET: u32 = 3;
+/// The room a panel leaves above and below the code.
+pub const QR_GAP: u32 = 4;
+
 /// A QR code's modules, row by row from the top left: `true` is dark.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Qr {
@@ -137,6 +145,33 @@ impl Qr {
             .get((y * self.size + x) as usize)
             .copied()
             .unwrap_or(false)
+    }
+
+    /// How wide and tall the code is drawn, its border and all, in art pixels.
+    pub fn side(&self) -> u32 {
+        (self.size + 2 * QR_QUIET) * QR_PX
+    }
+
+    /// The code drawn on `face` from `(x, y)`: black on white whatever the palette, as a phone
+    /// reads best.
+    pub fn draw(&self, face: &mut omega_ui::UndoFace, x: u32, y: u32) {
+        let side = self.side() as i32;
+        let (x, y) = (x as i32, y as i32);
+        omega_ui::kit::pixel::fill(face, [x, y, side, side], [255, 255, 255]);
+        let at = (QR_QUIET * QR_PX) as i32;
+        for my in 0..self.size {
+            for mx in 0..self.size {
+                if self.at(mx, my) {
+                    let px = [
+                        x + at + (mx * QR_PX) as i32,
+                        y + at + (my * QR_PX) as i32,
+                        QR_PX as i32,
+                        QR_PX as i32,
+                    ];
+                    omega_ui::kit::pixel::fill(face, px, [0, 0, 0]);
+                }
+            }
+        }
     }
 }
 

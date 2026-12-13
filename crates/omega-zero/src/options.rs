@@ -80,6 +80,9 @@ pub enum OptionsPage {
     /// The AI service Game Hint asks, its key and model (hint_settings.rs), opened from
     /// GAMEPLAY.
     Hints,
+    /// The QR code for the page a phone pastes the API key on (hint_key_page.rs), opened from
+    /// GAME HINTS' API Key on the Wi-Fi.
+    HintKey,
     /// First boot's (setup.rs): waiting for the network's time, signing in to
     /// RetroAchievements or not, and the handheld's name.
     SetupTime,
@@ -133,6 +136,7 @@ impl OptionsPage {
             OptionsPage::Ds => "NINTENDO DS",
             OptionsPage::Friends => "FRIENDS",
             OptionsPage::Hints => "GAME HINTS",
+            OptionsPage::HintKey => "PASTE KEY",
             OptionsPage::SetupTime => "DATE & TIME",
             OptionsPage::SetupCheevos => "RETROACHIEVEMENTS",
             OptionsPage::SetupName => "YOUR NAME",
@@ -182,6 +186,8 @@ impl OptionsPage {
                 OptionRow::HintModel,
                 OptionRow::HintFree,
             ],
+            // only its QR code, drawn under the title
+            OptionsPage::HintKey => &[],
             OptionsPage::SetupTime => &[OptionRow::SetupTime],
             OptionsPage::SetupCheevos => &[OptionRow::SetupSignIn, OptionRow::SetupSkip],
             OptionsPage::SetupName => &[OptionRow::OnlineName, OptionRow::SetupDone],
@@ -249,7 +255,8 @@ impl OptionsPage {
             | OptionsPage::Emulators
             | OptionsPage::Online
             | OptionsPage::Ds
-            | OptionsPage::Hints => SettingsRow::Gameplay,
+            | OptionsPage::Hints
+            | OptionsPage::HintKey => SettingsRow::Gameplay,
             OptionsPage::Shelf | OptionsPage::Sound => SettingsRow::Shelf,
             OptionsPage::Achievements => SettingsRow::Achievements,
             OptionsPage::Friends => SettingsRow::Friends,
@@ -277,6 +284,7 @@ impl OptionsPage {
             OptionsPage::Online => Some((OptionsPage::Gameplay, OptionRow::OnlinePlay)),
             OptionsPage::Ds => Some((OptionsPage::Gameplay, OptionRow::NintendoDs)),
             OptionsPage::Hints => Some((OptionsPage::Gameplay, OptionRow::GameHints)),
+            OptionsPage::HintKey => Some((OptionsPage::Hints, OptionRow::HintKey)),
             OptionsPage::SavesGames => Some((OptionsPage::Saves, OptionRow::SavesSearch)),
             OptionsPage::GameSaves => Some((OptionsPage::SavesGames, OptionRow::SavesGame(0))),
             OptionsPage::SaveMenu => Some((OptionsPage::GameSaves, OptionRow::GameSaveMenu)),
@@ -837,6 +845,8 @@ pub struct OptionsView {
     /// The list goes on past the rows in view: above them, and below.
     pub above: bool,
     pub below: bool,
+    /// A QR code under the rows, as PASTE KEY shows.
+    pub qr: Option<crate::hint::Qr>,
 }
 
 /// How Sort Games says which order it is.
@@ -856,7 +866,12 @@ pub fn options_panel_face(view: &OptionsView, pal: &Palette) -> UndoFace {
 /// As [`options_panel_face`], `w` art pixels wide: the cart editor's narrower panel, beside the
 /// cart rather than over it.
 pub fn options_panel_face_w(view: &OptionsView, pal: &Palette, w: u32) -> UndoFace {
-    let held = rows_height(view.lines.len());
+    let rows_h = rows_height(view.lines.len());
+    let held = rows_h
+        + view
+            .qr
+            .as_ref()
+            .map_or(0, |qr| qr.side() + crate::hint::QR_GAP);
     let mut panel = panel_face(
         w,
         panel_height(held + notes_height(1)),
@@ -864,6 +879,15 @@ pub fn options_panel_face_w(view: &OptionsView, pal: &Palette, w: u32) -> UndoFa
         true,
         pal,
     );
+    if let Some(qr) = &view.qr {
+        let [wx, wy, ww, _] = panel.well;
+        let side = qr.side();
+        qr.draw(
+            &mut panel.face,
+            wx + ww.saturating_sub(side) / 2,
+            wy + rows_h + crate::hint::QR_GAP / 2,
+        );
+    }
     for (i, (row, label, value)) in view.lines.iter().enumerate() {
         let [x, y, w, _] = row_rect(panel.well, i as u32);
         let face = row_face(
@@ -1297,7 +1321,12 @@ impl App {
             lit: lit - first,
             above: first > 0,
             below: first + VIEW_ROWS < rows.len(),
+            qr: match screen.page {
+                OptionsPage::HintKey => self.hint_key_qr().cloned(),
+                _ => None,
+            },
             note: match row {
+                _ if screen.page == OptionsPage::HintKey => self.hint_key_note(),
                 OptionRow::Cheevos | OptionRow::Account => self.achievements_note(),
                 OptionRow::SetupSignIn => match &self.cheevos.refused {
                     Some(why) => why.clone(),
@@ -1342,6 +1371,9 @@ impl App {
         }
         let row = screen.row;
         match action {
+            // PASTE KEY has no rows: B alone does anything, and goes back
+            _ if page == OptionsPage::HintKey
+                && !matches!(action, Action::GbaDown(Btn::B) | Action::QuickMenu) => {}
             Action::GbaDown(Btn::Up) if !rows.is_empty() => screen.row = step(&rows, row, false),
             Action::GbaDown(Btn::Down) if !rows.is_empty() => screen.row = step(&rows, row, true),
             _ if page.is_setup() => self.setup_press(row, action),

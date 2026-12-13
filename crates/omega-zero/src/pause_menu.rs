@@ -485,7 +485,10 @@ pub struct PauseView {
 /// steps and a › on a row that opens a page, and the lit row's description under them.
 pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
     let rows_h = rows_height(view.lines.len());
-    let qr_h = view.qr.as_ref().map_or(0, |qr| qr_side(qr) + QR_GAP);
+    let qr_h = view
+        .qr
+        .as_ref()
+        .map_or(0, |qr| qr.side() + crate::hint::QR_GAP);
     let held = rows_h + qr_h;
     let lines = view.note_lines.max(1);
     let mut panel = panel_face(
@@ -497,12 +500,11 @@ pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
     );
     if let Some(qr) = &view.qr {
         let [wx, wy, ww, _] = panel.well;
-        let side = qr_side(qr);
-        draw_qr(
+        let side = qr.side();
+        qr.draw(
             &mut panel.face,
-            qr,
             wx + ww.saturating_sub(side) / 2,
-            wy + rows_h + QR_GAP / 2,
+            wy + rows_h + crate::hint::QR_GAP / 2,
         );
     }
     for (i, line) in view.lines.iter().enumerate() {
@@ -533,40 +535,6 @@ pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
     };
     notes(&mut panel, &said, held + NOTE_GAP, pal);
     panel.face
-}
-
-/// How many art pixels a QR code's module takes each way: two, so a phone reads it off the
-/// screen from a hand's width away.
-const QR_PX: u32 = 2;
-/// The light border round the code, in modules, which a reader needs to find it.
-const QR_QUIET: u32 = 3;
-/// The room above and below the code.
-const QR_GAP: u32 = 4;
-
-/// How wide and tall a QR code is drawn, its border and all, in art pixels.
-fn qr_side(qr: &crate::hint::Qr) -> u32 {
-    (qr.size + 2 * QR_QUIET) * QR_PX
-}
-
-/// `qr` drawn on `face` from `(x, y)`: black on white whatever the palette, as a phone reads best.
-fn draw_qr(face: &mut UndoFace, qr: &crate::hint::Qr, x: u32, y: u32) {
-    let side = qr_side(qr) as i32;
-    let (x, y) = (x as i32, y as i32);
-    omega_ui::kit::pixel::fill(face, [x, y, side, side], [255, 255, 255]);
-    let at = (QR_QUIET * QR_PX) as i32;
-    for my in 0..qr.size {
-        for mx in 0..qr.size {
-            if qr.at(mx, my) {
-                let px = [
-                    x + at + (mx * QR_PX) as i32,
-                    y + at + (my * QR_PX) as i32,
-                    QR_PX as i32,
-                    QR_PX as i32,
-                ];
-                omega_ui::kit::pixel::fill(face, px, [0, 0, 0]);
-            }
-        }
-    }
 }
 
 /// How wide a note's line may run in the panel's well, in art pixels.

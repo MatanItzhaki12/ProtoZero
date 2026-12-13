@@ -488,6 +488,7 @@ impl App {
             lit: lit - first,
             above: first > 0,
             below: first + crate::options::VIEW_ROWS < rows.len(),
+            qr: None,
             note: menu.said.clone().unwrap_or_else(|| self.friends_note(row)),
         })
     }

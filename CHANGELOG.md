@@ -25,7 +25,9 @@
   own API key, and shows the answer in the menu. Left and Right on Ask AI pick the service; each
   row stands faint with a note while it cannot ask, off the Wi-Fi or without a key. Settings ›
   Gameplay › Game Hints picks the service, its key (typed, or written in `Config/ai_keys.ini`
-  on a computer) and model, and says that Gemini's API has a free tier.
+  on a computer) and model, and says that Gemini's API has a free tier. On the Wi-Fi, A on API
+  Key shows a QR code instead of the keyboard: it opens a page on your phone where the key is
+  pasted and saved to the handheld, so a long key need not be typed with the D-pad.
 - Settings › Friends has a Friends List row saying START+MENU opens the list anywhere; A on it
   opens it.
 - **Friends.** START and MENU together, on the shelf or over a game, open the friends list:

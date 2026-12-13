@@ -36,9 +36,11 @@ there. gpSP is built as libretro ships it; what it needs is done from omega-zero
   rooms, and the toasts. **`setup.rs`** is first boot's steps, after NETWORK; the steps are
   `OptionsPage::is_setup` panels, and **`net_time.rs`** asks the network for the time and zone.
 - **`hint.rs`**: Game Hint's question, the chat apps' links and the QR code. **`hint_phone.rs`**
-  serves Ask on Phone's page on the Wi-Fi, **`hint_ai.rs`** is the AI services' requests and
-  answers and the keys file, **`hint_menu.rs`** the in-game menu's pages, and
-  **`hint_settings.rs`** Settings › Gameplay › Game Hints.
+  serves Ask on Phone's page on the Wi-Fi (`PhonePage::serve` serves any page at a secret path),
+  **`hint_key_page.rs`** Settings' PASTE KEY page, where a phone pastes an API key,
+  **`hint_ai.rs`** is the AI services' requests and answers and the keys file,
+  **`hint_menu.rs`** the in-game menu's pages, and **`hint_settings.rs`** Settings › Gameplay ›
+  Game Hints.
 - **`card_repair.rs`**: the card's mount watched for the kernel turning it read-only, and
   `card/System/card_repair.sh` run from a copy in /tmp to check it; `App::use_card_repair`
   stands in a mounts file and the repair for tests. omega-store's `replace_write` puts a save

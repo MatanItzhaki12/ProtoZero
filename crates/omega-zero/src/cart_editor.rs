@@ -456,6 +456,7 @@ impl CartEditor {
             note: self.row.note(self.platform).to_string(),
             above: false,
             below: false,
+            qr: None,
         }
     }
 }
