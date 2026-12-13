@@ -629,6 +629,14 @@ void oc_achievements(oc_achievement_fn each, void* user) {
   rc_client_destroy_achievement_list(list);
 }
 
+/* The game's rich presence: what its set's script reads from the game's memory as it runs, as
+   "Route 110 | 3 badges". Its length, 0 with no game loaded or no script for it. */
+size_t oc_rich_presence(char* buffer, size_t size) {
+  if (!client || !rc_client_is_game_loaded(client) || !rc_client_has_rich_presence(client))
+    return 0;
+  return rc_client_get_rich_presence_message(client, buffer, size);
+}
+
 void oc_frame(void) {
   if (client && regions_ready)
     rc_client_do_frame(client);

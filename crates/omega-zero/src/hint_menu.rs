@@ -111,6 +111,7 @@ impl App {
             // the file's name without its tags: a cart's header title is a code, as POKEMON EMER
             game: crate::label_sync::title(&cart.stem),
             system: cart.platform.name().to_string(),
+            progress: omega_cheevos::rich_presence(),
         });
     }
 

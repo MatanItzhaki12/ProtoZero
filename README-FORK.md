@@ -283,8 +283,11 @@ goes straight to the save states without the menu flashing up first.
 ## Game Hint
 
 **Game Hint ›**, in the in-game menu, asks an AI what to do next from a screenshot of the game
-as it stands. It reads nothing of your save or your RetroAchievements account, so it works for
-any game, from any point, with RetroAchievements or without.
+as it stands. With RetroAchievements on, the question also carries the game's status as its
+set's rich presence reads it from the game's memory right now (for Pokemon Emerald, where you
+are, your badges and your party), so the AI knows how far into the story you are. It never goes
+by your account's unlocks, which may come from another playthrough, so it works for any game,
+from any point, with RetroAchievements or without.
 
 - **Ask on Phone ›** shows a QR code. Scanned with your phone on the same Wi-Fi, it opens a page
   the handheld serves: the screenshot, the question (the game, and what to do next from where

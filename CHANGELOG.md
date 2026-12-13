@@ -15,8 +15,10 @@
   refused state is already kept aside, so nothing is lost by it. Until now that session's
   resume was dropped, and the next start was from the save again.
 - **Game Hint.** The in-game menu's new Game Hint asks an AI what to do next from a screenshot
-  of the game as it stands, reading nothing of the save or of RetroAchievements, so it works
-  from any save, with RetroAchievements or without. **Ask on Phone** shows a QR code that opens
+  of the game as it stands, with RetroAchievements on also its rich presence, the status its
+  set reads from the game's memory (where you are, badges, party), so the AI knows how far into
+  the story you are. It never goes by the account's unlocks, so it works from any save, with
+  RetroAchievements or without. **Ask on Phone** shows a QR code that opens
   a page the handheld serves on the Wi-Fi: the screenshot, the question, and ChatGPT, Claude,
   Gemini, Perplexity, Grok and Copilot, each button copying the question as it opens the app, to
   paste with the picture on your own chat plan; the page offers every app, so none is picked on

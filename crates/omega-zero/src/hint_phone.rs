@@ -370,6 +370,7 @@ mod tests {
         Hint {
             game: "Tom & Jerry <Advance>".into(),
             system: "Game Boy Advance".into(),
+            progress: None,
         }
     }
 

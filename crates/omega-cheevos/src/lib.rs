@@ -88,6 +88,7 @@ extern "C" {
         points_total: *mut u32,
     ) -> c_int;
     fn oc_achievements(each: AchievementFn, user: *mut c_void);
+    fn oc_rich_presence(buffer: *mut c_char, size: usize) -> usize;
     fn oc_frame();
     fn oc_frame_on(snap: *const u8, len: usize);
     fn oc_snapshot_size() -> usize;
@@ -837,6 +838,19 @@ pub fn achievements() -> Vec<Achievement> {
     // SAFETY: under the lock; `each` only pushes onto `list`, which outlives the call
     with_client(|| unsafe { oc_achievements(each, &mut list as *mut _ as *mut c_void) });
     list
+}
+
+/// The game's rich presence: what its set's script reads from the game's memory as it runs,
+/// as "Route 110 | 3 badges". None with no game loaded, or none written for it.
+pub fn rich_presence() -> Option<String> {
+    let mut buffer = vec![0u8; 512];
+    // SAFETY: under the lock; the buffer is as long as said
+    let n = with_client(|| unsafe {
+        oc_rich_presence(buffer.as_mut_ptr() as *mut c_char, buffer.len())
+    })?;
+    buffer.truncate(n.min(buffer.len()));
+    let said = String::from_utf8_lossy(&buffer).trim().to_string();
+    (!said.is_empty()).then_some(said)
 }
 
 /// The game is played in hardcore: no states loaded, no rewinding.

@@ -1,7 +1,8 @@
 //! Game Hint, in the in-game menu: a hint for wherever the player is, worked out by an AI from
-//! a screenshot of the game. Nothing of the save or of an account is read: the screen is the
-//! state, so a game picked up from any save, played with RetroAchievements or not, is asked
-//! about as it stands.
+//! a screenshot of the game, and, where RetroAchievements runs, the game's rich presence: its
+//! set's status line, read from the game's memory as it runs, as "Route 110 | 3 badges". Both
+//! come from the game as it is now, never from the account's unlocks, so a game picked up from
+//! any save is asked about as it stands.
 //!
 //! There are two ways to ask. Ask on Phone serves a page from the handheld on the Wi-Fi, which
 //! a QR code opens: the screenshot, the question, and the chat apps to paste them into
@@ -16,6 +17,10 @@ pub struct Hint {
     pub game: String,
     /// Its system, in full: "Game Boy Advance".
     pub system: String,
+    /// Where the save stands, as RetroAchievements' rich presence for the game reads it from the
+    /// game's memory as it runs: "Route 110 | 3 badges". None where the game has none, or
+    /// RetroAchievements is off.
+    pub progress: Option<String>,
 }
 
 impl Hint {
@@ -23,6 +28,13 @@ impl Hint {
     /// shows the player is. `picture` says a screenshot comes with it.
     pub fn question(&self, picture: bool) -> String {
         let mut q = format!("I'm playing {} on the {}.", self.game, self.system);
+        if let Some(progress) = &self.progress {
+            let _ = write!(
+                q,
+                " The game's status, read from its memory just now, is: \"{progress}\". It \
+                 tells how far into the story I am."
+            );
+        }
         if picture {
             q.push_str(
                 " A screenshot of my screen is attached: work out from it where I am in the game \
@@ -183,6 +195,7 @@ mod tests {
         Hint {
             game: "Pokemon Emerald".into(),
             system: "Game Boy Advance".into(),
+            progress: None,
         }
     }
 
@@ -196,6 +209,19 @@ mod tests {
              the story."
         );
         assert!(!emerald().question(false).contains("screenshot"));
+    }
+
+    #[test]
+    fn the_games_status_tells_the_ai_how_far_the_story_has_come() {
+        let hint = Hint {
+            progress: Some("Route 110 | 3 badges".into()),
+            ..emerald()
+        };
+        assert!(hint.question(true).starts_with(
+            "I'm playing Pokemon Emerald on the Game Boy Advance. The game's status, read from \
+             its memory just now, is: \"Route 110 | 3 badges\". It tells how far into the story \
+             I am. A screenshot"
+        ));
     }
 
     #[test]
