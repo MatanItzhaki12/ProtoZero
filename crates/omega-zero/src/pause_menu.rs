@@ -857,14 +857,12 @@ impl App {
                 .collect(),
             lit: lit - from,
             note: match menu.page {
-                PausePage::HintPhone => match &self.hint.qr {
-                    Some((chat, _)) => format!(
-                        "Scan it with your phone on this Wi-Fi: the screenshot and the question, \
-                         ready to paste into {}",
-                        chat.name()
-                    ),
-                    None => String::new(),
-                },
+                PausePage::HintPhone if self.hint.qr.is_some() => {
+                    "Scan it with your phone on this Wi-Fi: a page with the screenshot, the \
+                     question and the AI apps opens"
+                        .to_string()
+                }
+                PausePage::HintPhone => String::new(),
                 _ => rows
                     .get(lit)
                     .map(|r| self.pause_note(*r))
@@ -879,7 +877,7 @@ impl App {
                     .collect()
             }),
             qr: match menu.page {
-                PausePage::HintPhone => self.hint.qr.as_ref().map(|(_, qr)| qr.clone()),
+                PausePage::HintPhone => self.hint.qr.clone(),
                 _ => None,
             },
         })

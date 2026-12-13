@@ -37,7 +37,7 @@ impl Hint {
     }
 }
 
-/// The chat apps Ask on Phone's page opens, the one picked first.
+/// The chat apps Ask on Phone's page opens.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Chat {
     ChatGpt,
@@ -58,38 +58,6 @@ impl Chat {
         Chat::Grok,
         Chat::Copilot,
     ];
-
-    /// The name the state keeps it by.
-    pub fn key(self) -> &'static str {
-        match self {
-            Chat::ChatGpt => "chatgpt",
-            Chat::Claude => "claude",
-            Chat::Gemini => "gemini",
-            Chat::Perplexity => "perplexity",
-            Chat::Grok => "grok",
-            Chat::Copilot => "copilot",
-        }
-    }
-
-    /// The chat kept as `key`; ChatGPT for one not known.
-    pub fn of(key: &str) -> Chat {
-        Chat::ALL
-            .into_iter()
-            .find(|c| c.key() == key)
-            .unwrap_or(Chat::ChatGpt)
-    }
-
-    /// Its name, as Settings prints it.
-    pub fn word(self) -> &'static str {
-        match self {
-            Chat::ChatGpt => "CHATGPT",
-            Chat::Claude => "CLAUDE",
-            Chat::Gemini => "GEMINI",
-            Chat::Perplexity => "PERPLEXITY",
-            Chat::Grok => "GROK",
-            Chat::Copilot => "COPILOT",
-        }
-    }
 
     /// Its name in a sentence.
     pub fn name(self) -> &'static str {
@@ -205,8 +173,6 @@ mod tests {
             Chat::Gemini.link("Where to?"),
             "https://gemini.google.com/app"
         );
-        assert_eq!(Chat::of("perplexity"), Chat::Perplexity);
-        assert_eq!(Chat::of("nonsense"), Chat::ChatGpt);
     }
 
     #[test]

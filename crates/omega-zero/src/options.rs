@@ -6,7 +6,7 @@
 //! GAMEPLAY: Fast Forward's speed, its Sound and Rumble, which stood in CONFIGS, then Load State
 //! on Insert, Save State on Eject, Rewind, Turbo Buttons, Frame Blending and the Game Boy's
 //! Palette. Game Hints opens GAME HINTS (hint_settings.rs): the AI service the in-game menu's
-//! Game Hint asks, and the chat app its phone page puts first. Its last row, Emulators, opens
+//! Game Hint asks, its key and model. Its last row, Emulators, opens
 //! EMULATORS: the core each system's games run on unless one was switched by hand in the core
 //! picker, and a row a system to put those back on it.
 //!
@@ -77,8 +77,8 @@ pub enum OptionsPage {
     /// Friends on or off, the handheld's name and friend code, and what friends see of it,
     /// opened from CONFIGS.
     Friends,
-    /// The AI service Game Hint asks, its key and model, and the chat app its phone page puts
-    /// first (hint_settings.rs), opened from GAMEPLAY.
+    /// The AI service Game Hint asks, its key and model (hint_settings.rs), opened from
+    /// GAMEPLAY.
     Hints,
     /// First boot's (setup.rs): waiting for the network's time, signing in to
     /// RetroAchievements or not, and the handheld's name.
@@ -181,7 +181,6 @@ impl OptionsPage {
                 OptionRow::HintKey,
                 OptionRow::HintModel,
                 OptionRow::HintFree,
-                OptionRow::HintPhone,
             ],
             OptionsPage::SetupTime => &[OptionRow::SetupTime],
             OptionsPage::SetupCheevos => &[OptionRow::SetupSignIn, OptionRow::SetupSkip],
@@ -453,7 +452,6 @@ pub enum OptionRow {
     HintKey,
     HintModel,
     HintFree,
-    HintPhone,
 }
 
 impl OptionRow {
@@ -636,7 +634,6 @@ impl OptionRow {
             OptionRow::HintKey => "API Key",
             OptionRow::HintModel => "Model",
             OptionRow::HintFree => "Free API Key",
-            OptionRow::HintPhone => "Phone Chat",
         }
     }
 
@@ -729,7 +726,6 @@ impl OptionRow {
             OptionRow::SetupDone => "Friends and online rooms see this name",
             OptionRow::HintAi => "Game Hint asks it, with your own API key",
             OptionRow::HintFree => "Gemini's API has a free tier: A picks it",
-            OptionRow::HintPhone => "The app Game Hint's phone page puts first",
             // the service's own: `App::hints_note`
             OptionRow::HintKey | OptionRow::HintModel => "",
             // a friend's own: `App::friends_note`
@@ -1044,11 +1040,9 @@ impl App {
             OptionRow::Hp(row) => self.headphones_value(row),
             OptionRow::FriendsOn => on_off(s.friends),
             OptionRow::FriendsOpen => "START+MENU".to_string(),
-            OptionRow::HintAi
-            | OptionRow::HintKey
-            | OptionRow::HintModel
-            | OptionRow::HintFree
-            | OptionRow::HintPhone => self.hints_text(row),
+            OptionRow::HintAi | OptionRow::HintKey | OptionRow::HintModel | OptionRow::HintFree => {
+                self.hints_text(row)
+            }
             OptionRow::FriendCode => self.friend_code().unwrap_or("OFF").to_string(),
             OptionRow::FriendsOnline => on_off(s.friends_online),
             OptionRow::FriendsGame => on_off(s.friends_game),
@@ -1240,9 +1234,7 @@ impl App {
             | OptionRow::HintKey
             | OptionRow::HintModel
             | OptionRow::HintFree => return,
-            OptionRow::HintAi | OptionRow::HintPhone => {
-                return self.change_hint_option(row, right);
-            }
+            OptionRow::HintAi => return self.change_hint_option(row, right),
             OptionRow::FriendsOn => {
                 s.friends = !s.friends;
                 self.switch_friends();

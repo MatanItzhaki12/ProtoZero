@@ -6,6 +6,7 @@
 //! The page is at a path no one could guess, on a port the system picks, and answers only while
 //! the QR code is up (or for [`OPEN_FOR`] at most): leaving the page stops it.
 
+use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -39,13 +40,12 @@ pub struct PhonePage {
 }
 
 impl PhonePage {
-    /// Serves the page for `hint` at `ip`, `chat` the first of its apps, on a thread of its own.
+    /// Serves the page for `hint` at `ip`, on a thread of its own.
     /// `picture` gives the screenshot as a PNG, taken on that thread before the first phone is
     /// answered.
     pub fn open(
         ip: IpAddr,
         hint: Hint,
-        chat: Chat,
         picture: impl FnOnce() -> Option<Vec<u8>> + Send + 'static,
     ) -> io::Result<PhonePage> {
         let listener = TcpListener::bind(SocketAddr::new(ip, 0))?;
@@ -62,7 +62,7 @@ impl PhonePage {
             .name("omega-hint-page".into())
             .spawn(move || {
                 let png = picture();
-                let html = page(&hint, chat, png.is_some());
+                let html = page(&hint, png.is_some());
                 serve(&listener, &token, &html, png.as_deref(), &stopped);
             })?;
         Ok(PhonePage { url, stop })
@@ -163,20 +163,17 @@ fn escaped(text: &str) -> String {
 
 /// The page: the game, the screenshot if there is one, the question, and the chat apps, `chat`
 /// first and larger. Each app's button copies the question before it opens the app.
-pub fn page(hint: &Hint, chat: Chat, picture: bool) -> String {
+pub fn page(hint: &Hint, picture: bool) -> String {
     let question = hint.question(picture);
-    let button = |c: Chat, class: &str| {
-        format!(
-            "<a class=\"{class}\" href=\"{}\">Ask {}</a>",
-            escaped(&c.link(&question)),
-            c.name()
-        )
-    };
-    let others: String = Chat::ALL
-        .into_iter()
-        .filter(|c| *c != chat)
-        .map(|c| button(c, "ask"))
-        .collect();
+    let mut apps = String::new();
+    for chat in Chat::ALL {
+        let _ = write!(
+            apps,
+            "<a class=\"ask\" href=\"{}\">Ask {}</a>",
+            escaped(&chat.link(&question)),
+            chat.name()
+        );
+    }
     let (shot, steps) = match picture {
         true => (
             "<img src=\"screen.png\" alt=\"The handheld's screen\">",
@@ -195,12 +192,11 @@ pub fn page(hint: &Hint, chat: Chat, picture: bool) -> String {
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>Game Hint: {game}</title><style>{STYLE}</style></head><body>\
          <h1>{game}</h1><p class=\"system\">{system}</p>{shot}<ol>{steps}</ol>\
-         <textarea id=\"q\" readonly>{q}</textarea>{main}<div class=\"others\">{others}</div>\
+         <textarea id=\"q\" readonly>{q}</textarea><div class=\"apps\">{apps}</div>\
          <script>{SCRIPT}</script></body></html>",
         game = escaped(&hint.game),
         system = escaped(&hint.system),
         q = escaped(&question),
-        main = button(chat, "ask main"),
     )
 }
 
@@ -210,8 +206,7 @@ color:#aaa}img{width:100%;image-rendering:pixelated;border-radius:.4rem}ol{paddi
 textarea{box-sizing:border-box;width:100%;height:7rem;font:inherit;background:#222;color:#eee;\
 border:1px solid #444;border-radius:.4rem;padding:.5rem}a.ask{display:block;margin:.5rem 0;\
 padding:.7rem;border-radius:.4rem;background:#333;color:#fff;text-align:center;\
-text-decoration:none}a.main{background:#3b6ef5;font-weight:bold;font-size:1.1rem}\
-.others{display:grid;grid-template-columns:1fr 1fr;gap:0 .5rem}";
+text-decoration:none}.apps{display:grid;grid-template-columns:1fr 1fr;gap:0 .5rem}";
 
 /// Copies the question as an app's button is tapped. The page is plain HTTP on the Wi-Fi,
 /// where the clipboard API is not offered, so the text is selected and copied the old way.
@@ -243,20 +238,24 @@ mod tests {
     }
 
     #[test]
-    fn the_page_names_the_game_escaped_and_puts_the_picked_chat_first() {
-        let html = page(&hint(), Chat::Claude, true);
+    fn the_page_names_the_game_escaped_and_offers_every_chat_app() {
+        let html = page(&hint(), true);
         assert!(html.contains("<h1>Tom &amp; Jerry &lt;Advance&gt;</h1>"));
         assert!(html.contains("screen.png"));
-        let main = html.find("ask main").unwrap();
-        assert!(html[main..].starts_with("ask main\" href=\"https://claude.ai/new?q="));
-        assert!(html.contains("Ask Gemini"));
-        assert!(!page(&hint(), Chat::Claude, false).contains("screen.png"));
+        for chat in Chat::ALL {
+            assert!(
+                html.contains(&format!("Ask {}</a>", chat.name())),
+                "{chat:?}"
+            );
+        }
+        assert!(html.contains("href=\"https://claude.ai/new?q="));
+        assert!(!page(&hint(), false).contains("screen.png"));
     }
 
     #[test]
     fn the_handheld_serves_the_page_and_its_picture_only_at_their_path() {
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
-        let served = PhonePage::open(ip, hint(), Chat::ChatGpt, || Some(b"PNG!".to_vec())).unwrap();
+        let served = PhonePage::open(ip, hint(), || Some(b"PNG!".to_vec())).unwrap();
         let url = served.url().to_string();
         assert!(get(&url).contains("<h1>Tom &amp; Jerry"));
         assert!(get(&format!("{url}screen.png")).ends_with("PNG!"));

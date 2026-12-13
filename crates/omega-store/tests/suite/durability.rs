@@ -784,7 +784,6 @@ fn the_state_file_keeps_its_keys_and_their_order() {
         "friends_game=1\n",
         "friend_toasts=1\n",
         "hint_ai=\n",
-        "hint_phone=chatgpt\n",
     ]
     .concat();
     assert_eq!(app_state_text(&AppState::default()), default);
@@ -876,7 +875,6 @@ fn the_state_file_keeps_its_keys_and_their_order() {
         "friends_game=1\n",
         "friend_toasts=1\n",
         "hint_ai=\n",
-        "hint_phone=chatgpt\n",
     ]
     .concat();
     assert_eq!(app_state_text(&s), sample);

@@ -1,11 +1,11 @@
 //! Game Hint's pages in the in-game menu (pause_menu.rs draws them): GAME HINT, with the two
 //! ways to ask for a hint from where the screen shows the player is: ASK ON PHONE, a QR code
-//! that opens a page the handheld serves on the Wi-Fi with the screenshot and the question
-//! (hint_phone.rs), and AI HINT, the answer of an AI service asked from the handheld with the
+//! that opens a page the handheld serves on the Wi-Fi with the screenshot, the question and the
+//! chat apps to ask (hint_phone.rs), and AI HINT, the answer of an AI service asked from the handheld with the
 //! player's own key.
 //!
-//! Left and Right on Ask on Phone pick the chat app the page puts first, and on Ask AI the
-//! service, as Settings › Gameplay › Game Hints does. Each stands faint while it cannot ask:
+//! Left and Right on Ask AI pick the service, as Settings › Gameplay › Game Hints does. Each
+//! stands faint while it cannot ask:
 //! Ask on Phone off the Wi-Fi, Ask AI while its service has no key, its note saying why.
 
 use std::net::IpAddr;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 use omega_input::{Action, Btn};
 
 use crate::app::App;
-use crate::hint::{Chat, Hint, Qr};
+use crate::hint::{Hint, Qr};
 use crate::hint_ai::{Ask, Provider};
 use crate::hint_phone::PhonePage;
 use crate::hint_settings::stepped;
@@ -41,8 +41,8 @@ pub enum Answer {
 pub struct HintState {
     /// The game in play, read as the page opened.
     pub hint: Option<Hint>,
-    /// The QR code ASK ON PHONE shows, and the chat its page puts first.
-    pub qr: Option<(Chat, Qr)>,
+    /// The QR code ASK ON PHONE shows.
+    pub qr: Option<Qr>,
     /// The phone's page, served while the menu is open.
     pub page: Option<PhonePage>,
     pub answer: Answer,
@@ -89,11 +89,6 @@ impl App {
         (!keyed.key.is_empty()).then_some((provider, keyed))
     }
 
-    /// The chat app Ask on Phone's page puts first.
-    pub fn hint_chat(&self) -> Chat {
-        Chat::of(&self.state.hint_phone)
-    }
-
     /// The game Game Hint asks about, as its page opens.
     pub fn hint(&self) -> Option<&Hint> {
         self.hint.hint.as_ref()
@@ -135,7 +130,6 @@ impl App {
 
     pub(crate) fn hint_value(&self, row: PauseRow) -> Option<String> {
         match row {
-            PauseRow::HintPhone => Some(self.hint_chat().word().to_string()),
             PauseRow::HintAi => Some(
                 Provider::of(&self.state.hint_ai)
                     .map_or("NONE", Provider::word)
@@ -145,22 +139,16 @@ impl App {
         }
     }
 
-    /// Left or Right on Ask on Phone or Ask AI: the chat app or the service stepped on, kept
-    /// as Settings keeps it. An answer from the service before is let go.
+    /// Left or Right on Ask AI: the service stepped on, kept as Settings keeps it. An answer
+    /// from the service before is let go.
     pub(crate) fn change_hint_row(&mut self, row: PauseRow, right: bool) {
-        match row {
-            PauseRow::HintPhone => {
-                let to = stepped(&Chat::ALL, Some(self.hint_chat()), right);
-                self.state.hint_phone = to.key().to_string();
-            }
-            PauseRow::HintAi => {
-                let to = stepped(&Provider::ALL, Provider::of(&self.state.hint_ai), right);
-                self.state.hint_ai = to.key().to_string();
-                if !matches!(self.hint.answer, Answer::Asking(..)) {
-                    self.hint.answer = Answer::None;
-                }
-            }
-            _ => return,
+        if row != PauseRow::HintAi {
+            return;
+        }
+        let to = stepped(&Provider::ALL, Provider::of(&self.state.hint_ai), right);
+        self.state.hint_ai = to.key().to_string();
+        if !matches!(self.hint.answer, Answer::Asking(..)) {
+            self.hint.answer = Answer::None;
         }
         self.persist();
     }
@@ -171,11 +159,9 @@ impl App {
             PauseRow::HintPhone if !self.phone_reachable() => {
                 "Join Wi-Fi first: your phone gets the screenshot from the handheld".to_string()
             }
-            PauseRow::HintPhone => format!(
-                "A QR code opens the screenshot and the question on your phone, for {}. Left and \
-                 Right pick the app",
-                self.hint_chat().name()
-            ),
+            PauseRow::HintPhone => "A QR code opens a page on your phone with the screenshot, the \
+                                    question and the AI apps to ask"
+                .to_string(),
             PauseRow::HintAi => match (Provider::of(&self.state.hint_ai), self.hint_provider()) {
                 (None, _) => "Left and Right pick an AI; its API key goes in Settings › Gameplay \
                               › Game Hints"
@@ -206,12 +192,11 @@ impl App {
         let Some(ip) = self.hint.address.or_else(crate::hint_phone::lan_address) else {
             return false;
         };
-        let chat = self.hint_chat();
         let snapshot = self.snapshot.as_ref().and_then(|s| s.detached());
         let picture = move || snapshot.and_then(|s| s.thumb());
-        match PhonePage::open(ip, hint, chat, picture) {
+        match PhonePage::open(ip, hint, picture) {
             Ok(page) => {
-                self.hint.qr = Qr::of(page.url()).map(|qr| (chat, qr));
+                self.hint.qr = Qr::of(page.url());
                 self.hint.page = Some(page);
                 self.hint.qr.is_some()
             }

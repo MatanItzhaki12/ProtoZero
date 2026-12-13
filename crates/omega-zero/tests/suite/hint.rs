@@ -91,7 +91,7 @@ fn game_hint_asks_from_the_screen_with_no_retroachievements_needed() {
     assert_eq!(hint.game, "Emerald");
     assert_eq!(hint.system, "Game Boy Advance");
     assert_eq!(view.lines[0].label, "Ask on Phone");
-    assert_eq!(view.lines[0].value.as_deref(), Some("CHATGPT"));
+    assert_eq!(view.lines[0].value, None, "Ask on Phone has an app to pick");
 }
 
 #[test]
@@ -153,42 +153,44 @@ fn ask_ai_stands_faint_without_a_key_and_says_where_one_goes() {
 }
 
 #[test]
-fn left_and_right_on_ask_on_phone_pick_the_chat_app() {
-    let (d, mut a) = on_hint_page_online(AppState::default());
+fn ask_on_phone_has_no_app_to_pick_for_its_page_offers_them_all() {
+    let (_d, mut a) = on_hint_page_online(AppState::default());
+    let view = a.pause_view().unwrap();
+    assert_eq!(view.lines[view.lit].row, PauseRow::HintPhone);
+    assert_eq!(view.lines[view.lit].value, None);
+    assert!(view.note.contains("the AI apps"), "{}", view.note);
     press(&mut a, Btn::Right);
     let view = a.pause_view().unwrap();
-    assert_eq!(view.lines[view.lit].value.as_deref(), Some("CLAUDE"));
-    assert!(view.note.contains("for Claude"), "{}", view.note);
-    assert_eq!(read_app_state(d.path()).hint_phone, "claude");
-    press(&mut a, Btn::Right);
-    assert_eq!(read_app_state(d.path()).hint_phone, "gemini");
-    press(&mut a, Btn::Left);
-    press(&mut a, Btn::Left);
-    press(&mut a, Btn::Left);
-    assert_eq!(read_app_state(d.path()).hint_phone, "copilot");
+    assert_eq!(
+        view.lines[view.lit].row,
+        PauseRow::HintPhone,
+        "Right moved off the row"
+    );
+    assert_eq!(view.lines[view.lit].value, None);
 }
 
 #[test]
 fn ask_on_phone_serves_a_page_with_the_question_that_its_qr_code_opens() {
-    let (_d, mut a) = on_hint_page_online(AppState {
-        hint_phone: "gemini".into(),
-        ..AppState::default()
-    });
+    let (_d, mut a) = on_hint_page_online(AppState::default());
     choose(&mut a, PauseRow::HintPhone);
     assert_eq!(page(&a), Some(PausePage::HintPhone));
     let view = a.pause_view().unwrap();
     let qr = view.qr.expect("no QR code");
     assert!(qr.size >= 21 && qr.size <= omega_zero::hint::QR_MAX);
-    assert!(view.note.contains("Gemini"), "{}", view.note);
+    assert!(view.note.contains("Scan it"), "{}", view.note);
     let url = a.phone_page_url().expect("no page served").to_string();
     assert_eq!(Some(qr), omega_zero::hint::Qr::of(&url));
     let html = get(&url);
     assert!(html.starts_with("HTTP/1.1 200"), "{html}");
     assert!(html.contains("I&#39;m playing Emerald on the Game Boy Advance."));
-    // the chat picked first, the others after it
-    let main = html.find("ask main").unwrap();
-    assert!(html[main..].contains("https://gemini.google.com/app"));
-    assert!(html.contains("Ask ChatGPT"));
+    // every chat app, each a button
+    for chat in omega_zero::hint::Chat::ALL {
+        assert!(
+            html.contains(&format!("Ask {}</a>", chat.name())),
+            "{chat:?}"
+        );
+    }
+    assert!(html.contains("https://gemini.google.com/app"));
     // B goes back to the page, on Ask on Phone
     press(&mut a, Btn::B);
     assert_eq!(page(&a), Some(PausePage::Hint));
@@ -343,18 +345,6 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     assert_eq!(a.option_text(OptionRow::HintAi), "OFF");
     press(&mut a, Btn::Left);
     assert_eq!(a.option_text(OptionRow::HintAi), "OPENROUTER");
-}
-
-#[test]
-fn the_phone_chat_steps_through_the_apps_and_is_kept() {
-    let (d, mut a) = on_hints_settings();
-    to_row(&mut a, OptionRow::HintPhone);
-    assert_eq!(a.option_text(OptionRow::HintPhone), "CHATGPT");
-    press(&mut a, Btn::Right);
-    assert_eq!(a.option_text(OptionRow::HintPhone), "CLAUDE");
-    press(&mut a, Btn::Right);
-    assert_eq!(a.option_text(OptionRow::HintPhone), "GEMINI");
-    assert_eq!(read_app_state(d.path()).hint_phone, "gemini");
 }
 
 #[test]

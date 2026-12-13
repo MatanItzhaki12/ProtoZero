@@ -1,6 +1,6 @@
 //! Settings › Gameplay › Game Hints: the AI service the in-game menu's Game Hint asks on the
 //! handheld, its API key and model, kept in `Config/ai_keys.ini`, a reminder that Gemini's API
-//! has a free tier, and the chat app the hint's phone page puts first.
+//! has a free tier.
 //!
 //! A key can be typed on the keyboard, which takes one as long as any service's, or written in
 //! the file from a computer: `gemini_key = ...`, `claude_key = ...` and so on, by the names
@@ -9,7 +9,6 @@
 use omega_input::Btn;
 
 use crate::app::App;
-use crate::hint::Chat;
 use crate::hint_ai::Provider;
 use crate::options::{OptionRow, Step};
 
@@ -58,7 +57,6 @@ impl App {
                 None => String::new(),
             },
             OptionRow::HintFree => "GEMINI".to_string(),
-            OptionRow::HintPhone => self.hint_chat().word().to_string(),
             _ => String::new(),
         }
     }
@@ -90,10 +88,6 @@ impl App {
                     .collect();
                 let to = stepped(&all, Some(self.hint_ai_picked()), right);
                 self.state.hint_ai = to.map_or("", Provider::key).to_string();
-            }
-            OptionRow::HintPhone => {
-                let to = stepped(&Chat::ALL, Some(self.hint_chat()), right);
-                self.state.hint_phone = to.key().to_string();
             }
             _ => return,
         }

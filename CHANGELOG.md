@@ -19,13 +19,13 @@
   from any save, with RetroAchievements or without. **Ask on Phone** shows a QR code that opens
   a page the handheld serves on the Wi-Fi: the screenshot, the question, and ChatGPT, Claude,
   Gemini, Perplexity, Grok and Copilot, each button copying the question as it opens the app, to
-  paste with the picture on your own chat plan. **Ask AI** sends the question and the screenshot
+  paste with the picture on your own chat plan; the page offers every app, so none is picked on
+  the handheld. **Ask AI** sends the question and the screenshot
   from the handheld to Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek or OpenRouter with your
-  own API key, and shows the answer in the menu. Left and Right on either row pick the app or
-  the service; each stands faint with a note while it cannot ask, off the Wi-Fi or without a
-  key. Settings › Gameplay › Game Hints picks the service, its key (typed, or written in
-  `Config/ai_keys.ini` on a computer) and model, and the phone's chat app, and says that
-  Gemini's API has a free tier.
+  own API key, and shows the answer in the menu. Left and Right on Ask AI pick the service; each
+  row stands faint with a note while it cannot ask, off the Wi-Fi or without a key. Settings ›
+  Gameplay › Game Hints picks the service, its key (typed, or written in `Config/ai_keys.ini`
+  on a computer) and model, and says that Gemini's API has a free tier.
 - Settings › Friends has a Friends List row saying START+MENU opens the list anywhere; A on it
   opens it.
 - **Friends.** START and MENU together, on the shelf or over a game, open the friends list:

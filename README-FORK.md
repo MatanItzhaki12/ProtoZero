@@ -290,11 +290,11 @@ any game, from any point, with RetroAchievements or without.
   the handheld serves: the screenshot, the question (the game, and what to do next from where
   the screenshot shows you are), and a button for each chat app. A button copies the question
   and opens the app, where you paste it and attach the picture (hold it on the page to copy or
-  save it): it uses your own chat app's plan, whichever it is. **Left and Right** on the row
-  pick the app the page puts first, as Settings › Gameplay › Game Hints does: ChatGPT (as it
-  starts), Claude, Gemini, Perplexity, Grok or Copilot; the others are on the page too. The
-  page answers only while the in-game menu stays open, and 15 minutes at most. Off
-  the Wi-Fi the row stands faint and its note says to join one.
+  save it): it uses your own chat app's plan, whichever it is. The page has ChatGPT, Claude,
+  Gemini, Perplexity, Grok and Copilot, so there is nothing to pick on the handheld. Your phone
+  may show only the handheld's address as it reads the code: tap it to open the page. The page
+  answers only while the in-game menu stays open, and 15 minutes at most. Off the Wi-Fi the row
+  stands faint and its note says to join one.
 - **Ask AI ›** sends the question and a screenshot of the game from the handheld, and shows the
   answer in the menu; Up and Down scroll a long one. **Left and Right** pick the service. While
   the service has no API key, or none is picked, the row stands faint, A does nothing, and its
@@ -311,7 +311,6 @@ any game, from any point, with RetroAchievements or without.
 | API Key | SET or NONE for the service picked: A types it (up to 255 characters), Y clears it. Its note says where the service's keys are made | |
 | Model | The model asked: A names another, Y goes back to the default | Gemini `gemini-flash-latest`, Claude `claude-haiku-5-5`, ChatGPT `gpt-5-mini`, Grok `grok-4`, Mistral `mistral-small-latest`, DeepSeek `deepseek-chat`, OpenRouter `openrouter/auto` |
 | Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com: A picks Gemini | |
-| Phone Chat | ChatGPT, Claude, Gemini, Perplexity, Grok, Copilot: the one Ask on Phone's page puts first | ChatGPT |
 
 A key is long to type on the keyboard, so it can be written on a computer instead, in
 `Config/ai_keys.ini`, a line a service: `gemini_key = ...`, `claude_key = ...`, `chatgpt_key`,
@@ -756,7 +755,6 @@ New keys in `Config/omega-zero.state`. A card from before this fork reads each o
 | `menu_sounds`, `menu_music` | `1`, `0` |
 | `friends`, `friends_online`, `friends_game`, `friend_toasts` | `1`, `0`: Settings › Friends |
 | `hint_ai` | The service Game Hint's Ask AI sends to: `gemini`, `claude`, `chatgpt`, `grok`, `mistral`, `deepseek`, `openrouter`, or empty for none |
-| `hint_phone` | The chat app Ask on Phone opens: `chatgpt` (as it starts), `claude`, `google`, `perplexity`, `grok`, `copilot` |
 | `ds_screen`, `ds_layout`, `ds_fulldex`, `ds_cursor` | A DS game's Picture (`actual`, `fit`, `stretch`), Screens (`focus`, `picture`, `stacked`, `side-by-side`; `one-screen` from before reads as `focus`), Fulldex (`1`, `0`) and Touch Cursor (`hold`, `toggle`), where a game was not set for itself; each game's own in `Config/video_mode.ini`, `Config/ds_layout.ini`, `Config/ds_fulldex.ini` (`on`, `off`) and `Config/psp_stick.ini` |
 | `menu_sounds_volume`, `menu_music_volume` | `1` to `10` |
 | `test_updates` | `1` for Settings' Update to take test builds, `0` for releases |
