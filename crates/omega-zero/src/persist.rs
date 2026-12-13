@@ -15,6 +15,10 @@ pub trait Snapshot {
         true
     }
 
+    /// The game's own states are trusted again: the resume the core refused has been set
+    /// aside, so the game it runs, started from its save, is the one to keep.
+    fn trust_resume(&self) {}
+
     fn save_ram_trusted(&self) -> bool {
         true
     }
@@ -127,12 +131,12 @@ pub fn write_sav(root: &Path, platform: Platform, stem: &str, sav: &[u8]) -> std
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    atomic_write(&path, sav)?;
+    omega_store::replace_write(&path, sav)?;
     Ok(true)
 }
 
 pub fn read_sav(root: &Path, platform: Platform, stem: &str) -> Option<Vec<u8>> {
-    std::fs::read(sav_path(root, platform, stem))
+    omega_store::read_replaced(&sav_path(root, platform, stem))
         .or_else(|_| {
             std::fs::read(
                 crate::root::saves_dir(root)

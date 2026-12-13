@@ -468,6 +468,13 @@ backup, or deleting the save, first keeps the save as it was as a backup of its 
 game's resume state aside (it holds the save the game had, and would bring it back). A PSP game's
 save is every `SAVEDATA` folder its ID starts.
 
+A game's save and resume state are replaced a step at a time, each on the card before the next: the old file
+renamed aside (a hidden `.<name>.old`), the new one in, the old one removed. Power lost between
+the steps leaves the old file aside, and it is read from there. Should the card still be damaged
+and the kernel turn it read-only, the handheld runs `System/card_repair.sh`, which unmounts the
+card, checks it with fsck.fat and restarts; on the shelf at once, over a game once it is put
+away, with a toast saying so. Its log is `/tmp/omega-card-repair.log` until the restart.
+
 **NAS Backup** opens SAVE BACKUP, which copies every save on the card to a folder on a NAS, over
 Samba
 (SMB 2 and 3, as Synology, QNAP, TrueNAS, Unraid and Windows shares all speak it), as each save

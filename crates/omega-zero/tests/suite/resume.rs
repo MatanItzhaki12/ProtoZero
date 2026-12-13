@@ -386,6 +386,42 @@ fn a_refused_resume_is_not_offered_to_the_core_a_second_time() {
 }
 
 #[test]
+fn the_session_after_a_refused_resume_is_set_aside_saves_its_own_on_eject() {
+    let d = common::tmp_root_with_carts(&["Emerald", "Fusion"]);
+    let refused = vec![0xA5u8; 262_144];
+    persist::flush(
+        d.path(),
+        Platform::Gba,
+        omega_store::Core::Mgba,
+        "Emerald",
+        Some(&refused),
+        None,
+    )
+    .unwrap();
+
+    let emu = a_core_that_refuses(d.path(), "Emerald");
+    let mut a = seated_with_named_core(d.path(), "Emerald", Box::new(emu.snapshot()), true);
+    assert!(
+        emu.snapshot().resume_trusted(),
+        "the refused state is set aside, yet the game it runs is still not trusted"
+    );
+    a.apply(omega_input::Action::Eject);
+    a.settle_saves();
+
+    let written = persist::read_resume(d.path(), Platform::Gba, omega_store::Core::Mgba, "Emerald")
+        .expect("the game played after the refused state wrote no resume of its own");
+    assert_ne!(
+        written, refused,
+        "the refused state came back as the resume"
+    );
+    assert_eq!(
+        retired_states(d.path(), "Emerald").len(),
+        1,
+        "the refused state was not kept aside"
+    );
+}
+
+#[test]
 fn a_stand_in_core_refusing_a_resume_leaves_it_alone() {
     let d = common::tmp_root_with_carts(&["Emerald"]);
     let real_resume = vec![0xA5u8; 262_144];

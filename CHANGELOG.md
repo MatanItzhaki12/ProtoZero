@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
+  damaged file, nothing can be saved: now the handheld sees it and runs the card check,
+  `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying
+  each step on the screen. On the shelf it starts at once; over a game a toast says the card is
+  repaired as the game is put away.
+- A game's save and resume state are replaced on the card a step at a time, each on the card
+  before the next: the old file renamed aside, the new one in, then the old one removed. Replaced in one rename,
+  power lost at the wrong moment left Pokemon Emerald's resume state pointing at freed space,
+  and reading it turned the card read-only.
+- A game whose resume state the emulator refused now writes its own as it is put away: the
+  refused state is already kept aside, so nothing is lost by it. Until now that session's
+  resume was dropped, and the next start was from the save again.
 - **Game Hint.** The in-game menu's new Game Hint asks an AI what to do next from a screenshot
   of the game as it stands, reading nothing of the save or of RetroAchievements, so it works
   from any save, with RetroAchievements or without. **Ask on Phone** shows a QR code that opens

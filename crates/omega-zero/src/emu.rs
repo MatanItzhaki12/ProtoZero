@@ -684,6 +684,10 @@ impl Snapshot for EmuSnapshot {
         !self.shared.resume_refused.load(Ordering::Acquire)
     }
 
+    fn trust_resume(&self) {
+        self.shared.resume_refused.store(false, Ordering::Release);
+    }
+
     fn save_ram_trusted(&self) -> bool {
         !self.shared.sav_refused.load(Ordering::Acquire)
     }

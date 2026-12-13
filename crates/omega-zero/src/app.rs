@@ -311,6 +311,8 @@ pub struct App {
     pub(crate) pause_panel: Option<Lone>,
     /// Game Hint, while the in-game menu has it open.
     pub(crate) hint: crate::hint_menu::HintState,
+    /// The card, repaired should the kernel turn it read-only.
+    pub(crate) card: crate::card_repair::CardRepair,
     /// The save or load the menu's Undo can take back, and when it was made.
     pub(crate) pending_undo: Option<(PendingUndo, Millis)>,
     pub(crate) shelf_at: usize,
@@ -633,6 +635,7 @@ impl App {
             pause_menu: None,
             pause_panel: None,
             hint: crate::hint_menu::HintState::default(),
+            card: crate::card_repair::CardRepair::default(),
             pending_undo: None,
             shelf_at,
             play_held: None,
@@ -2497,6 +2500,7 @@ impl App {
         self.tick_setup(now);
         self.tick_friends(now);
         self.tick_hint();
+        self.tick_card(now);
         self.bluetooth.tick(now, self.bluetooth_watch());
         let audio = self.bluetooth.connected_audio();
         crate::audio::bt_volume::watch(audio.as_deref());
@@ -2671,12 +2675,20 @@ impl App {
         }
         let ring = StateRing::new(root, self.platform, self.core, stem);
         match ring.retire_resume(&format_stamp(self.wall_secs())) {
-            Ok(Some(to)) => crate::log!(
-                "resume: {} refused this state, moved it to {}",
-                self.core.as_str(),
-                to.display()
-            ),
-            Ok(None) => {}
+            Ok(moved) => {
+                if let Some(to) = moved {
+                    crate::log!(
+                        "resume: {} refused this state, moved it to {}",
+                        self.core.as_str(),
+                        to.display()
+                    );
+                }
+                // the refused state is kept aside, so this session's own resume and states
+                // no longer overwrite anything the player could want back
+                if let Some(snapshot) = &self.snapshot {
+                    snapshot.trust_resume();
+                }
+            }
             Err(e) => crate::log!("resume: could not move the refused state aside: {e}"),
         }
     }

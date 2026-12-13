@@ -20,6 +20,7 @@ mod bootlogo;
 mod build_info;
 mod cable;
 mod cable_session;
+mod card_repair;
 mod cart_editor;
 mod clock;
 mod controls;

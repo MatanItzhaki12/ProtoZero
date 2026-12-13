@@ -2,8 +2,9 @@ use crate::common;
 
 use common::tmp_root;
 use omega_store::{
-    app_state_text, atomic_write, read_app_state, write_app_state, AppState, BackdropStyle, Font,
-    Platform, ScreenFilter, BACKDROP_COLOURS, FF_SPEEDS, FF_SPEED_DEFAULT,
+    app_state_text, atomic_write, read_app_state, read_replaced, replace_write, write_app_state,
+    AppState, BackdropStyle, Font, Platform, ScreenFilter, BACKDROP_COLOURS, FF_SPEEDS,
+    FF_SPEED_DEFAULT,
 };
 use tempfile::tempdir;
 
@@ -20,6 +21,38 @@ fn atomic_write_leaves_no_partial_file_and_no_temp_behind() {
         .filter(|e| e.file_name() != "x.bin")
         .collect();
     assert!(strays.is_empty(), "temp files left behind: {strays:?}");
+}
+
+#[test]
+fn a_file_set_aside_by_power_lost_mid_replace_is_read_and_then_put_back() {
+    let d = tempdir().unwrap();
+    let p = d.path().join("resume.state");
+    // power lost after the old file was renamed aside and before the new one was renamed in
+    std::fs::write(d.path().join(".resume.state.old"), b"before").unwrap();
+    assert_eq!(read_replaced(&p).unwrap(), b"before");
+
+    replace_write(&p, b"after").unwrap();
+    assert_eq!(std::fs::read(&p).unwrap(), b"after");
+    let names: Vec<_> = std::fs::read_dir(d.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["resume.state"], "something was left beside it");
+}
+
+#[test]
+fn a_whole_file_wins_over_one_left_aside() {
+    let d = tempdir().unwrap();
+    let p = d.path().join("x.sav");
+    std::fs::write(&p, b"whole").unwrap();
+    std::fs::write(d.path().join(".x.sav.old"), b"older").unwrap();
+    assert_eq!(read_replaced(&p).unwrap(), b"whole");
+    replace_write(&p, b"newer").unwrap();
+    assert_eq!(std::fs::read(&p).unwrap(), b"newer");
+    assert!(
+        !d.path().join(".x.sav.old").exists(),
+        "the older one was kept"
+    );
 }
 
 #[test]
