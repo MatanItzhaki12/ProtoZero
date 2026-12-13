@@ -50,6 +50,9 @@ pub struct HintState {
     pub key_page: Option<crate::hint_key_page::KeyPage>,
     pub key_qr: Option<Qr>,
     pub answer: Answer,
+    /// The AI's last answer for the game in play, as kept on the card: read as GAME HINT opens,
+    /// replaced by each new one.
+    pub last: Option<(Provider, String)>,
     /// How far AI HINT's answer is scrolled, in lines.
     pub scroll: usize,
     pub asker: Asker,
@@ -67,6 +70,7 @@ impl Default for HintState {
             key_qr: None,
             page: None,
             answer: Answer::None,
+            last: None,
             scroll: 0,
             asker: Arc::new(crate::hint_ai::ask_with_curl),
             address: None,
@@ -113,6 +117,10 @@ impl App {
             system: cart.platform.name().to_string(),
             progress: omega_cheevos::rich_presence(),
         });
+        self.hint.last = match (self.root.as_deref(), &self.hint.hint) {
+            (Some(root), Some(hint)) => crate::hint_ai::last_answer(root, &hint.game),
+            _ => None,
+        };
     }
 
     /// The phone can reach the handheld: it is on the Wi-Fi, or a test stands in for it.
@@ -120,9 +128,13 @@ impl App {
         self.hint.address.is_some() || self.online()
     }
 
-    /// The rows GAME HINT shows: the two ways to ask.
+    /// The rows GAME HINT shows: the two ways to ask, and the last answer while there is one.
     pub(crate) fn hint_rows(&self) -> Vec<PauseRow> {
-        vec![PauseRow::HintPhone, PauseRow::HintAi]
+        let mut rows = vec![PauseRow::HintPhone, PauseRow::HintAi];
+        if self.hint.last.is_some() {
+            rows.push(PauseRow::HintLast);
+        }
+        rows
     }
 
     /// Ask on Phone stands faint off the Wi-Fi, and Ask AI while the service picked has no
@@ -184,7 +196,16 @@ impl App {
                 (Some(p), Some(_)) if !p.sees_pictures() => {
                     format!("Sends the question; {} reads no screenshot", p.name())
                 }
+                (Some(_), Some(_)) if self.hint.last.is_some() => {
+                    "Asks anew from a screenshot, in place of the last answer".to_string()
+                }
                 (Some(_), Some(_)) => "Sends a screenshot and asks what to do next".to_string(),
+            },
+            PauseRow::HintLast => match &self.hint.last {
+                Some((p, _)) => {
+                    format!("What {} said last time, kept until you ask again", p.name())
+                }
+                None => return None,
             },
             _ => return None,
         })
@@ -225,6 +246,15 @@ impl App {
                 self.ask_ai();
                 Some(PausePage::HintAnswer)
             }
+            PauseRow::HintLast => {
+                let (provider, text) = self.hint.last.clone()?;
+                self.hint.scroll = 0;
+                // a question still out goes on being asked: its answer takes the last one's place
+                if !matches!(self.hint.answer, Answer::Asking(..)) {
+                    self.hint.answer = Answer::Answered(provider, text);
+                }
+                Some(PausePage::HintAnswer)
+            }
             _ => {
                 self.refuse();
                 None
@@ -233,10 +263,10 @@ impl App {
     }
 
     /// Sends the question, with the screen as a picture, to the service Settings picked, on a
-    /// thread of its own. An answer already come back is shown again rather than asked anew.
+    /// thread of its own: asked anew each time, but for one still out, which is shown.
     fn ask_ai(&mut self) {
         self.hint.scroll = 0;
-        if matches!(self.hint.answer, Answer::Asking(..) | Answer::Answered(..)) {
+        if matches!(self.hint.answer, Answer::Asking(..)) {
             return;
         }
         let (Some((provider, keyed)), Some(hint)) = (self.hint_provider(), self.hint().cloned())
@@ -276,7 +306,10 @@ impl App {
         };
         let provider = *provider;
         self.hint.answer = match rx.try_recv() {
-            Ok(Ok(text)) => Answer::Answered(provider, text),
+            Ok(Ok(text)) => {
+                self.keep_last_answer(provider, &text);
+                Answer::Answered(provider, text)
+            }
             Ok(Err(why)) => {
                 crate::log!("ai hint: {}: {why}", provider.name());
                 Answer::Failed(provider, why)
@@ -286,6 +319,19 @@ impl App {
                 Answer::Failed(provider, "The question was lost".to_string())
             }
         };
+    }
+
+    /// An answer come back kept as the game's last, in place of the one before, on the card too.
+    fn keep_last_answer(&mut self, provider: Provider, text: &str) {
+        let Some(game) = self.hint.hint.as_ref().map(|h| h.game.clone()) else {
+            return;
+        };
+        if let Some(root) = self.root.as_deref() {
+            if let Err(e) = crate::hint_ai::keep_last_answer(root, &game, provider, text) {
+                crate::log!("ai hint: could not keep the answer: {e}");
+            }
+        }
+        self.hint.last = Some((provider, text.to_string()));
     }
 
     /// What AI HINT says: the answer, or how the asking stands.
@@ -305,6 +351,7 @@ impl App {
         self.hint.qr = None;
         self.hint.page = None;
         self.hint.answer = Answer::None;
+        self.hint.last = None;
         self.hint.scroll = 0;
     }
 

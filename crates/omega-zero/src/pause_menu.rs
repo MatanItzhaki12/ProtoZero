@@ -259,10 +259,12 @@ pub enum PauseRow {
     Device(u16),
     /// A row of the headphones' page.
     Hp(crate::headphones_menu::HpRow),
-    /// MENU's way into GAME HINT, and its rows: asking on the phone or of an AI.
+    /// MENU's way into GAME HINT, and its rows: asking on the phone or of an AI, and the AI's
+    /// last answer for the game, while there is one.
     Hint,
     HintPhone,
     HintAi,
+    HintLast,
 }
 
 impl PauseRow {
@@ -318,6 +320,7 @@ impl PauseRow {
             // their values the chat app and the service, which Left and Right pick
             PauseRow::HintPhone => "Ask on Phone",
             PauseRow::HintAi => "Ask AI",
+            PauseRow::HintLast => "Last Answer",
         }
     }
 
@@ -372,7 +375,8 @@ impl PauseRow {
             | PauseRow::Progress
             | PauseRow::Achievement(_)
             | PauseRow::HintPhone
-            | PauseRow::HintAi => "",
+            | PauseRow::HintAi
+            | PauseRow::HintLast => "",
         }
     }
 
@@ -390,6 +394,7 @@ impl PauseRow {
                 | PauseRow::Hint
                 | PauseRow::HintPhone
                 | PauseRow::HintAi
+                | PauseRow::HintLast
         )
     }
 
@@ -774,7 +779,9 @@ impl App {
                     (false, true) => "LOCKED".to_string(),
                 }
             }
-            PauseRow::HintPhone | PauseRow::HintAi => return self.hint_value(row),
+            PauseRow::HintPhone | PauseRow::HintAi | PauseRow::HintLast => {
+                return self.hint_value(row)
+            }
             _ => return None,
         })
     }

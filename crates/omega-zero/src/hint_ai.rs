@@ -21,6 +21,10 @@ use crate::json::{quote, Json};
 /// Where the keys and the models picked are kept, under the card's `Config/`.
 pub const KEYS_FILE: &str = "ai_keys.ini";
 
+/// Where the last answer is kept, under the card's `Config/`: the game it was for on the first
+/// line, the service's key on the second, the answer after.
+pub const LAST_FILE: &str = "ai_hint_last.txt";
+
 /// How long a request may take, in seconds: an answer with a picture can take a while.
 const MAX_SECS: &str = "60";
 
@@ -164,6 +168,29 @@ pub fn keyed(root: &Path, provider: Provider) -> Keyed {
         key: field("key"),
         model: field("model"),
     }
+}
+
+/// The last answer kept for `game`, and the service that gave it: none for another game.
+pub fn last_answer(root: &Path, game: &str) -> Option<(Provider, String)> {
+    let text = std::fs::read_to_string(root.join(CONFIG_DIR).join(LAST_FILE)).ok()?;
+    let mut lines = text.splitn(3, '\n');
+    let (for_game, provider, answer) = (lines.next()?, lines.next()?, lines.next()?);
+    let provider = Provider::of(provider.trim())?;
+    (for_game.trim() == game && !answer.trim().is_empty())
+        .then(|| (provider, answer.trim().to_string()))
+}
+
+/// Keeps `answer` as the last for `game`, in place of the one before, whatever game it was for.
+pub fn keep_last_answer(
+    root: &Path,
+    game: &str,
+    provider: Provider,
+    answer: &str,
+) -> std::io::Result<()> {
+    let dir = root.join(CONFIG_DIR);
+    std::fs::create_dir_all(&dir)?;
+    let text = format!("{}\n{}\n{}\n", game.trim(), provider.key(), answer.trim());
+    omega_store::atomic_write(&dir.join(LAST_FILE), text.as_bytes())
 }
 
 /// Keeps `provider`'s key, or its model, in the keys file; empty takes it out.

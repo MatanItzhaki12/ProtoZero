@@ -24,7 +24,8 @@
   paste with the picture on your own chat plan; the page offers every app, so none is picked on
   the handheld. **Ask AI** sends the question and the screenshot
   from the handheld to Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek or OpenRouter with your
-  own API key, and shows the answer in the menu. Left and Right on Ask AI pick the service; each
+  own API key, and shows the answer in the menu; **Last Answer** opens the game's last one again,
+  kept on the card until Ask AI asks anew. Left and Right on Ask AI pick the service; each
   row stands faint with a note while it cannot ask, off the Wi-Fi or without a key. Settings ›
   Gameplay › Game Hints picks the service, its key (typed, or written in `Config/ai_keys.ini`
   on a computer) and model, and says that Gemini's API has a free tier. On the Wi-Fi, A on API

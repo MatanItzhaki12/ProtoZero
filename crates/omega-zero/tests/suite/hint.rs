@@ -265,10 +265,107 @@ fn ask_ai_sends_the_question_with_the_key_and_shows_the_answer() {
     assert_ne!(a.pause_view().unwrap().answer.unwrap()[0], shown[0]);
     press(&mut a, Btn::Up);
     assert_eq!(a.pause_view().unwrap().answer.unwrap()[0], shown[0]);
-    // shown again on coming back, not asked anew
+    // kept: Last Answer shows it again, not asked anew
+    press(&mut a, Btn::B);
+    assert_eq!(rows(&a).last(), Some(&PauseRow::HintLast));
+    choose(&mut a, PauseRow::HintLast);
+    assert_eq!(page(&a), Some(PausePage::HintAnswer));
+    assert_eq!(a.pause_view().unwrap().answer.unwrap()[0], shown[0]);
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}
+
+/// The AI's answer, waited for.
+fn answered(a: &mut App) -> String {
+    let start = std::time::Instant::now();
+    while a.hint_answer_text().starts_with("Asking") {
+        assert!(start.elapsed().as_secs() < 5, "no answer came");
+        let now = a.now();
+        a.tick_ms(now + 16);
+    }
+    a.hint_answer_text()
+}
+
+#[test]
+fn the_last_answer_is_kept_through_the_menu_and_a_restart_until_asked_anew() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    key_on_card(&d, Provider::Gemini, "AIza-test");
+    let state = AppState {
+        hint_ai: "gemini".into(),
+        ..AppState::default()
+    };
+    let mut a = app_playing_as(d.path(), state.clone());
+    let asked = Arc::new(Mutex::new(0));
+    let count = asked.clone();
+    a.use_hint_asker(move |_| {
+        let mut n = count.lock().unwrap();
+        *n += 1;
+        Ok(format!("Answer {n}"))
+    });
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    // nothing asked yet: no Last Answer
+    assert!(!rows(&a).contains(&PauseRow::HintLast));
+    choose(&mut a, PauseRow::HintAi);
+    assert_eq!(answered(&mut a), "Answer 1");
+    // the menu closed and opened again: still there
+    a.apply(Action::QuickMenu);
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    press(&mut a, Btn::Down);
+    let note = a.pause_view().unwrap().note;
+    assert_eq!(
+        note,
+        "Asks anew from a screenshot, in place of the last answer"
+    );
+    choose(&mut a, PauseRow::HintLast);
+    assert_eq!(a.hint_answer_text(), "Answer 1");
+    // Ask AI asks anew, and its answer takes the last one's place
     press(&mut a, Btn::B);
     choose(&mut a, PauseRow::HintAi);
-    assert_eq!(asked.lock().unwrap().len(), 1);
+    assert_eq!(answered(&mut a), "Answer 2");
+    assert_eq!(*asked.lock().unwrap(), 2);
+    a.apply(Action::QuickMenu);
+
+    // kept on the card: a restart shows it too
+    drop(a);
+    let mut a = app_playing_as(d.path(), state);
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    choose(&mut a, PauseRow::HintLast);
+    assert_eq!(a.hint_answer_text(), "Answer 2");
+    assert_eq!(
+        omega_zero::hint_ai::last_answer(d.path(), "Emerald"),
+        Some((Provider::Gemini, "Answer 2".to_string()))
+    );
+    // another game's is not this one's
+    assert_eq!(omega_zero::hint_ai::last_answer(d.path(), "Fusion"), None);
+    // its note fits the page's lines, the longest service named
+    let longest = "What OpenRouter said last time, kept until you ask again";
+    let room = omega_zero::pause_menu::note_room();
+    assert!(omega_zero::pause_menu::wrapped_all(longest, room).len() <= 3);
+}
+
+#[test]
+fn a_refused_question_leaves_the_last_answer_as_it_was() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    key_on_card(&d, Provider::Gemini, "AIza-test");
+    omega_zero::hint_ai::keep_last_answer(d.path(), "Emerald", Provider::Gemini, "Go north.")
+        .unwrap();
+    let mut a = app_playing_as(
+        d.path(),
+        AppState {
+            hint_ai: "gemini".into(),
+            ..AppState::default()
+        },
+    );
+    a.use_hint_asker(|_| Err("quota".to_string()));
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    choose(&mut a, PauseRow::HintAi);
+    assert_eq!(answered(&mut a), "Gemini could not answer: quota");
+    press(&mut a, Btn::B);
+    choose(&mut a, PauseRow::HintLast);
+    assert_eq!(a.hint_answer_text(), "Go north.");
 }
 
 #[test]

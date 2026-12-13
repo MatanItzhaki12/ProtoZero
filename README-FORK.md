@@ -258,7 +258,7 @@ goes straight to the save states without the menu flashing up first.
 | Page | Rows |
 |---|---|
 | MENU | Resume · Undo Save · Undo Load · States · Game Hint › · Settings › · Restart · Exit Game |
-| GAME HINT | Ask on Phone › · Ask AI › (see [Game Hint](#game-hint)) |
+| GAME HINT | Ask on Phone › · Ask AI › · Last Answer › (see [Game Hint](#game-hint)) |
 | SETTINGS | Display › · Gameplay › · Achievements › · Controls › |
 | DISPLAY | Screen Filter · Game Boy Palette · Color Correction · Frame Blending · Brightness · Blue Light Filter · Borders · PSP Screen (for this game) · DS Picture, Fulldex (a game it has layouts for), DS Screens and Swap Screens (DS) |
 | GAMEPLAY | Fast Forward · Fast Forward Sound · Rewind · Turbo Buttons · Run-Ahead (gpSP) · Rumble · Load State on Insert · Save State on Eject · Stick (PSP) · Touch Cursor (DS) |
@@ -307,7 +307,11 @@ from any point, with RetroAchievements or without.
   note says to add the key in Settings › Gameplay › Game Hints. Each answer is billed by the
   service at its API rates (Gemini's API has a free tier, enough for a few hints a day), not by
   a chat plan, which a device cannot use. The screenshot leaves the handheld; DeepSeek, which
-  reads no pictures, is sent the text alone.
+  reads no pictures, is sent the text alone. Each A on Ask AI asks anew.
+- **Last Answer ›** shows the AI's last answer for the game again. It is kept on the card, in
+  `Config/ai_hint_last.txt`, through closing the menu and restarting, until Ask AI gets a new
+  one, which takes its place; a question the service refuses leaves it as it was. The row is
+  there once a game has an answer kept, and only for that game.
 
 **Settings › Gameplay › Game Hints ›**
 
