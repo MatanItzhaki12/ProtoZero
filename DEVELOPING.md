@@ -27,10 +27,20 @@ there. gpSP is built as libretro ships it; what it needs is done from omega-zero
 ### Inside `omega-zero`
 
 - **`app.rs`** and **`app/`**: `App`, the state of the screen. `App::apply` takes each press and
-  `App::update` steps time. Topics with many functions have their own file under `app/`
-  (`link.rs` for link play, `saves.rs` for saves and states, `sound.rs` for where the sound
-  goes and how loud). Other `impl App` blocks live beside the screen they serve: `options.rs`,
-  `pause_menu.rs`, `favorites.rs`, `screens/*.rs`.
+  `App::update` steps time. `app.rs` keeps the struct, booting, the frame's update and timers,
+  inserting and ejecting; each other topic has its own file under `app/`: `input.rs` (presses
+  and the volume keys), `shelf.rs` (the shelves and the pick), `picture.rs` (the video mode, a
+  DS's layout and stylus, the buttons kept from the game), `draw.rs` (the theme and drawing),
+  `disc.rs` (a UMD's spin), `core_picker.rs`, `power.rs` (doze, power off and restart),
+  `net.rs` (Wi-Fi, labels and the update check), `link.rs` (link play), `saves.rs` (saves and
+  states) and `sound.rs` (where the sound goes and how loud). Each is an `impl App` with
+  `use super::*;`; a method another file calls is `pub(super)`. Other `impl App` blocks live
+  beside the screen they serve: `options.rs`, `pause_menu.rs`, `favorites.rs`,
+  `screens/*.rs`.
+- **`options.rs`** and **`options/`**: every Settings page and row, their titles, labels and
+  notes, in `options.rs`; under `options/`, `values.rs` (a row's value, and Left and Right on
+  it), `screen.rs` (the panel's view and input), `panel.rs` (drawing it), `typing.rs` (the
+  keyboard and sign-in) and `cores.rs` (default cores).
 - **`friends.rs`**: the friends list over `omega-friends`' thread: what it is told each frame
   (`tick_friends`), its panel and keyboard, inviting and joining through link play's online
   rooms, and the toasts. **`setup.rs`** is first boot's steps, after NETWORK; the steps are
@@ -72,7 +82,8 @@ section lists them and the log lines that time them.
    default in `Default`, and one line at the end of `FIELDS`. `flag!` for on/off, `text!` for
    free text, `may!` for anything else. A file from before the setting keeps its default.
 2. **`omega-zero/src/options.rs`**: add an `OptionRow`, put it in its page's `rows()`, and give it
-   a `label`, a `note` (the line under the panel), a `value`, and what `step` does.
+   a `label` and a `note` (the line under the panel); its value goes in `option_text` and what
+   Left and Right do in `change_option`, both in `options/values.rs`.
 3. Read it where it applies: `self.state.<field>` in the app.
 4. Test it: `the_state_file_keeps_its_keys_and_their_order` in `omega-store` pins the file's
    text, so add the new line to its two expected texts.
