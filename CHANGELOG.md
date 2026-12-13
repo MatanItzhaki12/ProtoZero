@@ -2,22 +2,18 @@
 
 ## Unreleased
 
-- **Game Hint.** The in-game menu's new Game Hint says where you are and what to do next, from
-  what RetroAchievements knows of the game, with no AI and nothing sent: the game's rich
-  presence ("Route 110, 4 badges"), the next story achievement not yet unlocked, and, A on After
-  That, the two after it. **Ask on Phone** shows a QR code that opens ChatGPT, Claude, Google AI,
-  Perplexity, Grok or Copilot on a phone with the question already typed, on your own chat plan.
-  **Ask AI** sends the question and a screenshot from the handheld to Gemini, Claude, ChatGPT,
-  Grok, Mistral, DeepSeek or OpenRouter with your own API key, and shows the answer in the menu.
-  Settings › Gameplay › Game Hints picks the service, its key (typed, or written in
+- **Game Hint.** The in-game menu's new Game Hint asks an AI what to do next from a screenshot
+  of the game as it stands, reading nothing of the save or of RetroAchievements, so it works
+  from any save, with RetroAchievements or without. **Ask on Phone** shows a QR code that opens
+  a page the handheld serves on the Wi-Fi: the screenshot, the question, and ChatGPT, Claude,
+  Gemini, Perplexity, Grok and Copilot, each button copying the question as it opens the app, to
+  paste with the picture on your own chat plan. **Ask AI** sends the question and the screenshot
+  from the handheld to Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek or OpenRouter with your
+  own API key, and shows the answer in the menu. Left and Right on either row pick the app or
+  the service; each stands faint with a note while it cannot ask, off the Wi-Fi or without a
+  key. Settings › Gameplay › Game Hints picks the service, its key (typed, or written in
   `Config/ai_keys.ini` on a computer) and model, and the phone's chat app, and says that
   Gemini's API has a free tier.
-- **Game Hint follows your save, not just your account.** A on Next Goal marks a goal done, for
-  a save played before RetroAchievements was on, and names the one after it; Y takes the last
-  mark back, and the marks are kept for each game. Left and Right on Ask on Phone pick the chat
-  app, and on Ask AI the service, right in the menu. Ask AI is always listed, faint with a note
-  to add a key in Settings while the service has none. Without RetroAchievements the page says
-  what is missing and keeps both ways to ask.
 - Settings › Friends has a Friends List row saying START+MENU opens the list anywhere; A on it
   opens it.
 - **Friends.** START and MENU together, on the shelf or over a game, open the friends list:

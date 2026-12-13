@@ -1,6 +1,6 @@
 //! Settings › Gameplay › Game Hints: the AI service the in-game menu's Game Hint asks on the
 //! handheld, its API key and model, kept in `Config/ai_keys.ini`, a reminder that Gemini's API
-//! has a free tier, and the chat app the hint's QR code opens on a phone.
+//! has a free tier, and the chat app the hint's phone page puts first.
 //!
 //! A key can be typed on the keyboard, which takes one as long as any service's, or written in
 //! the file from a computer: `gemini_key = ...`, `claude_key = ...` and so on, by the names

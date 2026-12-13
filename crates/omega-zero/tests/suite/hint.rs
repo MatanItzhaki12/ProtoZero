@@ -1,10 +1,10 @@
-//! Game Hint in the in-game menu: what it says without RetroAchievements, Ask on Phone's QR
-//! code, Ask AI with a stand-in for the service, and Settings › Gameplay › Game Hints, where the
-//! service, its key and the phone's chat app are picked. Nothing here reaches the network.
+//! Game Hint in the in-game menu: its two ways to ask, Ask on Phone's page and the QR code that
+//! opens it, served on this computer only, and Ask AI with a stand-in for the service; and
+//! Settings › Gameplay › Game Hints, where the service, its key and the phone's chat app are
+//! picked. Nothing here reaches the network.
 
 use std::sync::{Arc, Mutex};
 
-use omega_cheevos::{Kind, Step};
 use omega_input::{Action, Btn};
 use omega_store::{read_app_state, AppState};
 use omega_zero::app::{App, Phase};
@@ -59,29 +59,57 @@ fn on_hint_page(state: AppState) -> (tempfile::TempDir, App) {
     (d, a)
 }
 
+/// GET `url` from the handheld's page server, the answer whole.
+fn get(url: &str) -> String {
+    use std::io::{Read, Write};
+    let rest = url.strip_prefix("http://").unwrap();
+    let (host, path) = rest.split_at(rest.find('/').unwrap());
+    let mut s = std::net::TcpStream::connect(host).unwrap();
+    write!(s, "GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).unwrap();
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Game Hint's page, the handheld standing as though on the Wi-Fi.
+fn on_hint_page_online(state: AppState) -> (tempfile::TempDir, App) {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = app_playing_as(d.path(), state);
+    a.use_hint_address("127.0.0.1".parse().unwrap());
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    (d, a)
+}
+
 #[test]
-fn without_retroachievements_game_hint_says_why_and_still_offers_both_ways_to_ask() {
-    let (_d, mut a) = on_hint_page(AppState::default());
-    // no goals to name: Where You Are says why, the ways to ask stay
-    assert_eq!(
-        rows(&a),
-        [PauseRow::HintWhere, PauseRow::HintPhone, PauseRow::HintAi]
-    );
+fn game_hint_asks_from_the_screen_with_no_retroachievements_needed() {
+    let (_d, a) = on_hint_page(AppState::default());
+    assert_eq!(rows(&a), [PauseRow::HintPhone, PauseRow::HintAi]);
     let view = a.pause_view().unwrap();
     assert_eq!(view.title, "GAME HINT");
-    assert_eq!(
-        view.note,
-        "Switch on RetroAchievements in Settings to see this"
-    );
     let hint = a.hint().expect("nothing was read");
     assert_eq!(hint.game, "Emerald");
     assert_eq!(hint.system, "Game Boy Advance");
-    assert!(!hint.found);
-    assert_eq!(view.lines[1].label, "Ask on Phone");
-    assert_eq!(view.lines[1].value.as_deref(), Some("CHATGPT"));
-    // the phone is told only the game: the note points at Ask AI
-    press(&mut a, Btn::Down);
-    assert!(a.pause_view().unwrap().note.contains("Ask AI"));
+    assert_eq!(view.lines[0].label, "Ask on Phone");
+    assert_eq!(view.lines[0].value.as_deref(), Some("CHATGPT"));
+}
+
+#[test]
+fn ask_on_phone_stands_faint_off_the_wifi_and_says_so() {
+    let (_d, mut a) = on_hint_page(AppState::default());
+    let view = a.pause_view().unwrap();
+    assert!(view.lines[0].dim);
+    assert_eq!(
+        view.note,
+        "Join Wi-Fi first: your phone gets the screenshot from the handheld"
+    );
+    press(&mut a, Btn::A);
+    assert_eq!(
+        page(&a),
+        Some(PausePage::Hint),
+        "refused: still on the page"
+    );
+    assert!(a.phone_page_url().is_none());
 }
 
 #[test]
@@ -126,126 +154,41 @@ fn ask_ai_stands_faint_without_a_key_and_says_where_one_goes() {
 
 #[test]
 fn left_and_right_on_ask_on_phone_pick_the_chat_app() {
-    let (d, mut a) = on_hint_page(AppState::default());
-    while a.pause_view().map(|v| v.lines[v.lit].row) != Some(PauseRow::HintPhone) {
-        press(&mut a, Btn::Down);
-    }
+    let (d, mut a) = on_hint_page_online(AppState::default());
     press(&mut a, Btn::Right);
     let view = a.pause_view().unwrap();
     assert_eq!(view.lines[view.lit].value.as_deref(), Some("CLAUDE"));
+    assert!(view.note.contains("for Claude"), "{}", view.note);
     assert_eq!(read_app_state(d.path()).hint_phone, "claude");
-    assert!(a.phone_link().unwrap().starts_with("https://claude.ai/"));
+    press(&mut a, Btn::Right);
+    assert_eq!(read_app_state(d.path()).hint_phone, "gemini");
+    press(&mut a, Btn::Left);
     press(&mut a, Btn::Left);
     press(&mut a, Btn::Left);
     assert_eq!(read_app_state(d.path()).hint_phone, "copilot");
 }
 
-fn story_step(id: u32, title: &str, kind: Kind) -> Step {
-    Step {
-        id,
-        title: title.to_string(),
-        description: format!("Beat {title}."),
-        points: 10,
-        kind,
-        unlocked: false,
-    }
-}
-
-/// Emerald with a set of three badges and the win, as if RetroAchievements loaded it.
-fn with_badges(d: &tempfile::TempDir) -> App {
-    let mut a = app_playing_as(d.path(), AppState::default());
-    a.use_hint_story(
-        "Pokemon Emerald",
-        vec![
-            story_step(11, "Roxanne", Kind::Progression),
-            story_step(12, "Brawly", Kind::Progression),
-            story_step(13, "Wattson", Kind::Progression),
-            story_step(99, "Champion", Kind::Win),
-        ],
-    );
-    open_menu(&mut a);
-    choose(&mut a, PauseRow::Hint);
-    a
-}
-
-fn marks(d: &tempfile::TempDir) -> String {
-    std::fs::read_to_string(d.path().join("Config/hint_done.ini")).unwrap_or_default()
-}
-
 #[test]
-fn a_goal_marked_done_names_the_next_and_is_kept_for_the_game() {
-    let d = tmp_root_with_carts(&["Emerald"]);
-    let mut a = with_badges(&d);
-    assert_eq!(
-        rows(&a),
-        [
-            PauseRow::HintWhere,
-            PauseRow::HintGoal,
-            PauseRow::HintLater,
-            PauseRow::HintPhone,
-            PauseRow::HintAi
-        ]
-    );
-    let goal = |a: &App| a.hint().unwrap().goals[0].title.clone();
-    assert_eq!(goal(&a), "Roxanne");
-    press(&mut a, Btn::Down);
-    assert_eq!(
-        a.pause_view().unwrap().note,
-        "Roxanne: Beat Roxanne. Done already? A marks it."
-    );
-    // two marked done: Wattson is next, and the question says so
-    press(&mut a, Btn::A);
-    press(&mut a, Btn::A);
-    assert_eq!(goal(&a), "Wattson");
-    assert!(a
-        .pause_view()
-        .unwrap()
-        .note
-        .ends_with("Y takes the last mark back."));
-    assert!(a.phone_link().unwrap().contains("Wattson"));
-    // Y takes Brawly back
-    press(&mut a, Btn::Y);
-    assert_eq!(goal(&a), "Brawly");
-    assert_eq!(marks(&d).trim(), "gba/Emerald = 11");
-    // kept on the card: the menu opened again still starts past Roxanne
-    a.apply(Action::QuickMenu);
-    let mut a = with_badges(&d);
-    assert_eq!(goal(&a), "Brawly");
-    // every goal marked: the story is done, and only Y does anything
-    press(&mut a, Btn::Down);
-    for _ in 0..3 {
-        press(&mut a, Btn::A);
-    }
-    assert!(a.hint().unwrap().beaten);
-    assert!(a
-        .pause_view()
-        .unwrap()
-        .note
-        .starts_with("Every story goal is done"));
-    for _ in 0..4 {
-        press(&mut a, Btn::Y);
-    }
-    assert_eq!(goal(&a), "Roxanne");
-    assert_eq!(marks(&d).trim(), "");
-}
-
-#[test]
-fn ask_on_phone_shows_a_qr_code_of_the_chat_with_the_question_in_it() {
-    let (_d, mut a) = on_hint_page(AppState {
-        hint_phone: "claude".into(),
+fn ask_on_phone_serves_a_page_with_the_question_that_its_qr_code_opens() {
+    let (_d, mut a) = on_hint_page_online(AppState {
+        hint_phone: "gemini".into(),
         ..AppState::default()
     });
-    let link = a.phone_link().unwrap();
-    assert!(
-        link.starts_with("https://claude.ai/new?q=I%27m+playing+Emerald+on+the+Game+Boy+Advance."),
-        "{link}"
-    );
     choose(&mut a, PauseRow::HintPhone);
     assert_eq!(page(&a), Some(PausePage::HintPhone));
     let view = a.pause_view().unwrap();
     let qr = view.qr.expect("no QR code");
     assert!(qr.size >= 21 && qr.size <= omega_zero::hint::QR_MAX);
-    assert!(view.note.contains("Claude"), "{}", view.note);
+    assert!(view.note.contains("Gemini"), "{}", view.note);
+    let url = a.phone_page_url().expect("no page served").to_string();
+    assert_eq!(Some(qr), omega_zero::hint::Qr::of(&url));
+    let html = get(&url);
+    assert!(html.starts_with("HTTP/1.1 200"), "{html}");
+    assert!(html.contains("I&#39;m playing Emerald on the Game Boy Advance."));
+    // the chat picked first, the others after it
+    let main = html.find("ask main").unwrap();
+    assert!(html[main..].contains("https://gemini.google.com/app"));
+    assert!(html.contains("Ask ChatGPT"));
     // B goes back to the page, on Ask on Phone
     press(&mut a, Btn::B);
     assert_eq!(page(&a), Some(PausePage::Hint));
@@ -253,6 +196,9 @@ fn ask_on_phone_shows_a_qr_code_of_the_chat_with_the_question_in_it() {
         a.pause_view().map(|v| v.lines[v.lit].row),
         Some(PauseRow::HintPhone)
     );
+    // the menu closed, the page is no longer served
+    a.apply(Action::QuickMenu);
+    assert!(a.phone_page_url().is_none());
 }
 
 /// The card's key for `provider`, written as a computer would.
@@ -407,8 +353,8 @@ fn the_phone_chat_steps_through_the_apps_and_is_kept() {
     press(&mut a, Btn::Right);
     assert_eq!(a.option_text(OptionRow::HintPhone), "CLAUDE");
     press(&mut a, Btn::Right);
-    assert_eq!(a.option_text(OptionRow::HintPhone), "GOOGLE AI");
-    assert_eq!(read_app_state(d.path()).hint_phone, "google");
+    assert_eq!(a.option_text(OptionRow::HintPhone), "GEMINI");
+    assert_eq!(read_app_state(d.path()).hint_phone, "gemini");
 }
 
 #[test]
@@ -451,7 +397,7 @@ fn keep_png(face: &omega_ui::UndoFace, name: &str) {
 #[test]
 fn every_hint_page_fits_the_screen_the_qr_code_whole() {
     use omega_zero::pause_menu::pause_panel_face;
-    let (_d, mut a) = on_hint_page(AppState::default());
+    let (_d, mut a) = on_hint_page_online(AppState::default());
     let pal = omega_ui::kit::palette::palette(0);
     let [_, page_h] = omega_ui::kit::layout::page();
     let face = pause_panel_face(&a.pause_view().unwrap(), pal);
@@ -486,20 +432,4 @@ fn every_hint_page_fits_the_screen_the_qr_code_whole() {
         face.h
     );
     assert!(qr.size <= omega_zero::hint::QR_MAX);
-    // a game with goals: its rows and a goal's note, the phone's row lit with its arrows
-    let d = tmp_root_with_carts(&["Emerald"]);
-    let mut a = with_badges(&d);
-    press(&mut a, Btn::Down);
-    let face = pause_panel_face(&a.pause_view().unwrap(), pal);
-    keep_png(&face, "goal");
-    assert!(
-        face.h <= page_h,
-        "GAME HINT with goals is {} tall of {page_h}",
-        face.h
-    );
-    for _ in 0..2 {
-        press(&mut a, Btn::Down);
-    }
-    let face = pause_panel_face(&a.pause_view().unwrap(), pal);
-    keep_png(&face, "goal-phone");
 }

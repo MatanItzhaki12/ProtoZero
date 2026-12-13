@@ -160,7 +160,7 @@ pub struct AppState {
     /// The AI service the in-game menu's Game Hint asks on the handheld, by its key name
     /// (`gemini`, `claude`, ...), with the API key kept in `Config/ai_keys.ini`; empty for none.
     pub hint_ai: String,
-    /// The chat app Game Hint's QR code opens on a phone, by its key name (`chatgpt`, ...).
+    /// The chat app Game Hint's phone page puts first, by its key name (`chatgpt`, ...).
     pub hint_phone: String,
 }
 

@@ -76,9 +76,9 @@ pub enum PausePage {
     /// The Bluetooth devices paired and found, Y on Bluetooth: A pairs, connects or
     /// disconnects one.
     Devices,
-    /// Game Hint: where the player is, the next goals, and the ways to ask for more.
+    /// Game Hint: the ways to ask for a hint from the screen as it is.
     Hint,
-    /// Ask on Phone's QR code.
+    /// Ask on Phone's QR code, for the page the handheld serves.
     HintPhone,
     /// Ask AI's answer.
     HintAnswer,
@@ -259,12 +259,8 @@ pub enum PauseRow {
     Device(u16),
     /// A row of the headphones' page.
     Hp(crate::headphones_menu::HpRow),
-    /// MENU's way into GAME HINT, and its rows: where the player is, the next goal, the ones
-    /// after it, and asking on the phone or of an AI.
+    /// MENU's way into GAME HINT, and its rows: asking on the phone or of an AI.
     Hint,
-    HintWhere,
-    HintGoal,
-    HintLater,
     HintPhone,
     HintAi,
 }
@@ -319,9 +315,6 @@ impl PauseRow {
             // named by the achievement's own title
             PauseRow::Achievement(_) => "",
             PauseRow::Hint => "Game Hint",
-            PauseRow::HintWhere => "Where You Are",
-            PauseRow::HintGoal => "Next Goal",
-            PauseRow::HintLater => "After That",
             // their values the chat app and the service, which Left and Right pick
             PauseRow::HintPhone => "Ask on Phone",
             PauseRow::HintAi => "Ask AI",
@@ -373,14 +366,11 @@ impl PauseRow {
             PauseRow::List => "Every achievement in this game",
             PauseRow::Cheevos => "Switched on, it starts with the next game",
             PauseRow::Hardcore => "Switching it on restarts the game",
-            PauseRow::Hint => "Where you are and what to do next",
+            PauseRow::Hint => "An AI looks at your screen and says what to do next",
             // said in the game's own words: see pause_note and `App::hint_note`
             PauseRow::Game
             | PauseRow::Progress
             | PauseRow::Achievement(_)
-            | PauseRow::HintWhere
-            | PauseRow::HintGoal
-            | PauseRow::HintLater
             | PauseRow::HintPhone
             | PauseRow::HintAi => "",
         }
@@ -413,9 +403,6 @@ impl PauseRow {
                 | PauseRow::Achievement(_)
                 | PauseRow::Network(_)
                 | PauseRow::Device(_)
-                | PauseRow::HintWhere
-                | PauseRow::HintGoal
-                | PauseRow::HintLater
         ) && !matches!(self, PauseRow::Hp(row) if !row.steps())
     }
 
@@ -802,9 +789,7 @@ impl App {
                     (false, true) => "LOCKED".to_string(),
                 }
             }
-            PauseRow::HintGoal | PauseRow::HintLater | PauseRow::HintPhone | PauseRow::HintAi => {
-                return self.hint_value(row)
-            }
+            PauseRow::HintPhone | PauseRow::HintAi => return self.hint_value(row),
             _ => return None,
         })
     }
@@ -874,7 +859,8 @@ impl App {
             note: match menu.page {
                 PausePage::HintPhone => match &self.hint.qr {
                     Some((chat, _)) => format!(
-                        "Scan it with your phone's camera: {} opens with the question asked",
+                        "Scan it with your phone on this Wi-Fi: the screenshot and the question, \
+                         ready to paste into {}",
                         chat.name()
                     ),
                     None => String::new(),
@@ -928,7 +914,6 @@ impl App {
             Action::GbaDown(Btn::Left) => self.change_pause_row(row, false),
             Action::GbaDown(Btn::Right) => self.change_pause_row(row, true),
             Action::GbaDown(Btn::A) => self.choose_pause_row(menu.page, row),
-            Action::GbaDown(Btn::Y) if row == PauseRow::HintGoal => self.unmark_goal(),
             // Y on Wi-Fi or Bluetooth: their list, looked for afresh
             Action::GbaDown(Btn::Y) if row == PauseRow::Wifi && self.wifi.enabled() => {
                 self.wifi.scan();

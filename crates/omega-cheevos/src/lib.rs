@@ -88,8 +88,6 @@ extern "C" {
         points_total: *mut u32,
     ) -> c_int;
     fn oc_achievements(each: AchievementFn, user: *mut c_void);
-    fn oc_story(each: StoryFn, user: *mut c_void);
-    fn oc_rich_presence(buffer: *mut c_char, size: usize) -> usize;
     fn oc_frame();
     fn oc_frame_on(snap: *const u8, len: usize);
     fn oc_snapshot_size() -> usize;
@@ -131,16 +129,6 @@ type AchievementFn = extern "C" fn(
     points: u32,
     unlocked: c_int,
     progress: *const c_char,
-);
-
-type StoryFn = extern "C" fn(
-    user: *mut c_void,
-    id: u32,
-    title: *const c_char,
-    description: *const c_char,
-    points: u32,
-    kind: u32,
-    unlocked: c_int,
 );
 
 /// The client is made, and every oc_ call may be made.
@@ -557,41 +545,6 @@ pub struct Achievement {
     pub progress: String,
 }
 
-/// What part an achievement plays in its game, as the set marks it.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Standard,
-    /// One that can be missed for good.
-    Missable,
-    /// A step of the game's story.
-    Progression,
-    /// Beating the game.
-    Win,
-}
-
-impl Kind {
-    fn of(kind: u32) -> Kind {
-        match kind {
-            1 => Kind::Missable,
-            2 => Kind::Progression,
-            3 => Kind::Win,
-            _ => Kind::Standard,
-        }
-    }
-}
-
-/// One of the game's achievements in the set's own order, with its kind.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Step {
-    /// The achievement's id on RetroAchievements, which stays as its title is edited.
-    pub id: u32,
-    pub title: String,
-    pub description: String,
-    pub points: u32,
-    pub kind: Kind,
-    pub unlocked: bool,
-}
-
 /// Makes the client, in hardcore or not; `version` is omega-zero's, for the requests' agent.
 /// Calling it again only switches hardcore.
 pub fn start(hardcore: bool, version: &str) -> bool {
@@ -884,48 +837,6 @@ pub fn achievements() -> Vec<Achievement> {
     // SAFETY: under the lock; `each` only pushes onto `list`, which outlives the call
     with_client(|| unsafe { oc_achievements(each, &mut list as *mut _ as *mut c_void) });
     list
-}
-
-/// The game's achievements in the set's own order, the order the site lists them in, once they
-/// are loaded: none before, or with no game.
-pub fn story() -> Vec<Step> {
-    extern "C" fn each(
-        user: *mut c_void,
-        id: u32,
-        title: *const c_char,
-        description: *const c_char,
-        points: u32,
-        kind: u32,
-        unlocked: c_int,
-    ) {
-        // SAFETY: `user` is the Vec handed to oc_story below, alive through its call
-        let list = unsafe { &mut *(user as *mut Vec<Step>) };
-        list.push(Step {
-            id,
-            title: text(title),
-            description: text(description),
-            points,
-            kind: Kind::of(kind),
-            unlocked: unlocked != 0,
-        });
-    }
-    let mut list: Vec<Step> = Vec::new();
-    // SAFETY: under the lock; `each` only pushes onto `list`, which outlives the call
-    with_client(|| unsafe { oc_story(each, &mut list as *mut _ as *mut c_void) });
-    list
-}
-
-/// What the game's rich presence says of where the player is, as "Route 110, 4 badges": none
-/// for a game without it, or with no game loaded.
-pub fn rich_presence() -> Option<String> {
-    let mut buffer = vec![0u8; 512];
-    // SAFETY: under the lock; the buffer is as long as said
-    let n = with_client(|| unsafe {
-        oc_rich_presence(buffer.as_mut_ptr() as *mut c_char, buffer.len())
-    })?;
-    buffer.truncate(n.min(buffer.len()));
-    let said = String::from_utf8_lossy(&buffer).trim().to_string();
-    (!said.is_empty()).then_some(said)
 }
 
 /// The game is played in hardcore: no states loaded, no rewinding.

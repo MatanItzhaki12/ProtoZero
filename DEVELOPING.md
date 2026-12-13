@@ -35,10 +35,10 @@ there. gpSP is built as libretro ships it; what it needs is done from omega-zero
   (`tick_friends`), its panel and keyboard, inviting and joining through link play's online
   rooms, and the toasts. **`setup.rs`** is first boot's steps, after NETWORK; the steps are
   `OptionsPage::is_setup` panels, and **`net_time.rs`** asks the network for the time and zone.
-- **`hint.rs`**: Game Hint's words from RetroAchievements (`omega_cheevos::rich_presence` and
-  `story`), the question, the phone's chat links and their QR code. **`hint_ai.rs`** is the
-  AI services' requests and answers and the keys file, **`hint_menu.rs`** the in-game menu's
-  pages, and **`hint_settings.rs`** Settings › Gameplay › Game Hints.
+- **`hint.rs`**: Game Hint's question, the chat apps' links and the QR code. **`hint_phone.rs`**
+  serves Ask on Phone's page on the Wi-Fi, **`hint_ai.rs`** is the AI services' requests and
+  answers and the keys file, **`hint_menu.rs`** the in-game menu's pages, and
+  **`hint_settings.rs`** Settings › Gameplay › Game Hints.
 - **`session.rs`**: `Session` owns the `App`, the core (`emu.rs`, on its own thread), and the
   sound. Each frame it hands presses to the app, opens or closes cores as the app's phase
   says, and plays what the app asks to be heard.
@@ -136,9 +136,9 @@ task fmt
   Handhelds given one shared `MemoryRelay` (`App::use_friends_relay`) find each other, as in
   `tests/suite/friends.rs`; `omega-friends/tests/two_handhelds.rs` drives the protocol alone.
   `OMEGA_FRIENDS=live` makes a desktop build use the real relays.
-- Game Hint's Ask AI never reaches a service in tests: `App::use_hint_asker` puts a stand-in in
-  curl's place, and `App::use_hint_story` a game's achievements in RetroAchievements', as in
-  `tests/suite/hint.rs`.
+- Game Hint never reaches the network in tests: `App::use_hint_asker` puts a stand-in in curl's
+  place, and `App::use_hint_address` serves the phone's page on 127.0.0.1 as though on the
+  Wi-Fi, as in `tests/suite/hint.rs`.
 - Render tests compare frames against `assets/ui/flow` and the kit's storybook.
 - A core's own behaviour is tested against the real core where one is vendored. Tests that
   need the network or a real Samba server are ignored, or pass at once without one.

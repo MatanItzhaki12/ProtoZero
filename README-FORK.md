@@ -258,7 +258,7 @@ goes straight to the save states without the menu flashing up first.
 | Page | Rows |
 |---|---|
 | MENU | Resume · Undo Save · Undo Load · States · Game Hint › · Settings › · Restart · Exit Game |
-| GAME HINT | Where You Are · Next Goal · After That · Ask on Phone › · Ask AI › (see [Game Hint](#game-hint)) |
+| GAME HINT | Ask on Phone › · Ask AI › (see [Game Hint](#game-hint)) |
 | SETTINGS | Display › · Gameplay › · Achievements › · Controls › |
 | DISPLAY | Screen Filter · Game Boy Palette · Color Correction · Frame Blending · Brightness · Blue Light Filter · Borders · PSP Screen (for this game) · DS Picture, Fulldex (a game it has layouts for), DS Screens and Swap Screens (DS) |
 | GAMEPLAY | Fast Forward · Fast Forward Sound · Rewind · Turbo Buttons · Run-Ahead (gpSP) · Rumble · Load State on Insert · Save State on Eject · Stick (PSP) · Touch Cursor (DS) |
@@ -282,35 +282,26 @@ goes straight to the save states without the menu flashing up first.
 
 ## Game Hint
 
-**Game Hint ›**, in the in-game menu, says where you are in the game and what to do next. It
-needs no AI and sends nothing: it reads what RetroAchievements already knows of the game, so
-RetroAchievements must be on and signed in, and the game in its library. Without it, Where You
-Are says what is missing, the goals are left out, and both ways to ask stay: Ask AI reads the
-screenshot, while the phone is told only the game's name.
+**Game Hint ›**, in the in-game menu, asks an AI what to do next from a screenshot of the game
+as it stands. It reads nothing of your save or your RetroAchievements account, so it works for
+any game, from any point, with RetroAchievements or without.
 
-- **Where You Are** is the game's *rich presence*, the line its RetroAchievements page shows
-  while someone plays, as "Route 110, 4 badges, Team: Blaziken Lv 38".
-- **Next Goal** is the first story achievement not done yet: sets mark the achievements that
-  follow the story (*progression*) and the one for beating it (*win*). A set that marks none is
-  read in its own order and its next locked achievement shown, marked GUESS. The account knows
-  only what was unlocked while it watched, so a save played without RetroAchievements is
-  further on than it: **A** on Next Goal marks the goal done and names the one after it, and
-  **Y** takes the last mark back. The marks are kept for each game in `Config/hint_done.ini`,
-  so it is done once; what is unlocked from then on counts by itself.
-- **After That** keeps the two goals after the next hidden until A shows them.
-- **Ask on Phone ›** shows a QR code. Scanned with a phone's camera, it opens a chat app with the
-  question already typed in (the game, where you are and the next goal), and you send it: it
-  uses your own chat app's plan, whichever it is. **Left and Right** on the row pick the app,
-  as Settings › Gameplay › Game Hints does: ChatGPT (as it starts), Claude, Google AI (Google's
-  AI Mode, made with Gemini; the Gemini app takes no question in a link), Perplexity, Grok or
-  Copilot. A link carries text alone, so the phone's AI sees no screenshot.
+- **Ask on Phone ›** shows a QR code. Scanned with your phone on the same Wi-Fi, it opens a page
+  the handheld serves: the screenshot, the question (the game, and what to do next from where
+  the screenshot shows you are), and a button for each chat app. A button copies the question
+  and opens the app, where you paste it and attach the picture (hold it on the page to copy or
+  save it): it uses your own chat app's plan, whichever it is. **Left and Right** on the row
+  pick the app the page puts first, as Settings › Gameplay › Game Hints does: ChatGPT (as it
+  starts), Claude, Gemini, Perplexity, Grok or Copilot; the others are on the page too. The
+  page answers only while the in-game menu stays open, and 15 minutes at most. Off
+  the Wi-Fi the row stands faint and its note says to join one.
 - **Ask AI ›** sends the question and a screenshot of the game from the handheld, and shows the
   answer in the menu; Up and Down scroll a long one. **Left and Right** pick the service. While
   the service has no API key, or none is picked, the row stands faint, A does nothing, and its
-  note says to add the key in Settings › Gameplay › Game Hints. Each answer is billed by the service at
-  its API rates (Gemini's API has a free tier, enough for a few hints a day), not by a chat
-  plan, which a device cannot use. The screenshot leaves the handheld; DeepSeek, which reads no
-  pictures, is sent the text alone.
+  note says to add the key in Settings › Gameplay › Game Hints. Each answer is billed by the
+  service at its API rates (Gemini's API has a free tier, enough for a few hints a day), not by
+  a chat plan, which a device cannot use. The screenshot leaves the handheld; DeepSeek, which
+  reads no pictures, is sent the text alone.
 
 **Settings › Gameplay › Game Hints ›**
 
@@ -320,7 +311,7 @@ screenshot, while the phone is told only the game's name.
 | API Key | SET or NONE for the service picked: A types it (up to 255 characters), Y clears it. Its note says where the service's keys are made | |
 | Model | The model asked: A names another, Y goes back to the default | Gemini `gemini-flash-latest`, Claude `claude-haiku-5-5`, ChatGPT `gpt-5-mini`, Grok `grok-4`, Mistral `mistral-small-latest`, DeepSeek `deepseek-chat`, OpenRouter `openrouter/auto` |
 | Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com: A picks Gemini | |
-| Phone Chat | ChatGPT, Claude, Google AI, Perplexity, Grok, Copilot | ChatGPT |
+| Phone Chat | ChatGPT, Claude, Gemini, Perplexity, Grok, Copilot: the one Ask on Phone's page puts first | ChatGPT |
 
 A key is long to type on the keyboard, so it can be written on a computer instead, in
 `Config/ai_keys.ini`, a line a service: `gemini_key = ...`, `claude_key = ...`, `chatgpt_key`,
@@ -636,6 +627,7 @@ there:
 | Friends: the relays, sealing and opening, the list | `omega-friends` |
 | First boot's look-up of the date, time and zone | `omega-net-time` |
 | Game Hint's Ask AI: the screenshot and the request | `omega-ai-hint` |
+| Game Hint's phone page: the screenshot, then serving the page until it is left | `omega-hint-page` |
 
 Each frame's animations step by the time between the last two frames the panel showed, as
 their swaps returned, rather than by when the frame began, which moves with how long recent
@@ -736,7 +728,6 @@ None of the steps goes back, and B does nothing on them. Settings changes each l
 | `Config/friends/key` | The handheld's friends key, readable only by root |
 | `Config/friends/friends.json` | Friends, requests either way, and the key what it plays is sealed with |
 | `Config/ai_keys.ini` | Game Hint's AI keys and models, `<service>_key` and `<service>_model` |
-| `Config/hint_done.ini` | The goals marked done in Game Hint: `gba/<name> = <achievement ids>` |
 
 New keys in `Config/omega-zero.state`. A card from before this fork reads each one as its default.
 

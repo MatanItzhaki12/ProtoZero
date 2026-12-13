@@ -629,55 +629,6 @@ void oc_achievements(oc_achievement_fn each, void* user) {
   rc_client_destroy_achievement_list(list);
 }
 
-/* Hands each of the game's achievements to `each` in the set's own order, the order the site
-   lists them in, with its kind: standard, missable, progression or win. A game's story is the
-   progression ones in that order, then the win. */
-typedef void (*oc_story_fn)(void* user, uint32_t id, const char* title,
-                            const char* description, uint32_t points, uint32_t kind,
-                            int unlocked);
-
-void oc_story(oc_story_fn each, void* user) {
-  if (!client || !rc_client_is_game_loaded(client))
-    return;
-  /* rc_client_get_next_achievement_info walks the set in its order, but one bucket at a time:
-     each bucket is walked and its achievements put back in order by their place in the set */
-  const rc_client_achievement_t* a = NULL;
-  const rc_client_achievement_t* found[1024];
-  uint32_t n = 0;
-  static const int buckets[] = {
-      RC_CLIENT_ACHIEVEMENT_BUCKET_LOCKED,           RC_CLIENT_ACHIEVEMENT_BUCKET_UNLOCKED,
-      RC_CLIENT_ACHIEVEMENT_BUCKET_RECENTLY_UNLOCKED, RC_CLIENT_ACHIEVEMENT_BUCKET_ACTIVE_CHALLENGE,
-      RC_CLIENT_ACHIEVEMENT_BUCKET_ALMOST_THERE,     RC_CLIENT_ACHIEVEMENT_BUCKET_UNSYNCED,
-  };
-  for (size_t b = 0; b < sizeof(buckets) / sizeof(buckets[0]); b++) {
-    for (a = rc_client_get_next_achievement_info(client, NULL, buckets[b]); a && n < 1024;
-         a = rc_client_get_next_achievement_info(client, a, buckets[b]))
-      found[n++] = a;
-  }
-  /* the achievements of a subset are one array, so their addresses keep the set's order */
-  for (uint32_t i = 1; i < n; i++) {
-    const rc_client_achievement_t* at = found[i];
-    uint32_t j = i;
-    while (j > 0 && found[j - 1] > at) {
-      found[j] = found[j - 1];
-      j--;
-    }
-    found[j] = at;
-  }
-  for (uint32_t i = 0; i < n; i++) {
-    a = found[i];
-    each(user, a->id, a->title, a->description, a->points, a->type,
-         a->state == RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED);
-  }
-}
-
-/* What the game's rich presence says now, as "Route 110, 4 badges": 0 for a game with none. */
-size_t oc_rich_presence(char* buffer, size_t size) {
-  if (!client || !rc_client_is_game_loaded(client) || !rc_client_has_rich_presence(client))
-    return 0;
-  return rc_client_get_rich_presence_message(client, buffer, size);
-}
-
 void oc_frame(void) {
   if (client && regions_ready)
     rc_client_do_frame(client);
