@@ -858,8 +858,8 @@ impl App {
             lit: lit - from,
             note: match menu.page {
                 PausePage::HintPhone if self.hint.qr.is_some() => {
-                    "Scan it with your phone on this Wi-Fi: a page with the screenshot, the \
-                     question and the AI apps opens"
+                    "Scan it on this Wi-Fi: the page has the screenshot, the question and the \
+                     AI apps"
                         .to_string()
                 }
                 PausePage::HintPhone => String::new(),

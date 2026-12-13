@@ -159,6 +159,12 @@ fn ask_on_phone_has_no_app_to_pick_for_its_page_offers_them_all() {
     assert_eq!(view.lines[view.lit].row, PauseRow::HintPhone);
     assert_eq!(view.lines[view.lit].value, None);
     assert!(view.note.contains("the AI apps"), "{}", view.note);
+    assert!(
+        omega_zero::pause_menu::wrapped_all(&view.note, omega_zero::pause_menu::note_room()).len()
+            <= view.note_lines,
+        "the note is cut short: {}",
+        view.note
+    );
     press(&mut a, Btn::Right);
     let view = a.pause_view().unwrap();
     assert_eq!(
@@ -178,6 +184,12 @@ fn ask_on_phone_serves_a_page_with_the_question_that_its_qr_code_opens() {
     let qr = view.qr.expect("no QR code");
     assert!(qr.size >= 21 && qr.size <= omega_zero::hint::QR_MAX);
     assert!(view.note.contains("Scan it"), "{}", view.note);
+    assert!(
+        omega_zero::pause_menu::wrapped_all(&view.note, omega_zero::pause_menu::note_room()).len()
+            <= view.note_lines,
+        "the note is cut short: {}",
+        view.note
+    );
     let url = a.phone_page_url().expect("no page served").to_string();
     assert_eq!(Some(qr), omega_zero::hint::Qr::of(&url));
     let html = get(&url);
