@@ -310,7 +310,9 @@ from any point, with RetroAchievements or without.
   reads no pictures, is sent the text alone. Each A on Ask AI asks anew.
 - **Last Answer ›** shows the AI's last answer for the game again. It is kept on the card, in
   `Config/ai_hint_last.txt`, through closing the menu and restarting, until Ask AI gets a new
-  one, which takes its place; a question the service refuses leaves it as it was. The row is
+  one, which takes its place; a question the service refuses leaves it as it was. Closing the
+  menu while the AI is still asked does not lose the answer: it is kept as Last Answer when it
+  comes. The row is
   there once a game has an answer kept, and only for that game.
 
 **Settings › Gameplay › Game Hints ›**

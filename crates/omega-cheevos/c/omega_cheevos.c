@@ -567,7 +567,7 @@ void oc_load_game(uint32_t console, const char* path) {
 /* A game is being hashed, on a thread of its own: its achievements are on their way. */
 void oc_game_hashing(void) {
   game_state = 1;
-  game_error[0] = ' ';
+  game_error[0] = '\0';
 }
 
 void oc_load_game_hash(const char* hash) {

@@ -153,6 +153,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_form_and_the_saved_page_fit_a_phone() {
+        use crate::hint_phone::tests::fits_a_phone;
+        let model = "anthropic/claude-opus-5-5:a-model-name-longer-than-a-phone-is-wide";
+        fits_a_phone(&form(
+            Provider::OpenRouter,
+            model,
+            Some("Paste the key first"),
+        ));
+        fits_a_phone(&saved_page(Provider::OpenRouter));
+    }
+
+    #[test]
     fn a_pasted_key_is_trimmed_and_a_default_model_kept_as_none() {
         let got = pasted(
             b"key=+AIza-abc%2B1+&model=gemini-flash-latest",

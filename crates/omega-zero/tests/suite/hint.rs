@@ -346,6 +346,44 @@ fn the_last_answer_is_kept_through_the_menu_and_a_restart_until_asked_anew() {
 }
 
 #[test]
+fn a_question_still_out_as_the_menu_closes_is_answered_and_kept() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    key_on_card(&d, Provider::Gemini, "AIza-test");
+    let mut a = app_playing_as(
+        d.path(),
+        AppState {
+            hint_ai: "gemini".into(),
+            ..AppState::default()
+        },
+    );
+    // the service answers only once let
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let wait = Mutex::new(wait);
+    a.use_hint_asker(move |_| {
+        wait.lock().unwrap().recv().unwrap();
+        Ok("Surf east of the lake.".to_string())
+    });
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    choose(&mut a, PauseRow::HintAi);
+    assert!(a.hint_answer_text().starts_with("Asking"));
+    // the menu closed while it is asked, and the game played on
+    a.apply(Action::QuickMenu);
+    assert!(a.pause_view().is_none());
+    go.send(()).unwrap();
+    let start = std::time::Instant::now();
+    while omega_zero::hint_ai::last_answer(d.path(), "Emerald").is_none() {
+        assert!(start.elapsed().as_secs() < 5, "the answer was not kept");
+        let now = a.now();
+        a.tick_ms(now + 16);
+    }
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    choose(&mut a, PauseRow::HintLast);
+    assert_eq!(a.hint_answer_text(), "Surf east of the lake.");
+}
+
+#[test]
 fn a_refused_question_leaves_the_last_answer_as_it_was() {
     let d = tmp_root_with_carts(&["Emerald"]);
     key_on_card(&d, Provider::Gemini, "AIza-test");

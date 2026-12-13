@@ -390,7 +390,7 @@ pub fn page(hint: &Hint, picture: bool) -> String {
 
 pub(crate) const STYLE: &str =
     "body{margin:0 auto;max-width:34rem;padding:1rem;font:16px/1.4 system-ui,\
-sans-serif;background:#111;color:#eee}h1{font-size:1.3rem;margin:0}.system{margin:0 0 1rem;\
+sans-serif;background:#111;color:#eee;overflow-wrap:anywhere}h1{font-size:1.3rem;margin:0}.system{margin:0 0 1rem;\
 color:#aaa}img{width:100%;image-rendering:pixelated;border-radius:.4rem}ol{padding-left:1.3rem}\
 textarea{box-sizing:border-box;width:100%;height:7rem;font:inherit;background:#222;color:#eee;\
 border:1px solid #444;border-radius:.4rem;padding:.5rem}a.ask{display:block;margin:.5rem 0;\
@@ -406,7 +406,7 @@ try{document.execCommand('copy')}catch(e){}q.setAttribute('readonly','');q.blur(
 document.querySelectorAll('a.ask').forEach(function(a){a.addEventListener('click',copy)})";
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn hint() -> Hint {
@@ -456,6 +456,44 @@ mod tests {
         assert!(bare.starts_with("HTTP/1.1 303"), "{bare}");
         let token = url.trim_end_matches('/').rsplit('/').next().unwrap();
         assert!(bare.contains(&format!("Location: /{token}/\r\n")), "{bare}");
+    }
+
+    /// Every page the handheld serves fits a phone's screen: laid out at the phone's own width,
+    /// its picture and boxes no wider than the page, and a long word, as a game's name or an
+    /// address, broken rather than run past the edge.
+    pub(crate) fn fits_a_phone(html: &str) {
+        assert!(
+            html.contains(
+                "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            ),
+            "no viewport"
+        );
+        assert!(
+            html.contains("overflow-wrap:anywhere"),
+            "long words run past the edge"
+        );
+        assert!(
+            html.contains("img{width:100%"),
+            "the picture is not held to the page"
+        );
+        // a width is the page's whole, or a most it may take: none set to more than a phone has
+        for (at, _) in html.match_indices("width:") {
+            let shown = &html[at.saturating_sub(4)..(at + 16).min(html.len())];
+            let most = html[..at].ends_with("max-");
+            assert!(
+                most || html[at + "width:".len()..].starts_with("100%"),
+                "a fixed width: {shown}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_page_fits_a_phone() {
+        let long = Hint {
+            game: "Pokemon Mystery Dungeon - Explorers of Sky (Europe) (En,Fr,De,Es,It)".into(),
+            ..hint()
+        };
+        fits_a_phone(&page(&long, true));
     }
 
     #[test]

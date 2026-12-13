@@ -32,7 +32,9 @@ pub type Asker = Arc<dyn Fn(&Ask) -> Result<String, String> + Send + Sync>;
 pub enum Answer {
     #[default]
     None,
-    Asking(Provider, Receiver<Result<String, String>>),
+    /// Asked about the game named, the answer to come on the receiver: kept through the menu
+    /// closing, to be kept as that game's last answer.
+    Asking(Provider, String, Receiver<Result<String, String>>),
     Answered(Provider, String),
     Failed(Provider, String),
 }
@@ -273,6 +275,7 @@ impl App {
         else {
             return;
         };
+        let game = hint.game.clone();
         let snapshot = self.snapshot.as_ref().and_then(|s| s.detached());
         let asker = self.hint.asker.clone();
         let (tx, rx) = channel();
@@ -293,7 +296,7 @@ impl App {
                 let _ = tx.send(asker(&ask));
             });
         self.hint.answer = match spawned {
-            Ok(_) => Answer::Asking(provider, rx),
+            Ok(_) => Answer::Asking(provider, game, rx),
             Err(e) => Answer::Failed(provider, format!("No thread to ask on: {e}")),
         };
     }
@@ -301,13 +304,13 @@ impl App {
     /// An answer come back, taken in each frame while it is asked.
     pub(crate) fn tick_hint(&mut self) {
         self.tick_key_page();
-        let Answer::Asking(provider, rx) = &self.hint.answer else {
+        let Answer::Asking(provider, game, rx) = &self.hint.answer else {
             return;
         };
-        let provider = *provider;
+        let (provider, game) = (*provider, game.clone());
         self.hint.answer = match rx.try_recv() {
             Ok(Ok(text)) => {
-                self.keep_last_answer(provider, &text);
+                self.keep_last_answer(&game, provider, &text);
                 Answer::Answered(provider, text)
             }
             Ok(Err(why)) => {
@@ -321,36 +324,38 @@ impl App {
         };
     }
 
-    /// An answer come back kept as the game's last, in place of the one before, on the card too.
-    fn keep_last_answer(&mut self, provider: Provider, text: &str) {
-        let Some(game) = self.hint.hint.as_ref().map(|h| h.game.clone()) else {
-            return;
-        };
+    /// An answer come back kept as `game`'s last, in place of the one before, on the card too:
+    /// shown as Last Answer while that game is the one GAME HINT is open for.
+    fn keep_last_answer(&mut self, game: &str, provider: Provider, text: &str) {
         if let Some(root) = self.root.as_deref() {
-            if let Err(e) = crate::hint_ai::keep_last_answer(root, &game, provider, text) {
+            if let Err(e) = crate::hint_ai::keep_last_answer(root, game, provider, text) {
                 crate::log!("ai hint: could not keep the answer: {e}");
             }
         }
-        self.hint.last = Some((provider, text.to_string()));
+        if self.hint.hint.as_ref().is_some_and(|h| h.game == game) {
+            self.hint.last = Some((provider, text.to_string()));
+        }
     }
 
     /// What AI HINT says: the answer, or how the asking stands.
     pub fn hint_answer_text(&self) -> String {
         match &self.hint.answer {
             Answer::None => String::new(),
-            Answer::Asking(p, _) => format!("Asking {}...", p.name()),
+            Answer::Asking(p, ..) => format!("Asking {}...", p.name()),
             Answer::Answered(_, text) => text.clone(),
             Answer::Failed(p, why) => format!("{} could not answer: {why}", p.name()),
         }
     }
 
-    /// The menu closed or the game changed: the hint is read afresh next time, the phone's
-    /// page stops, and a question still out is let go.
+    /// The menu closed: the hint is read afresh next time and the phone's page stops. A
+    /// question still out goes on being asked, its answer kept as Last Answer when it comes.
     pub(crate) fn forget_hint(&mut self) {
         self.hint.hint = None;
         self.hint.qr = None;
         self.hint.page = None;
-        self.hint.answer = Answer::None;
+        if !matches!(self.hint.answer, Answer::Asking(..)) {
+            self.hint.answer = Answer::None;
+        }
         self.hint.last = None;
         self.hint.scroll = 0;
     }
