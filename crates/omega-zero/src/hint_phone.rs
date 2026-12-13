@@ -114,13 +114,20 @@ impl PhonePage {
     where
         F: FnMut(&Request) -> Reply,
     {
-        let listener = TcpListener::bind(SocketAddr::new(ip, 0))?;
+        // the web's own port, which an address need not name, where it is free
+        let listener = PORTS
+            .iter()
+            .find_map(|&port| TcpListener::bind(SocketAddr::new(ip, port)).ok())
+            .map_or_else(|| TcpListener::bind(SocketAddr::new(ip, 0)), Ok)?;
         listener.set_nonblocking(true)?;
-        let port = listener.local_addr()?.port();
+        let port = match listener.local_addr()?.port() {
+            80 => String::new(),
+            port => format!(":{port}"),
+        };
         let token = token();
         let url = match ip {
-            IpAddr::V4(_) => format!("http://{ip}:{port}/{token}/"),
-            IpAddr::V6(_) => format!("http://[{ip}]:{port}/{token}/"),
+            IpAddr::V4(_) => format!("http://{ip}{port}/{token}/"),
+            IpAddr::V6(_) => format!("http://[{ip}]{port}/{token}/"),
         };
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
@@ -137,6 +144,16 @@ impl PhonePage {
     pub fn url(&self) -> &str {
         &self.url
     }
+
+    /// The address as typed into a computer's browser: no scheme, no closing slash.
+    pub fn typed(&self) -> &str {
+        typed(&self.url)
+    }
+}
+
+/// `url` as typed into a browser's address bar, which adds the scheme itself.
+pub fn typed(url: &str) -> &str {
+    url.trim_start_matches("http://").trim_end_matches('/')
 }
 
 impl Drop for PhonePage {
@@ -145,7 +162,15 @@ impl Drop for PhonePage {
     }
 }
 
-/// A path no one on the network could guess.
+/// The ports a page is served on, the first that is free: the web's own, which a browser takes
+/// unnamed, then its usual other. Where neither is, any.
+const PORTS: [u16; 2] = [80, 8080];
+
+/// The letters a path is made of: none that reads as another, as 1 and l or 0 and o.
+const TOKEN_LETTERS: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+
+/// A path short enough to type off the screen, and one of some 28 million: a page is served for
+/// minutes and on the home Wi-Fi only, so not to be guessed in that time.
 fn token() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
@@ -154,7 +179,14 @@ fn token() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
     h.write_u128(now.as_nanos());
-    format!("{:016x}", h.finish())
+    let mut n = h.finish();
+    (0..5)
+        .map(|_| {
+            let letter = TOKEN_LETTERS[(n % TOKEN_LETTERS.len() as u64) as usize];
+            n /= TOKEN_LETTERS.len() as u64;
+            letter as char
+        })
+        .collect()
 }
 
 fn serve(
@@ -189,23 +221,34 @@ fn answer(
     stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+    let mut moved = None;
     let answer = match read_request(&mut stream)? {
         Some(request) => match request.path.strip_prefix(&format!("/{token}")) {
             Some(path) if path.starts_with('/') => reply(&Request {
                 path: path.to_string(),
                 ..request
             }),
+            // typed without its closing slash: sent on to it, for the page's links to work
+            Some("") => {
+                moved = Some(format!("Location: /{token}/\r\n"));
+                Reply {
+                    status: "303 See Other",
+                    kind: "text/plain",
+                    body: Vec::new(),
+                }
+            }
             _ => Reply::missing(),
         },
         None => Reply::missing(),
     };
     write!(
         stream,
-        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n\
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}\
          Cache-Control: no-store\r\nConnection: close\r\n\r\n",
         answer.status,
         answer.kind,
-        answer.body.len()
+        answer.body.len(),
+        moved.unwrap_or_default()
     )?;
     stream.write_all(&answer.body)?;
     stream.flush()
@@ -408,5 +451,25 @@ mod tests {
         assert!(get(&format!("{url}screen.png")).ends_with("PNG!"));
         let elsewhere = url.rsplitn(3, '/').nth(2).unwrap().to_string() + "/";
         assert!(get(&elsewhere).starts_with("HTTP/1.1 404"));
+        // typed on a computer, without the closing slash: sent on to the page
+        let bare = get(url.trim_end_matches('/'));
+        assert!(bare.starts_with("HTTP/1.1 303"), "{bare}");
+        let token = url.trim_end_matches('/').rsplit('/').next().unwrap();
+        assert!(bare.contains(&format!("Location: /{token}/\r\n")), "{bare}");
+    }
+
+    #[test]
+    fn the_address_is_short_to_type() {
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        let served = PhonePage::open(ip, hint(), || None).unwrap();
+        let address = served.typed();
+        assert!(address.starts_with("127.0.0.1"), "{address}");
+        let token = address.rsplit('/').next().unwrap();
+        assert_eq!(token.len(), 5, "{address}");
+        assert!(
+            token.bytes().all(|b| TOKEN_LETTERS.contains(&b)),
+            "{address}"
+        );
+        assert_eq!(typed("http://192.168.1.213/k7m2p/"), "192.168.1.213/k7m2p");
     }
 }

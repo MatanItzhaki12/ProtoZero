@@ -847,6 +847,8 @@ pub struct OptionsView {
     pub below: bool,
     /// A QR code under the rows, as PASTE KEY shows.
     pub qr: Option<crate::hint::Qr>,
+    /// A line under the note: where a computer's browser finds the QR code's page.
+    pub web: Option<String>,
 }
 
 /// How Sort Games says which order it is.
@@ -874,7 +876,9 @@ pub fn options_panel_face_w(view: &OptionsView, pal: &Palette, w: u32) -> UndoFa
             .map_or(0, |qr| qr.side() + crate::hint::QR_GAP);
     let mut panel = panel_face(
         w,
-        panel_height(held + notes_height(1)),
+        panel_height(
+            held + notes_height(1 + crate::pause_menu::web_lines(view.web.as_deref()).len()),
+        ),
         view.title,
         true,
         pal,
@@ -922,7 +926,9 @@ pub fn options_panel_face_w(view: &OptionsView, pal: &Palette, w: u32) -> UndoFa
         // cut to the well, as a narrow panel's may need
         false => crate::screens::lone::fitted(&view.note, ww.saturating_sub(NOTE_X)),
     };
-    notes(&mut panel, &[note], held + NOTE_GAP, pal);
+    let mut said = vec![note];
+    said.extend(crate::pause_menu::web_lines(view.web.as_deref()));
+    notes(&mut panel, &said, held + NOTE_GAP, pal);
     panel.face
 }
 
@@ -1323,6 +1329,12 @@ impl App {
             below: first + VIEW_ROWS < rows.len(),
             qr: match screen.page {
                 OptionsPage::HintKey => self.hint_key_qr().cloned(),
+                _ => None,
+            },
+            web: match screen.page {
+                OptionsPage::HintKey => self
+                    .key_page_url()
+                    .map(|url| crate::pause_menu::web_line(crate::hint_phone::typed(url))),
                 _ => None,
             },
             note: match row {

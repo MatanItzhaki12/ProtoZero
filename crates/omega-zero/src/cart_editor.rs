@@ -457,6 +457,7 @@ impl CartEditor {
             above: false,
             below: false,
             qr: None,
+            web: None,
         }
     }
 }

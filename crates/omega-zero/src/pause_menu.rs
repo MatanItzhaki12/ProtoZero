@@ -479,6 +479,8 @@ pub struct PauseView {
     pub answer: Option<Vec<String>>,
     /// ASK ON PHONE's QR code, under the rows.
     pub qr: Option<crate::hint::Qr>,
+    /// A line under the note: where a computer's browser finds the QR code's page.
+    pub web: Option<String>,
 }
 
 /// The panel in `pal`: a row a line, the lit one under the cursor, the ◀ ▶ round a value that
@@ -493,7 +495,7 @@ pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
     let lines = view.note_lines.max(1);
     let mut panel = panel_face(
         PANEL_W,
-        panel_height(held + notes_height(lines)),
+        panel_height(held + notes_height(lines + web_lines(view.web.as_deref()).len())),
         view.title,
         true,
         pal,
@@ -529,12 +531,27 @@ pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
         over(&mut panel.face, &row_face(w, &row, pal), x, y);
     }
     let room = panel.well[2].saturating_sub(NOTE_X);
-    let said = match &view.answer {
+    let mut said = match &view.answer {
         Some(answer) => answer.clone(),
         None => wrapped(&view.note, room, lines),
     };
+    if view.web.is_some() {
+        said.resize(lines, String::new());
+        said.extend(web_lines(view.web.as_deref()));
+    }
     notes(&mut panel, &said, held + NOTE_GAP, pal);
     panel.face
+}
+
+/// The line under a QR code for a computer: where its browser finds the same page.
+pub fn web_line(typed: &str) -> String {
+    format!("or go to {typed} on the web")
+}
+
+/// [`web_line`] as a panel's note draws it: on one line, or two where the address is long, as
+/// one on a port of its own makes.
+pub fn web_lines(web: Option<&str>) -> Vec<String> {
+    web.map_or_else(Vec::new, |web| wrapped_all(web, note_room()))
 }
 
 /// How wide a note's line may run in the panel's well, in art pixels.
@@ -846,6 +863,10 @@ impl App {
             }),
             qr: match menu.page {
                 PausePage::HintPhone => self.hint.qr.clone(),
+                _ => None,
+            },
+            web: match menu.page {
+                PausePage::HintPhone => self.hint.page.as_ref().map(|p| web_line(p.typed())),
                 _ => None,
             },
         })

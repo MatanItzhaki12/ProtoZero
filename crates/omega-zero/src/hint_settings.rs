@@ -48,9 +48,10 @@ impl App {
                 .hint_ai_picked()
                 .map_or("OFF", Provider::word)
                 .to_string(),
+            // what A does: a key saved is changed, none is added
             OptionRow::HintKey => match self.hint_ai_picked() {
-                Some(p) if !keyed(p).key.is_empty() => "SET".to_string(),
-                Some(_) => "NONE".to_string(),
+                Some(p) if !keyed(p).key.is_empty() => "CHANGE".to_string(),
+                Some(_) => "ADD".to_string(),
                 None => String::new(),
             },
             OptionRow::HintModel => match self.hint_ai_picked() {
@@ -65,10 +66,17 @@ impl App {
         }
     }
 
-    /// What a Game Hints row's note says: where the picked service's keys are made.
+    /// What a Game Hints row's note says: that a key is saved, or where the picked service's
+    /// keys are made.
     pub(crate) fn hints_note(&self, row: OptionRow) -> Option<String> {
         let picked = self.hint_ai_picked();
+        let saved = picked.is_some_and(|p| {
+            self.root
+                .as_deref()
+                .is_some_and(|root| !crate::hint_ai::keyed(root, p).key.is_empty())
+        });
         Some(match row {
+            OptionRow::HintKey if saved => "Key saved: A changes it, Y clears it".to_string(),
             OptionRow::HintKey => match picked {
                 Some(Provider::Gemini) => "Free tier: a key from aistudio.google.com".to_string(),
                 Some(p) => format!("A key from {}; Y clears it", p.keys_at()),

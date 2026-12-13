@@ -331,7 +331,7 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     press(&mut a, Btn::A);
     assert_eq!(a.option_text(OptionRow::HintAi), "GEMINI");
     assert_eq!(read_app_state(d.path()).hint_ai, "gemini");
-    assert_eq!(a.option_text(OptionRow::HintKey), "NONE");
+    assert_eq!(a.option_text(OptionRow::HintKey), "ADD");
     assert_eq!(a.option_text(OptionRow::HintModel), "gemini-flash-latest");
     // A on API Key off the Wi-Fi: the keyboard, which takes a key longer than a passphrase
     to_row(&mut a, OptionRow::HintKey);
@@ -347,10 +347,17 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     press(&mut a, Btn::Start);
     assert!(a.typing().is_none());
     assert_eq!(keyed(d.path(), Provider::Gemini).key.len(), 100);
-    assert_eq!(a.option_text(OptionRow::HintKey), "SET");
+    // a key saved, the note says so and how to change it
+    let note = a.options_view().unwrap().note;
+    assert_eq!(note, "Key saved: A changes it, Y clears it");
+    assert_eq!(
+        omega_zero::pause_menu::wrapped_all(&note, omega_zero::pause_menu::note_room()).len(),
+        1
+    );
+    assert_eq!(a.option_text(OptionRow::HintKey), "CHANGE");
     // Y clears it
     press(&mut a, Btn::Y);
-    assert_eq!(a.option_text(OptionRow::HintKey), "NONE");
+    assert_eq!(a.option_text(OptionRow::HintKey), "ADD");
     // Left from Gemini goes back to off, Right on through the services
     to_row(&mut a, OptionRow::HintAi);
     press(&mut a, Btn::Left);
@@ -418,7 +425,7 @@ fn on_the_wifi_api_key_shows_a_qr_code_for_a_page_the_phone_pastes_the_key_on() 
     let kept = keyed(d.path(), Provider::Gemini);
     assert_eq!(kept.key, "AIza-pasted");
     assert_eq!(kept.model, "gemini-pro");
-    assert_eq!(a.option_text(OptionRow::HintKey), "SET");
+    assert_eq!(a.option_text(OptionRow::HintKey), "CHANGE");
     assert!(a.key_page_url().is_none(), "the page is still served");
 }
 
@@ -490,6 +497,16 @@ fn every_hint_page_fits_the_screen_the_qr_code_whole() {
     choose(&mut a, PauseRow::HintPhone);
     let view = a.pause_view().unwrap();
     let qr = view.qr.clone().unwrap();
+    // under the note, the address for a computer's browser
+    let web = view.web.clone().expect("no address for the web");
+    assert!(
+        web.starts_with("or go to 127.0.0.1") && web.ends_with(" on the web"),
+        "{web}"
+    );
+    assert!(
+        !web.contains("http") && !web.ends_with("/ on the web"),
+        "{web}"
+    );
     let face = pause_panel_face(&view, pal);
     keep_png(&face, "phone");
     assert!(
@@ -505,6 +522,9 @@ fn every_hint_page_fits_the_screen_the_qr_code_whole() {
     let face = pause_panel_face(
         &omega_zero::pause_menu::PauseView {
             qr: Some(biggest),
+            web: Some(omega_zero::pause_menu::web_line(
+                "255.255.255.255:65535/abcde",
+            )),
             ..view
         },
         pal,
@@ -534,5 +554,41 @@ fn paste_key_fits_the_screen_the_qr_code_whole_and_its_note_unclipped() {
     assert!(
         omega_zero::pause_menu::wrapped_all(longest, omega_zero::pause_menu::note_room()).len()
             == 1
+    );
+    let web = view.web.clone().expect("no address for the web");
+    assert!(web.starts_with("or go to 127.0.0.1"), "{web}");
+    // an address on the web's own port fits one line, as the handheld's is; one with a port of
+    // its own takes two, never cut short
+    use omega_zero::pause_menu::{web_line, web_lines};
+    let usual = web_line("255.255.255.255/abcde");
+    assert_eq!(web_lines(Some(&usual)), vec![usual.clone()]);
+    let long = web_line("255.255.255.255:65535/abcde");
+    let room = omega_zero::pause_menu::note_room();
+    let lines = web_lines(Some(&long));
+    assert_eq!(lines.join(" "), long);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for line in &lines {
+        assert!(
+            omega_ui::kit::pixel::text_width(line) <= room,
+            "{line} runs past {room}"
+        );
+    }
+    // the panel with the largest code and the address on two lines still fits
+    let biggest = omega_zero::hint::Qr {
+        size: omega_zero::hint::QR_MAX,
+        dark: vec![true; (omega_zero::hint::QR_MAX * omega_zero::hint::QR_MAX) as usize],
+    };
+    let face = options_panel_face(
+        &omega_zero::options::OptionsView {
+            qr: Some(biggest),
+            web: Some(long),
+            ..view
+        },
+        pal,
+    );
+    assert!(
+        face.h <= page_h,
+        "PASTE KEY at its largest is {} tall of {page_h}",
+        face.h
     );
 }

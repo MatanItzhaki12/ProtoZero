@@ -295,7 +295,10 @@ from any point, with RetroAchievements or without.
   and opens the app, where you paste it and attach the picture (hold it on the page to copy or
   save it): it uses your own chat app's plan, whichever it is. The page has ChatGPT, Claude,
   Gemini, Perplexity, Grok and Copilot, so there is nothing to pick on the handheld. Your phone
-  may show only the handheld's address as it reads the code: tap it to open the page. The page
+  may show only the handheld's address as it reads the code: tap it to open the page. A
+  computer on the Wi-Fi opens the same page at the address under the code ("or go to
+  192.168.1.20/k7m2p on the web"): the handheld serves it on the web's own port, so the
+  address is short to type. The page
   answers only while the in-game menu stays open, and 15 minutes at most. Off the Wi-Fi the row
   stands faint and its note says to join one.
 - **Ask AI ›** sends the question and a screenshot of the game from the handheld, and shows the
@@ -311,7 +314,7 @@ from any point, with RetroAchievements or without.
 | Row | Choices | Default |
 |---|---|---|
 | AI on Handheld | Off, Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek, OpenRouter | Off |
-| API Key | SET or NONE for the service picked. A, on the Wi-Fi, opens PASTE KEY: a QR code for a page on your phone where you paste the key (and may name a model) and tap Save; the handheld keeps it and goes back. Off the Wi-Fi, A types it on the keyboard (up to 255 characters). Y clears it. Its note says where the service's keys are made | |
+| API Key | ADD for the service picked, or CHANGE once a key is saved (its note then says "Key saved"). A, on the Wi-Fi, opens PASTE KEY: a QR code for a page on your phone where you paste the key (and may name a model) and tap Save; the handheld keeps it and goes back. Off the Wi-Fi, A types it on the keyboard (up to 255 characters). Y clears it. Its note says where the service's keys are made | |
 | Model | The model asked: A names another, Y goes back to the default | Gemini `gemini-flash-latest`, Claude `claude-haiku-5-5`, ChatGPT `gpt-5-mini`, Grok `grok-4`, Mistral `mistral-small-latest`, DeepSeek `deepseek-chat`, OpenRouter `openrouter/auto` |
 | Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com: A picks Gemini | |
 

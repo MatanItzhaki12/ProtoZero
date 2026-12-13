@@ -117,8 +117,9 @@ pub fn percent(text: &str) -> String {
     out
 }
 
-/// The most modules across a QR code the page draws at two art pixels each.
-pub const QR_MAX: u32 = 77;
+/// The most modules across a QR code a page's address makes: version 4's, which holds 78
+/// characters, past the longest address there is, an IPv6 one with a port.
+pub const QR_MAX: u32 = 33;
 
 /// How many art pixels a QR code's module takes each way: two, so a phone reads it off the
 /// screen from a hand's width away.
@@ -238,7 +239,7 @@ mod tests {
 
     #[test]
     fn a_page_address_makes_a_qr_code_a_phone_can_read() {
-        let qr = Qr::of("http://192.168.100.200:65535/0123456789abcdef/").expect("a QR");
+        let qr = Qr::of("http://[fe80::ffff:ffff:ffff:ffff%wlan0]:65535/abcde/").expect("a QR");
         assert!(qr.size <= QR_MAX, "{} modules", qr.size);
         assert_eq!(qr.dark.len() as u32, qr.size * qr.size);
         // a finder pattern's dark corner

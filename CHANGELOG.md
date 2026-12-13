@@ -29,7 +29,9 @@
   Gameplay › Game Hints picks the service, its key (typed, or written in `Config/ai_keys.ini`
   on a computer) and model, and says that Gemini's API has a free tier. On the Wi-Fi, A on API
   Key shows a QR code instead of the keyboard: it opens a page on your phone where the key is
-  pasted and saved to the handheld, so a long key need not be typed with the D-pad.
+  pasted and saved to the handheld, so a long key need not be typed with the D-pad; a computer
+  on the Wi-Fi can open the same page at the address shown under the code. The row reads ADD,
+  or CHANGE once a key is saved. Ask on Phone's code has the address under it too.
 - Settings › Friends has a Friends List row saying START+MENU opens the list anywhere; A on it
   opens it.
 - **Friends.** START and MENU together, on the shelf or over a game, open the friends list:
