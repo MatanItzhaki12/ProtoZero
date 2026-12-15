@@ -65,6 +65,8 @@ pub enum LinkFail {
     Password,
     /// On the network: another app holds RetroArch's port, so no room can be opened on it.
     Port,
+    /// Switch Local: no prod.keys in the BIOS folder, or one without the keys LDN needs.
+    Keys,
 }
 
 impl LinkStep {
@@ -97,7 +99,7 @@ impl LinkStep {
 }
 
 impl LinkFail {
-    pub const SHOWN: [LinkFail; 9] = [
+    pub const SHOWN: [LinkFail; 10] = [
         LinkFail::Radio,
         LinkFail::NobodyCame,
         LinkFail::PeerVanished,
@@ -107,6 +109,7 @@ impl LinkFail {
         LinkFail::NoWifi,
         LinkFail::Password,
         LinkFail::Port,
+        LinkFail::Keys,
     ];
 
     pub fn shown(self) -> Option<usize> {
@@ -125,6 +128,7 @@ impl LinkFail {
             LinkFail::NoWifi => "Join a Wi-Fi network first",
             LinkFail::Password => "Wrong or missing password",
             LinkFail::Port => "Another app holds port 55435",
+            LinkFail::Keys => "Put prod.keys in BIOS",
         }
     }
 }
@@ -350,7 +354,66 @@ fn online_fail(e: &NetplayFail) -> LinkFail {
     }
 }
 
+/// The keys a Switch Local room is made with: the player's own, dumped from their Switch.
+pub const SWITCH_KEYS: &str = "prod.keys";
+
+/// A Switch Local room: the core's wireless-adapter packets through the room's thread.
+struct SwitchChannel(omega_switch::SwitchLink);
+
+impl LinkChannel for SwitchChannel {
+    fn send(&mut self, _flags: i32, buf: &[u8]) {
+        self.0.send(buf);
+    }
+
+    fn try_recv(&mut self) -> Option<Vec<u8>> {
+        self.0.try_recv()
+    }
+
+    fn is_closed(&self) -> bool {
+        self.0.is_closed()
+    }
+}
+
 impl LinkStarter {
+    /// A Switch Local room, the handheld leading: ready at once, the room opening on the
+    /// second Wi-Fi interface when the game first broadcasts as a group's leader.
+    pub fn spawn_switch(bios: std::path::PathBuf) -> LinkStarter {
+        let (tx, rx) = channel();
+        let cancel = Cancel::new();
+        std::thread::spawn(move || {
+            let _ = tx.send(LinkProgress::At(LinkStep::Radio));
+            let keys = match omega_switch::Keys::load(&bios.join(SWITCH_KEYS)) {
+                Ok(keys) => keys,
+                Err(e) => {
+                    crate::log!("switch: {SWITCH_KEYS} in {}: {e:?}", bios.display());
+                    let _ = tx.send(LinkProgress::Failed(LinkFail::Keys));
+                    return;
+                }
+            };
+            // The second interface is there once the radio is warm.
+            #[cfg(feature = "device")]
+            let _ = link_radio::warm();
+            let config = omega_switch::Config {
+                keys,
+                room_if: "wlan1".into(),
+                home_if: "wlan0".into(),
+            };
+            let link =
+                omega_switch::SwitchLink::start(config, Box::new(|line| crate::log!("{line}")));
+            let ready = Connected {
+                link: Box::new(SwitchChannel(link)),
+                client: None,
+                peer: None,
+            };
+            let _ = tx.send(LinkProgress::Ready(ready));
+        });
+        LinkStarter {
+            rx,
+            cancel,
+            done: false,
+        }
+    }
+
     /// Starts `job` online, through RetroArch's lobby at `lobby` and its relays.
     pub fn spawn_online(job: OnlineJob, lobby: &str) -> LinkStarter {
         let (tx, rx) = channel();

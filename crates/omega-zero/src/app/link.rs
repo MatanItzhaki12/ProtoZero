@@ -108,7 +108,7 @@ impl App {
                     Action::GbaDown(Btn::Down) => self.move_link_field(true),
                     Action::GbaDown(b @ (Btn::Left | Btn::Right)) => match field {
                         LinkField::Play => self.set_link_online(!self.going_online()),
-                        LinkField::With => self.set_link_retroarch(!self.link_retroarch),
+                        LinkField::With => self.turn_with(b == Btn::Right),
                         LinkField::Role => {
                             self.last_role = role.other();
                             self.game_menu = Some(GameMenu::Pick(role.other()));
@@ -131,12 +131,16 @@ impl App {
                     },
                     Action::GbaDown(Btn::A) if field.typed() => self.open_link_typing(field),
                     // the rows' own keys before they were rows: SELECT for MODE, Y for online
-                    Action::GbaDown(Btn::Select) if self.via_netplay() => self.refuse(),
+                    Action::GbaDown(Btn::Select) if self.via_netplay() || self.going_switch() => {
+                        self.refuse();
+                    }
                     Action::GbaDown(Btn::Select) => self.switch_hardware(),
                     Action::GbaDown(Btn::Y) if self.online_possible() => {
                         self.set_link_online(!self.going_online());
                     }
                     Action::GbaDown(Btn::Y) => self.refuse(),
+                    // a Switch only ever joins: the handheld leads the group
+                    Action::GbaDown(Btn::A) if self.going_switch() => self.pick_link(LinkRow::Host),
                     Action::GbaDown(Btn::A) if self.via_netplay() => self.pick_netplay(role),
                     Action::GbaDown(Btn::A) => self.pick_link(role),
                     Action::GbaDown(Btn::B) | Action::GameMenu => self.close_game_menu(),
@@ -256,6 +260,57 @@ impl App {
             self.switch_hardware();
         }
         self.link_retroarch = retroarch && self.online_available();
+    }
+
+    /// Whether the seated game can trade with a Switch nearby: FireRed, LeafGreen or Emerald on
+    /// gpSP, whose wireless adapter the Switch's FireRed and LeafGreen link to.
+    pub(crate) fn switch_possible(&self) -> bool {
+        self.platform == Platform::Gba
+            && self.core == Core::Gpsp
+            && self
+                .seated()
+                .and_then(|stem| self.auto_link(stem))
+                .is_some_and(|(cart, _)| switch_game(&cart.code))
+    }
+
+    /// The link screen is set to host a Switch Local room.
+    pub(crate) fn going_switch(&self) -> bool {
+        self.link_switch
+            && !self.going_online()
+            && self.link_hardware == LinkKind::Wireless
+            && self.switch_possible()
+    }
+
+    /// WITH turned a step: omega-zero, RetroArch where the game links online, and Switch where
+    /// it can trade with one.
+    pub(super) fn turn_with(&mut self, forward: bool) {
+        let mut choices = vec![0u8];
+        if self.online_possible() {
+            choices.push(1);
+        }
+        if self.switch_possible() {
+            choices.push(2);
+        }
+        let now = match (self.going_switch(), self.going_lan()) {
+            (true, _) => 2,
+            (_, true) => 1,
+            _ => 0,
+        };
+        let at = choices.iter().position(|c| *c == now).unwrap_or(0);
+        let n = choices.len();
+        let next = choices[if forward {
+            (at + 1) % n
+        } else {
+            (at + n - 1) % n
+        }];
+        self.link_switch = false;
+        self.set_link_retroarch(next == 1);
+        if next == 2 {
+            if self.link_hardware != LinkKind::Wireless {
+                self.switch_hardware();
+            }
+            self.link_switch = self.link_hardware == LinkKind::Wireless;
+        }
     }
 
     /// Up or down the LINK panel's rows, stopping at either end as a settings list does.
@@ -481,6 +536,10 @@ impl App {
     /// when the link screen says so; else nearby, over the handhelds' own radio.
     pub(crate) fn link_starter(&self, role: LinkRow) -> LinkStarter {
         use crate::link_start::OnlineJob;
+        if self.going_switch() {
+            let root = self.root.clone().unwrap_or_default();
+            return LinkStarter::spawn_switch(crate::root::bios_dir(&root));
+        }
         if !self.via_netplay() {
             return LinkStarter::spawn(role.role(), link_port());
         }
@@ -531,6 +590,9 @@ impl App {
         }
         let other = self.link_hardware.other();
         self.link_hardware = other;
+        if other == LinkKind::Cable {
+            self.link_switch = false;
+        }
         self.link_choices.insert(stem, other);
     }
 
@@ -690,4 +752,9 @@ impl App {
             }
         }
     }
+}
+
+/// FireRed, LeafGreen and Emerald, by their game code's first three letters.
+pub(crate) fn switch_game(code: &str) -> bool {
+    matches!(code.get(..3), Some("BPR" | "BPG" | "BPE"))
 }

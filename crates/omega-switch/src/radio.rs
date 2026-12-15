@@ -1,0 +1,327 @@
+//! The handheld's second interface as an LDN room's access point: hidden, WPA2/CCMP with keys
+//! installed straight from LDN's derivation (no 4-way handshake), advertised by vendor action
+//! frames, joined by authentication frames on ethertype 0x88B7, and Pia over UDP.
+
+use std::net::UdpSocket;
+use std::os::fd::AsRawFd;
+use std::process::Command;
+
+use crate::ldn::{Room, ETH_P_LDN};
+use crate::nl::{self, Nl};
+use crate::pia;
+
+const CCMP: u32 = 0x000f_ac04;
+const PSK: u32 = 0x000f_ac02;
+const RSN_IE: [u8; 22] = [
+    0x30, 0x14, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00,
+    0x00, 0x0f, 0xac, 0x02, 0x0c, 0x00,
+];
+const IFTYPE_STATION: u32 = 2;
+const IFTYPE_AP: u32 = 3;
+const CMD_GET_INTERFACE: u8 = 5;
+
+fn run(program: &str, args: &[&str]) {
+    let _ = Command::new(program).args(args).output();
+}
+
+pub fn ifindex(ifname: &str) -> u32 {
+    let name = std::ffi::CString::new(ifname).unwrap_or_default();
+    unsafe { libc::if_nametoindex(name.as_ptr()) }
+}
+
+pub fn mac_of(ifname: &str) -> Option<[u8; 6]> {
+    let text = std::fs::read_to_string(format!("/sys/class/net/{ifname}/address")).ok()?;
+    let mut mac = [0u8; 6];
+    let mut parts = text.trim().split(':');
+    for b in &mut mac {
+        *b = u8::from_str_radix(parts.next()?, 16).ok()?;
+    }
+    Some(mac)
+}
+
+fn freq(channel: u8) -> u32 {
+    2407 + 5 * channel as u32
+}
+
+/// The 2.4 GHz channel an interface is on, if it is on one at all.
+pub fn channel_of(nl: &mut Nl, ifname: &str) -> Option<u8> {
+    let replies = nl
+        .request(
+            CMD_GET_INTERFACE,
+            0,
+            &nl::attr(nl::ATTR_IFINDEX, &ifindex(ifname).to_ne_bytes()),
+        )
+        .ok()?;
+    replies
+        .iter()
+        .flat_map(|r| nl::attrs(r))
+        .find_map(|(k, v)| {
+            let f = u32::from_ne_bytes(v.get(..4)?.try_into().ok()?);
+            (k == nl::ATTR_WIPHY_FREQ && (2412..=2472).contains(&f)).then(|| ((f - 2407) / 5) as u8)
+        })
+}
+
+fn set_iftype(nl: &mut Nl, idx: u32, t: u32) -> Result<(), String> {
+    let mut p = nl::attr(nl::ATTR_IFINDEX, &idx.to_ne_bytes());
+    p.extend(nl::attr(nl::ATTR_IFTYPE, &t.to_ne_bytes()));
+    nl.request(nl::CMD_SET_INTERFACE, 0, &p).map(|_| ())
+}
+
+fn mac_text(mac: &[u8; 6]) -> String {
+    mac.iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+pub struct Radio {
+    nl: Nl,
+    ifname: String,
+    idx: u32,
+    pub mac: [u8; 6],
+    channel: u8,
+    radio_key: [u8; 16],
+    ldn: i32,
+    pub udp: UdpSocket,
+    stations: Vec<[u8; 6]>,
+}
+
+impl Radio {
+    /// The interface as the room's access point, addressed and keyed.
+    pub fn up(ifname: &str, room: &Room) -> Result<Radio, String> {
+        let udp = UdpSocket::bind(("0.0.0.0", pia::PORT))
+            .map_err(|e| format!("port {}: {e}", pia::PORT))?;
+        let mut nl = Nl::open()?;
+        let idx = ifindex(ifname);
+        let mac = mac_of(ifname).ok_or_else(|| format!("{ifname} has no address"))?;
+        if idx == 0 {
+            return Err(format!("no {ifname}"));
+        }
+        let ip = &room.members[0].ip;
+        let ip_text = format!("{}.{}.{}.{}/24", ip[0], ip[1], ip[2], ip[3]);
+        run("ip", &["link", "set", ifname, "down"]);
+        set_iftype(&mut nl, idx, IFTYPE_AP)?;
+        run("ip", &["link", "set", ifname, "up"]);
+
+        let channel = room.channel;
+        let mut head = vec![0x80, 0x00, 0x00, 0x00];
+        head.extend_from_slice(&[0xff; 6]);
+        head.extend_from_slice(&mac);
+        head.extend_from_slice(&mac);
+        head.extend_from_slice(&[0; 10]);
+        head.extend_from_slice(&100u16.to_le_bytes());
+        head.extend_from_slice(&0x0011u16.to_le_bytes()); // an access point, with privacy
+        head.extend_from_slice(&[0, 0]); // the SSID hidden
+        head.extend_from_slice(&[1, 8, 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24]);
+        head.extend_from_slice(&[3, 1, channel]);
+        let mut tail = RSN_IE.to_vec();
+        tail.extend_from_slice(&[0x32, 4, 0x30, 0x48, 0x60, 0x6c]);
+        let mut p = nl::attr(nl::ATTR_IFINDEX, &idx.to_ne_bytes());
+        p.extend(nl::attr(nl::ATTR_BEACON_HEAD, &head));
+        p.extend(nl::attr(nl::ATTR_BEACON_TAIL, &tail));
+        p.extend(nl::attr(nl::ATTR_BEACON_INTERVAL, &100u32.to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_DTIM_PERIOD, &1u32.to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_SSID, room.ssid_text().as_bytes()));
+        p.extend(nl::attr(nl::ATTR_HIDDEN_SSID, &1u32.to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_AUTH_TYPE, &0u32.to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_PRIVACY, &[]));
+        p.extend(nl::attr(nl::ATTR_WPA_VERSIONS, &2u32.to_ne_bytes()));
+        p.extend(nl::attr(
+            nl::ATTR_CIPHER_SUITES_PAIRWISE,
+            &CCMP.to_ne_bytes(),
+        ));
+        p.extend(nl::attr(nl::ATTR_CIPHER_SUITE_GROUP, &CCMP.to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_AKM_SUITES, &PSK.to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_WIPHY_FREQ, &freq(channel).to_ne_bytes()));
+        p.extend(nl::attr(nl::ATTR_WIPHY_CHANNEL_TYPE, &0u32.to_ne_bytes()));
+        if let Err(e) = nl.request(nl::CMD_START_AP, 0, &p) {
+            let _ = set_iftype(&mut nl, idx, IFTYPE_STATION);
+            run("ip", &["link", "set", ifname, "down"]);
+            return Err(format!(
+                "the access point would not start on channel {channel}: {e}"
+            ));
+        }
+        run("ip", &["addr", "add", &ip_text, "dev", ifname]);
+
+        let ldn = packet_socket(idx, ETH_P_LDN);
+        // From here a failure drops the radio, which takes the access point down again.
+        let mut radio = Radio {
+            nl,
+            ifname: ifname.to_string(),
+            idx,
+            mac,
+            channel,
+            radio_key: room.radio_key(),
+            ldn,
+            udp,
+            stations: Vec::new(),
+        };
+        let name = std::ffi::CString::new(ifname).unwrap_or_default();
+        let bound = unsafe {
+            libc::setsockopt(
+                radio.udp.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_BINDTODEVICE,
+                name.as_ptr() as *const libc::c_void,
+                name.as_bytes_with_nul().len() as u32,
+            )
+        };
+        if bound != 0 || radio.ldn < 0 {
+            return Err(format!(
+                "{ifname}'s sockets: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        radio.udp.set_nonblocking(true).map_err(|e| e.to_string())?;
+        let key = radio.radio_key;
+        radio.new_key(None, 1, &key)?;
+        let mut sk = nl::attr(nl::ATTR_IFINDEX, &idx.to_ne_bytes());
+        sk.extend(nl::attr(nl::ATTR_KEY_IDX, &[1]));
+        sk.extend(nl::attr(nl::ATTR_KEY_DEFAULT, &[]));
+        radio.nl.request(nl::CMD_SET_KEY, 0, &sk)?;
+        Ok(radio)
+    }
+
+    fn new_key(&mut self, mac: Option<&[u8; 6]>, index: u8, key: &[u8; 16]) -> Result<(), String> {
+        let mut p = nl::attr(nl::ATTR_IFINDEX, &self.idx.to_ne_bytes());
+        p.extend(nl::attr(nl::ATTR_KEY_DATA, key));
+        p.extend(nl::attr(nl::ATTR_KEY_IDX, &[index]));
+        p.extend(nl::attr(nl::ATTR_KEY_CIPHER, &CCMP.to_ne_bytes()));
+        if let Some(m) = mac {
+            p.extend(nl::attr(nl::ATTR_MAC, m));
+            p.extend(nl::attr(nl::ATTR_KEY_TYPE, &1u32.to_ne_bytes()));
+        } else {
+            p.extend(nl::attr(nl::ATTR_KEY_TYPE, &0u32.to_ne_bytes()));
+        }
+        self.nl.request(nl::CMD_NEW_KEY, 0, &p).map(|_| ())
+    }
+
+    /// One advertisement, broadcast.
+    pub fn advertise(&mut self, body: &[u8]) -> Result<(), String> {
+        let mut frame = vec![0xd0, 0x00, 0x00, 0x00];
+        frame.extend_from_slice(&[0xff; 6]);
+        frame.extend_from_slice(&self.mac);
+        frame.extend_from_slice(&self.mac);
+        frame.extend_from_slice(&[0, 0]);
+        frame.extend_from_slice(body);
+        let mut p = nl::attr(nl::ATTR_IFINDEX, &self.idx.to_ne_bytes());
+        p.extend(nl::attr(
+            nl::ATTR_WIPHY_FREQ,
+            &freq(self.channel).to_ne_bytes(),
+        ));
+        p.extend(nl::attr(nl::ATTR_DONT_WAIT_FOR_ACK, &[]));
+        p.extend(nl::attr(nl::ATTR_FRAME, &frame));
+        self.nl.request(nl::CMD_FRAME, 0, &p).map(|_| ())
+    }
+
+    /// The radios associated now: those new since the last call (keyed as they come) and
+    /// those gone.
+    pub fn stations(&mut self) -> (Vec<[u8; 6]>, Vec<[u8; 6]>) {
+        let mut now = Vec::new();
+        let dump = nl::attr(nl::ATTR_IFINDEX, &self.idx.to_ne_bytes());
+        if let Ok(replies) = self.nl.request(nl::CMD_GET_STATION, nl::NLM_F_DUMP, &dump) {
+            for r in &replies {
+                for (k, v) in nl::attrs(r) {
+                    if let (nl::ATTR_MAC, Ok(m)) = (k, <[u8; 6]>::try_from(v)) {
+                        now.push(m);
+                    }
+                }
+            }
+        } else {
+            return (Vec::new(), Vec::new());
+        }
+        let came: Vec<[u8; 6]> = now
+            .iter()
+            .filter(|m| !self.stations.contains(m))
+            .copied()
+            .collect();
+        let went: Vec<[u8; 6]> = self
+            .stations
+            .iter()
+            .filter(|m| !now.contains(m))
+            .copied()
+            .collect();
+        let key = self.radio_key;
+        for m in &came {
+            let _ = self.new_key(Some(m), 0, &key);
+        }
+        self.stations = now;
+        (came, went)
+    }
+
+    /// A frame on ethertype 0x88B7: the sender and its payload.
+    pub fn recv_ldn(&mut self, buf: &mut [u8]) -> Option<([u8; 6], usize)> {
+        let n = unsafe {
+            libc::recv(
+                self.ldn,
+                buf.as_mut_ptr() as *mut libc::c_void,
+                buf.len(),
+                0,
+            )
+        };
+        if n <= 14 {
+            return None;
+        }
+        let src: [u8; 6] = buf[6..12].try_into().ok()?;
+        buf.copy_within(14..n as usize, 0);
+        Some((src, n as usize - 14))
+    }
+
+    pub fn send_ldn(&mut self, to: [u8; 6], payload: &[u8]) {
+        let mut out = to.to_vec();
+        out.extend_from_slice(&self.mac);
+        out.extend_from_slice(&ETH_P_LDN.to_be_bytes());
+        out.extend_from_slice(payload);
+        unsafe { libc::send(self.ldn, out.as_ptr() as *const libc::c_void, out.len(), 0) };
+    }
+
+    /// A station's address, written into the neighbor table so the first datagram to it need
+    /// not wait for an ARP answer.
+    pub fn neighbor(&self, ip: [u8; 4], mac: &[u8; 6]) {
+        let ip = format!("{}.{}.{}.{}", ip[0], ip[1], ip[2], ip[3]);
+        run("arp", &["-i", &self.ifname, "-s", &ip, &mac_text(mac)]);
+    }
+}
+
+impl Drop for Radio {
+    fn drop(&mut self) {
+        let _ = self.nl.request(
+            nl::CMD_STOP_AP,
+            0,
+            &nl::attr(nl::ATTR_IFINDEX, &self.idx.to_ne_bytes()),
+        );
+        unsafe { libc::close(self.ldn) };
+        run("ip", &["addr", "flush", "dev", &self.ifname]);
+        run("ip", &["link", "set", &self.ifname, "down"]);
+        let _ = set_iftype(&mut self.nl, self.idx, IFTYPE_STATION);
+    }
+}
+
+fn packet_socket(ifindex: u32, proto: u16) -> i32 {
+    let fd = unsafe {
+        libc::socket(
+            libc::AF_PACKET,
+            libc::SOCK_RAW | libc::SOCK_NONBLOCK,
+            proto.to_be() as i32,
+        )
+    };
+    if fd < 0 {
+        return fd;
+    }
+    let mut sll: libc::sockaddr_ll = unsafe { std::mem::zeroed() };
+    sll.sll_family = libc::AF_PACKET as u16;
+    sll.sll_protocol = proto.to_be();
+    sll.sll_ifindex = ifindex as i32;
+    let bound = unsafe {
+        libc::bind(
+            fd,
+            &sll as *const _ as *const libc::sockaddr,
+            std::mem::size_of::<libc::sockaddr_ll>() as u32,
+        )
+    };
+    if bound != 0 {
+        unsafe { libc::close(fd) };
+        return -1;
+    }
+    fd
+}

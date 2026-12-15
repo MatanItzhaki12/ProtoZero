@@ -133,6 +133,12 @@ pub fn up(role: LinkRole, cancel: &Cancel) -> Result<(), RadioFail> {
     }
 }
 
+/// Home Wi-Fi up and the second interface there, as before a link.
+#[cfg(feature = "device")]
+pub fn warm() -> bool {
+    run("warm")
+}
+
 #[cfg(feature = "device")]
 pub fn down() {
     let _ = link("down").status();

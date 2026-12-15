@@ -1999,6 +1999,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "omega-switch"
+version = "2.8.0"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "ctr",
+ "hmac",
+ "libc",
+ "ruzstd",
+ "sha2",
+]
+
+[[package]]
 name = "omega-ui"
 version = "2.8.0"
 dependencies = [
@@ -2029,6 +2042,7 @@ dependencies = [
  "omega-power",
  "omega-retro",
  "omega-store",
+ "omega-switch",
  "omega-ui",
  "png 0.17.16",
  "qrcodegen",
@@ -2500,6 +2514,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "ruzstd"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7c1c839d570d835527c9a5e4db7cb2198683a988cb9d7293fc8674e6bd58fc8"
+
+[[package]]
 name = "same-file"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2839,7 +2859,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",

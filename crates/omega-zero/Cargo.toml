@@ -18,6 +18,7 @@ omega-friends = { path = "../omega-friends" }
 omega-gfx = { path = "../omega-gfx", default-features = false }
 omega-input = { path = "../omega-input" }
 omega-pack = { path = "../omega-pack" }
+omega-switch = { path = "../omega-switch" }
 omega-power = { path = "../omega-power" }
 omega-retro = { path = "../omega-retro" }
 omega-store = { path = "../omega-store" }

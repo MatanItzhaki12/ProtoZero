@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Switch Local, to try.** FireRed, LeafGreen and Emerald on gpSP have a third WITH on the
+  link screen, Switch: the handheld opens a room a Switch nearby running FireRed or LeafGreen
+  finds in its Union Room or Direct Corner, as it would another Switch, and the game's wireless
+  adapter is carried to it. The handheld always hosts, from its second Wi-Fi interface, so home
+  Wi-Fi stays connected; the room goes on home Wi-Fi's channel when that is 1, 6 or 11. It needs
+  `prod.keys` dumped from your own Switch in `BIOS/`; without it A says so. Ruby and Sapphire
+  have no wireless adapter, so no Switch to pick. The other links are unchanged.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying

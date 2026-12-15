@@ -1,0 +1,19 @@
+[package]
+name = "omega-switch"
+version = "2.8.0"
+description = "Switch Local: a Gen 3 Pokémon game's wireless link hosted for a Nintendo Switch nearby, over LDN and Pia"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+aes = "0.9"
+aes-gcm = "0.11"
+ctr = "0.10"
+hmac = "0.13"
+libc = "0.2"
+ruzstd = { version = "0.8", default-features = false, features = ["std"] }
+sha2 = "0.11"
+
+[lints]
+workspace = true

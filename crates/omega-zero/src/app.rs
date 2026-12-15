@@ -399,6 +399,8 @@ pub struct App {
     pub(crate) link_refused: bool,
     /// Local, the link goes to RetroArch on this network rather than to another handheld.
     pub(crate) link_retroarch: bool,
+    /// Local, the link goes to a Switch nearby: the handheld hosts a Switch Local room.
+    pub(crate) link_switch: bool,
     /// The LINK panel shows its ADVANCED rows.
     pub(crate) link_advanced: bool,
     /// The room being joined, kept to ask for its password again, and the password given.
@@ -689,6 +691,7 @@ impl App {
             ds_swap_pending: false,
             link_refused: false,
             link_retroarch: false,
+            link_switch: false,
             link_advanced: false,
             pending_join: None,
             join_password: String::new(),

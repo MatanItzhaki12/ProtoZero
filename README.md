@@ -73,6 +73,11 @@ RG SP. Each of them is drawn in Omega Zero's own kit, so it looks like the rest.
   online.
 - Link play for GBA games, between two handhelds, with RetroArch on a PC, or online through
   RetroArch's lobby.
+- Switch Local (on test): Pokémon FireRed, LeafGreen or Emerald on the handheld trades with
+  FireRed or LeafGreen on a Nintendo Switch nearby, over the Switch's local wireless, with no
+  extra hardware. The handheld hosts; it needs `prod.keys` dumped from your own Switch, in
+  `BIOS/`. The Switch side's protocol follows kinnay's NintendoClients documentation and the
+  message layouts GB-Link records; the code is omega-zero's own.
 - Friends: add one by their friend code, see who is online and what they play, and invite them
   to a room or join theirs. No account to make, and no server of omega-zero's own.
 - Save Backup: every save copied to a folder on your NAS as it is made.

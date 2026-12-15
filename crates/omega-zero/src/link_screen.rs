@@ -315,7 +315,7 @@ pub fn panel_at(panel: &Lone) -> [i32; 2] {
 pub enum LinkField {
     /// Local or online, for a game that can link online.
     Play,
-    /// Local: another handheld on omega-zero, or RetroArch on this network.
+    /// Local: another handheld on omega-zero, RetroArch on this network, or a Switch nearby.
     With,
     Role,
     /// The cable or the wireless adapter, for a game that has both.
@@ -656,6 +656,7 @@ impl App {
             // what the link goes through, while it is picked
             GameMenu::Pick(_) if self.going_online() => Some("Uses RetroArch netplay".into()),
             GameMenu::Pick(_) if self.going_lan() => Some("RetroArch netplay over Wi-Fi".into()),
+            GameMenu::Pick(_) if self.going_switch() => Some("FireRed or LeafGreen joins".into()),
             _ => None,
         };
         let fields = self.link_field_values();
@@ -702,6 +703,12 @@ impl App {
             if !self.going_online() {
                 fields.push(LinkField::With);
             }
+        } else if self.switch_possible() {
+            fields.push(LinkField::With);
+        }
+        // the handheld always leads a Switch, over the adapter: no ROLE or MODE to pick
+        if self.going_switch() {
+            return fields;
         }
         fields.push(LinkField::Role);
         if !self.via_netplay() {
@@ -757,10 +764,13 @@ impl App {
                     } else {
                         "Local"
                     }),
-                    LinkField::With => RowValue::Choice(match self.going_lan() {
-                        true => "RetroArch",
-                        false => "omega-zero",
-                    }),
+                    LinkField::With => {
+                        RowValue::Choice(match (self.going_switch(), self.going_lan()) {
+                            (true, _) => "Switch",
+                            (_, true) => "RetroArch",
+                            _ => "omega-zero",
+                        })
+                    }
                     LinkField::Role => RowValue::Choice(role.text()),
                     LinkField::Mode if switchable => {
                         RowValue::Choice(kind_word(self.link_hardware))

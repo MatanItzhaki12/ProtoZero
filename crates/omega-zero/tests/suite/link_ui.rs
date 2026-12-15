@@ -1970,6 +1970,84 @@ fn with_retroarch_links_through_its_netplay_on_this_wifi() {
     assert!(app.refusal_active(app.now()), "SELECT was not refused");
 }
 
+/// FireRed, LeafGreen and Emerald have a third WITH, Switch: the handheld hosts a room a
+/// Switch's FireRed or LeafGreen joins, on the wireless adapter, so ROLE and MODE go; SELECT
+/// cannot put the cable back, and A without the player's prod.keys says where to put them.
+#[test]
+fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    common::write_retail_header(&d, "Pokemon Emerald", "POKEMON EMER", "BPEE");
+    let mut app = seated_on_gpsp(&d);
+    app.apply(Action::GameMenu);
+    assert_eq!(app.link_view().unwrap().kind, LinkKind::Wireless);
+    app.apply(Action::GbaDown(Btn::Up));
+    // backwards from omega-zero, past RetroArch
+    app.apply(Action::GbaDown(Btn::Left));
+    assert_eq!(
+        value(&app, LinkField::With),
+        Some(RowValue::Choice("Switch"))
+    );
+    assert_eq!(rows(&app), [LinkField::Play, LinkField::With]);
+    assert_eq!(
+        app.link_view().unwrap().detail.as_deref(),
+        Some("FireRed or LeafGreen joins")
+    );
+    select(&mut app);
+    assert_eq!(app.link_view().unwrap().kind, LinkKind::Wireless);
+    assert!(app.refusal_active(app.now()), "SELECT was not refused");
+
+    // through RetroArch, which takes the cable, and back to Switch, which takes the adapter
+    app.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(
+        value(&app, LinkField::With),
+        Some(RowValue::Choice("omega-zero"))
+    );
+    app.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(app.link_view().unwrap().kind, LinkKind::Cable);
+    app.apply(Action::GbaDown(Btn::Right));
+    assert_eq!(app.link_view().unwrap().kind, LinkKind::Wireless);
+    assert_eq!(
+        value(&app, LinkField::With),
+        Some(RowValue::Choice("Switch"))
+    );
+
+    app.apply(Action::GbaDown(Btn::A));
+    let deadline = Instant::now() + BAIL;
+    while !matches!(app.game_menu(), Some(GameMenu::Failed { .. })) {
+        if app.take_link_reload().is_some() {
+            app.link_reload_done();
+        }
+        app.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(1));
+        assert!(
+            Instant::now() < deadline,
+            "never failed: {:?}",
+            app.game_menu()
+        );
+    }
+    assert!(matches!(
+        app.game_menu(),
+        Some(GameMenu::Failed {
+            role: LinkRow::Host,
+            fail: LinkFail::Keys,
+            ..
+        })
+    ));
+    assert_eq!(LinkFail::Keys.line(), "Put prod.keys in BIOS");
+}
+
+/// A Gen 3 game without the wireless adapter, Ruby here, has no Switch to pick.
+#[test]
+fn ruby_has_no_switch_to_link_with() {
+    let (mut app, _d) = playing_on(Core::Gpsp);
+    app.apply(Action::GameMenu);
+    app.apply(Action::GbaDown(Btn::Up));
+    for want in ["RetroArch", "omega-zero", "RetroArch"] {
+        app.apply(Action::GbaDown(Btn::Right));
+        assert_eq!(value(&app, LinkField::With), Some(RowValue::Choice(want)));
+    }
+}
+
 fn room(name: &str, password: bool) -> omega_zero::netplay_lobby::Room {
     omega_zero::netplay_lobby::Room {
         username: name.into(),
