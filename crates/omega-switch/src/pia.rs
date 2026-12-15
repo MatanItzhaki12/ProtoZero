@@ -11,6 +11,8 @@ const VERSION: u8 = 16;
 const HEADER: usize = 29;
 pub const PORT: u16 = 12345;
 pub const NET: u8 = 1;
+/// The most a datagram's body may inflate to.
+const INFLATED_MAX: usize = 64 * 1024;
 
 /// FireRed and LeafGreen's game key (kinnay wiki, Pia-Game-Keys).
 const GAME_KEY: [u8; 16] = [
@@ -124,9 +126,15 @@ fn inflate(data: &[u8]) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let mut dec =
         ruzstd::decoding::StreamingDecoder::new(data).map_err(|e| format!("zstd: {e}"))?;
+    // A datagram holds at most a few kilobytes: never more than this, whatever its frame says.
     let mut out = Vec::new();
-    dec.read_to_end(&mut out)
+    (&mut dec)
+        .take(INFLATED_MAX as u64 + 1)
+        .read_to_end(&mut out)
         .map_err(|e| format!("zstd: {e}"))?;
+    if out.len() > INFLATED_MAX {
+        return Err("inflates past a datagram's size".into());
+    }
     Ok(out)
 }
 
@@ -293,6 +301,17 @@ mod tests {
             assert_eq!(messages(&p.body).unwrap(), m);
             assert!(open(&keys, &d, [169, 254, 1, 2]).is_err());
         }
+    }
+
+    #[test]
+    fn a_body_that_inflates_past_a_datagram_is_refused() {
+        // One RLE block of 128 KiB of a single byte: a few bytes on the air.
+        let mut frame = vec![0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x18];
+        let n = 128u32 * 1024;
+        frame.extend_from_slice(&((n << 3) | 0b011).to_le_bytes()[..3]);
+        frame.push(0x41);
+        assert!(inflate(&frame).is_err());
+        assert_eq!(inflate(&deflate_raw(b"abc")).unwrap(), b"abc");
     }
 
     #[test]
