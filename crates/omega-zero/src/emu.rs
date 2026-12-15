@@ -55,17 +55,6 @@ const TRACE_EVERY: u64 = 300;
 
 const MAX_LINK_PACKETS_PER_PRESENT: u32 = 256;
 
-/// The pictures a DS game may have waiting for the display: the one being shown next and one
-/// more, run ahead. Pokémon's frames take turns, a light one and one heavier than a refresh
-/// (the game's own work done every other frame): a frame in hand lets each pair share two
-/// refreshes, where run one to a refresh the heavy one missed its own every time.
-const DS_PICTURES: usize = 2;
-
-/// The most presents a DS game catches up after it missed them (a frame that ran long, as one
-/// that compiles code or writes a save now and then does): each is a frame run first and not
-/// drawn, so the game keeps its speed, a picture dropped instead. Past these it is let go.
-const DS_CATCH_UP: u64 = 3;
-
 /// How far a core's own rate may sit from the present's 60 Hz and still run one frame to a
 /// present, as the handhelds' 59.73 and the SNES's 60.10 always have: a game a few tenths of a
 /// percent fast or slow is never noticed, a frame shown twice now and then would be.
@@ -138,9 +127,6 @@ pub struct Rules {
     pub rewinds: bool,
     /// The console RetroAchievements checks the game as, 0 for none.
     pub cheevos: u32,
-    /// How a DS game's screens show: its two screens laid out on the handheld's one. None for
-    /// any other system's game, which has one screen.
-    pub ds: Option<omega_ds::Arrangement>,
 }
 
 impl Rules {
@@ -149,7 +135,6 @@ impl Rules {
             turbo: platform.turbo_xy(),
             rewinds: platform.rewinds(),
             cheevos: 0,
-            ds: platform.two_screens().then(omega_ds::Arrangement::default),
         }
     }
 }
@@ -205,9 +190,6 @@ enum Cmd {
     SetOption(String, String),
     SetDisc(usize),
     Reset,
-    /// A DS game's screens shown another way, or swapped.
-    DsArrangement(omega_ds::Arrangement),
-    DsSwap,
 }
 
 struct Shared {
@@ -367,7 +349,6 @@ impl EmuHandle {
             frames: frames.clone(),
             shared: shared.clone(),
             gpu: std::cell::RefCell::new(None),
-            ds: std::cell::RefCell::new(None),
             cmds: rx,
             player,
             rules,
@@ -430,16 +411,6 @@ impl EmuHandle {
 
     pub fn end_link(&self) {
         request(&self.cmds, &self.shared, Cmd::EndLink);
-    }
-
-    /// Shows a DS game's screens as `arrangement` says from the next frame.
-    pub fn set_ds_arrangement(&self, arrangement: omega_ds::Arrangement) {
-        let _ = self.cmds.send(Cmd::DsArrangement(arrangement));
-    }
-
-    /// Makes a DS game's other screen the large one, or back.
-    pub fn swap_ds_screens(&self) {
-        let _ = self.cmds.send(Cmd::DsSwap);
     }
 
     pub fn set_option(&self, key: &str, value: &str) {
@@ -758,8 +729,6 @@ struct Worker {
     shared: Arc<Shared>,
     /// The GPU, for a core that draws on it.
     gpu: std::cell::RefCell<Option<crate::gpu_core::GpuCore>>,
-    /// A DS game's screens, laid out on the handheld's one.
-    ds: std::cell::RefCell<Option<crate::ds_screen::DsScreens>>,
     cmds: Receiver<Cmd>,
     player: Option<u8>,
     rules: Rules,
@@ -805,8 +774,7 @@ impl Worker {
             // a core that draws in memory lets the GPU go
             *self.gpu.borrow_mut() = None;
         }
-        // (melonDS reads a DS game's save itself, from Saves/NDS, as it writes it)
-        if let Some(sav) = sav.filter(|_| self.rules.ds.is_none()) {
+        if let Some(sav) = sav {
             if let Err(e) = core.load_save_ram(&sav) {
                 crate::log!("save ram: {e}");
                 self.shared.sav_refused.store(true, Ordering::Release);
@@ -817,14 +785,6 @@ impl Worker {
                 crate::log!("resume: {e}");
                 self.shared.resume_refused.store(true, Ordering::Release);
             }
-        }
-        self.frames.set_depth(match self.rules.ds {
-            Some(_) => DS_PICTURES,
-            None => 1,
-        });
-        if let Some(arrangement) = self.rules.ds {
-            let screens = crate::ds_screen::DsScreens::start(&mut *core, &rom, arrangement);
-            *self.ds.borrow_mut() = Some(screens);
         }
         self.shared
             .discs
@@ -876,9 +836,6 @@ impl Worker {
         let mut deadline = Instant::now();
         let mut served = 0u64;
         let mut ticked = false;
-        // a DS game that missed presents catches them up (DS_CATCH_UP): the next present runs a
-        // frame more for each, first and not drawn
-        let mut behind = 0u32;
         let mut paced = 0u64;
         let mut scale = 0.0f64;
         let mut rate = TickRate::new(Instant::now(), 0);
@@ -977,7 +934,7 @@ impl Worker {
             let ceiling = match speed {
                 Speed::Paused => 0,
                 Speed::Normal if (lock && !ticked) || rewinding => 0,
-                Speed::Normal => pace.due() + std::mem::take(&mut behind),
+                Speed::Normal => pace.due(),
                 Speed::Fast => pace.fast(self.shared.fast_steps.load(Ordering::Relaxed)),
             };
             if let (true, Some(rewind)) = (rewinding, rewind.as_ref()) {
@@ -1020,9 +977,7 @@ impl Worker {
                 let (mut skipped, mut drawn) = (None::<Duration>, Duration::ZERO);
                 loop {
                     ran += 1;
-                    // (a frame owed is run whatever the budget: the present is late already)
-                    let catching = speed == Speed::Normal && ceiling > 1 && self.rules.ds.is_some();
-                    let last = ran >= ceiling || (!catching && cost.last(began.elapsed(), budget));
+                    let last = ran >= ceiling || cost.last(began.elapsed(), budget);
                     // the buttons as held, before turbo pulses them, which run-ahead compares
                     let held = input;
                     let input = if self.shared.turbo.load(Ordering::Relaxed) {
@@ -1031,11 +986,6 @@ impl Worker {
                         input
                     };
                     turbo_frame = turbo_frame.wrapping_add(1);
-                    // a DS game's buttons, its touch screen touched as its screens answer for it
-                    let input = match self.ds.borrow_mut().as_mut() {
-                        Some(ds) => ds.input(&mut *core, input),
-                        None => input,
-                    };
                     core.set_frame_skip(!last);
                     let frame_began = Instant::now();
                     let mut replayed = false;
@@ -1109,9 +1059,6 @@ impl Worker {
                             core.run_frame(input);
                         }
                         None => core.run_frame(input),
-                    }
-                    if let Some(ds) = self.ds.borrow_mut().as_mut() {
-                        ds.ran();
                     }
                     if cheevos {
                         let began = Instant::now();
@@ -1222,9 +1169,7 @@ impl Worker {
                     let base = if lock { scale } else { 1.0 };
                     // fast-forward squeezes the frames it ran into the presents they took; at
                     // normal speed a core fills them on average, a present that ran no frame
-                    // made up by the next ones: a DS game's present that catches up frames it
-                    // missed plays all their sound, owed since those presents ran short, where
-                    // squeezed into one present's it was cut to a pitched-up half
+                    // made up by the next ones, its sound played whole rather than squeezed
                     let (squeeze, over) = if speed == Speed::Fast {
                         (f64::from(span) * pace.per_present(), f64::from(ran))
                     } else {
@@ -1267,27 +1212,12 @@ impl Worker {
                 post_cost = blend(post_cost, began.elapsed().saturating_sub(core_time));
             }
             self.frame_done(served);
-            // a DS game runs its next frame now, for the display's next refresh but one, while
-            // it has room for another picture ahead (DS_PICTURES)
-            if lock
-                && self.rules.ds.is_some()
-                && speed == Speed::Normal
-                && !rewinding
-                && self.frames.queued() < DS_PICTURES
-            {
-                served += 1;
-                ticked = true;
-                continue;
-            }
             if lock {
                 let patience = if stalled { PRESENT } else { STALL };
                 let until = Instant::now() + patience;
                 loop {
                     match self.next_tick(served, until) {
                         Wait::Tick(tick) => {
-                            if self.rules.ds.is_some() && served > 0 {
-                                behind = (tick - served - 1).min(DS_CATCH_UP) as u32;
-                            }
                             served = tick;
                             stalled = false;
                             if let Some(measured) = rate.served(Instant::now(), tick) {
@@ -1338,10 +1268,6 @@ impl Worker {
     /// the next PSP game started on what it left, whose texture names the compositor's own
     /// textures share: the screen's thread fell on the next game's first frames.
     fn put_away(&self, mut core: Box<dyn RetroCore>) {
-        // a DS game's screens first, while the core they stop watching is still there: dropped
-        // after it, they called into a library already closed, and took omega-zero down with
-        // them as the game came out
-        drop(self.ds.borrow_mut().take());
         if self.gpu.borrow().is_some() {
             core.gpu_context_destroy();
         }
@@ -1358,45 +1284,22 @@ impl Worker {
         link: &Link,
     ) {
         match cmd {
-            Cmd::Save(reply) => {
-                match core.serialize() {
-                    Ok(state) => {
-                        let _ = reply.send(self.for_card(state));
-                    }
-                    Err(e) => crate::log!("{e}"),
+            Cmd::Save(reply) => match core.serialize() {
+                Ok(state) => {
+                    let _ = reply.send(self.for_card(state));
                 }
-                // a DS game's save goes to its file with the state, which melonDS would write
-                // only frames later: never, from a console dozing or powered off first
-                if let Some(ds) = self.ds.borrow().as_ref() {
-                    ds.flush_save();
-                }
-            }
+                Err(e) => crate::log!("{e}"),
+            },
             Cmd::Load(state) => {
                 if let Err(e) = core.unserialize(&self.for_core(state)) {
                     crate::log!("{e}");
                 }
                 // no achievement is earned by the jump a load makes
                 omega_cheevos::reset();
-                if let Some(ds) = self.ds.borrow_mut().as_mut() {
-                    ds.forget();
-                }
             }
             Cmd::Reset => {
                 core.reset();
                 omega_cheevos::reset();
-                if let Some(ds) = self.ds.borrow_mut().as_mut() {
-                    ds.forget();
-                }
-            }
-            Cmd::DsArrangement(arrangement) => {
-                if let Some(ds) = self.ds.borrow_mut().as_mut() {
-                    ds.set_arrangement(arrangement);
-                }
-            }
-            Cmd::DsSwap => {
-                if let Some(ds) = self.ds.borrow_mut().as_mut() {
-                    ds.swap();
-                }
             }
             Cmd::Sav(reply) => {
                 let _ = reply.send(core.save_ram());
@@ -1526,15 +1429,6 @@ impl Worker {
     /// The frame the core just drew, published as it drew it: from memory, or from the GPU,
     /// as pixels read back or as a texture for the compositor.
     fn publish_core(&self, core: &dyn RetroCore) {
-        // a DS game's two screens, laid out on the handheld's one, straight into the buffer
-        // handed on (a copy of the picture the less each frame)
-        if let Some(ds) = self.ds.borrow_mut().as_mut() {
-            let mut buf = self.frames.take_write();
-            match ds.view(core, &mut buf) {
-                Some(size) => return self.hand_on(buf, size),
-                None => self.frames.give_back(buf),
-            }
-        }
         let mut gpu = self.gpu.borrow_mut();
         let Some(g) = gpu.as_mut() else {
             drop(gpu);
@@ -1564,11 +1458,6 @@ impl Worker {
         let mut buf = self.frames.take_write();
         buf.clear();
         buf.extend_from_slice(video);
-        self.hand_on(buf, size);
-    }
-
-    /// Hands the picture `buf`, `size` big, to the frontend.
-    fn hand_on(&self, buf: Vec<u8>, size: (u32, u32)) {
         self.frames.publish(buf, size);
         self.shared.published.fetch_add(1, Ordering::Relaxed);
         crate::latency::published();
@@ -2019,7 +1908,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_handhelds_have_turbo_and_the_playstations_and_the_ds_have_no_rewind() {
+    fn only_the_handhelds_have_turbo_and_only_the_playstations_have_no_rewind() {
         for platform in Platform::ALL {
             let rules = Rules::of(platform);
             assert_eq!(
@@ -2029,12 +1918,7 @@ mod tests {
             );
             assert_eq!(
                 rules.rewinds,
-                !matches!(platform, Platform::Ps1 | Platform::Psp | Platform::Nds),
-                "{platform:?}"
-            );
-            assert_eq!(
-                rules.ds.is_some(),
-                platform == Platform::Nds,
+                !matches!(platform, Platform::Ps1 | Platform::Psp),
                 "{platform:?}"
             );
         }

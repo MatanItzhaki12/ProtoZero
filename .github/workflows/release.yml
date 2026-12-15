@@ -178,15 +178,11 @@ jobs:
           out="$TREE"
           file "$out/System/omega-zero" | grep -q aarch64
           # each core an aarch64 library a frontend can open: retro_init and retro_run exported
-          for lib in mgba gpsp snes9x mednafen_supafaust pcsx_rearmed ppsspp melonds; do
+          for lib in mgba gpsp snes9x mednafen_supafaust pcsx_rearmed ppsspp; do
             so="$out/System/${lib}_libretro.so"
             file "$so" | grep -q aarch64
             nm -D --defined-only "$so" | grep -qw retro_init
             nm -D --defined-only "$so" | grep -qw retro_run
-          done
-          # the one-screen layouts' view of melonDS, which its patch exports
-          for sym in omega_ds_watch omega_ds_layers omega_ds_flush_save; do
-            nm -D --defined-only "$out/System/melonds_libretro.so" | grep -qw "$sym"
           done
           test -x "$out/System/omega-zero"
           for size in 640x480 720x480 720x720; do
@@ -208,10 +204,10 @@ jobs:
           for p in cores/mgba/*.patch; do
             test -f "$out/System/licenses/mgba-$(basename "$p")"
           done
-          # Supafaust and pcsx_rearmed are GPL-2.0 as gpSP is, melonDS GPL-3.0, and Snes9x holds
-          # the LGPL-2.1 snes_ntsc filter: each one's source, build stamp, build script and patches
-          # ship beside it, and melonDS's profile, which its build compiles against
-          for name in snes9x supafaust pcsx_rearmed melonds; do
+          # Supafaust and pcsx_rearmed are GPL-2.0 as gpSP is, and Snes9x holds the LGPL-2.1
+          # snes_ntsc filter: each one's source, build stamp, build script and patches ship
+          # beside it
+          for name in snes9x supafaust pcsx_rearmed; do
             src_sha="$(cat "vendor/$name-src.sha")"
             test -f "$out/System/licenses/$name-${src_sha}.tar.gz"
             test -f "$out/System/licenses/$name-${src_sha}.meta"
@@ -222,9 +218,8 @@ jobs:
               test -f "$out/System/licenses/$name-$(basename "$p")"
             done
           done
-          tar -tzf "$out/System/licenses/melonds-profile.tar.gz" | grep -q '^profile/src/NDS.gcda$'
           for licence in snes9x-non-commercial snes9x-snes_ntsc-LGPL-2.1 supafaust-GPL-2.0 \
-            pcsx_rearmed-GPL-2.0 ppsspp-GPL-2.0 melonds-GPL-3.0; do
+            pcsx_rearmed-GPL-2.0 ppsspp-GPL-2.0; do
             test -f "$out/System/licenses/$licence.txt"
           done
           # PPSSPP's source, the release's tarball, and the assets it reads at its side

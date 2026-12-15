@@ -76,116 +76,18 @@
   mGBA's states stay on the card for when it goes back.
 - START on the shelf opens the core picker as it is let go, and not at all when another button
   was pressed while it was held, so a chord with START no longer opens it too.
-
-- A DS screen shows at an exact 2x, every DS pixel two by two (512x384), rather than stretched
-  2.5x to the screen's height, which made some pixels a row or a column bigger than others.
-  Two screens, stacked or side by side, still fill as much of the screen as they can.
-- Leaving a DS game no longer takes omega-zero down with it.
-- **DS games run at full speed.** Each of the DS's two 2D engines now draws on a CPU core of its
-  own, a scanline behind the emulation, rather than on the emulation's: everything an engine
-  reads waits for the lines queued before it changes, so every frame comes out as before, pixel
-  for pixel. melonDS is also built with its internals hidden from the library's exports and
-  optimised by a profile of the Pokémon games running on the RG SP (`cores/melonds/profile`).
-  HeartGold's New Bark Town went from 44 frames a second to 63, Platinum's bedroom from 47 to 99.
-- DS games run faster still (HeartGold's New Bark Town from 65 frames a second to 70, Platinum's
-  bedroom from 110 to 117): the emulation waits less for the 2D engines' threads. Each engine
-  draws its sprites from a copy of its OAM handed it with the lines that follow a write, so the
-  sprites a game writes in the VBlank no longer wait for the frame's last lines. At a frame's end
-  the emulation waits only for the frame's own lines, and a thread asleep is woken at once from
-  the last visible line on, rather than once eight lines wait for it. The profile is retrained
-  for the changed code.
-- **A DS game's 3D is drawn on three CPU cores** rather than one: the render thread and two
-  helpers each take the frame's next band of eight lines, set up where the band starts as the
-  line by line drawing would have it, and each line's final pass (edge marking, fog,
-  antialiasing) runs in order as the line below it is drawn, so every frame comes out as before,
-  pixel for pixel. Each band clears its own lines too. On the RG SP, flat out and warm, Pokémon
-  White's Nuvema Town went from 40 frames a second to 60, where its 3D alone had taken a whole
-  core, HeartGold's New Bark Town from 65 to 69 and Platinum's bedroom from 103 to 109, the
-  profile retrained for the changed code and with White's outdoors.
-- **A DS game's openings and cutscenes stutter far less.** A frame that captures the picture
-  into video memory, or shows a bank of it as the screen, as Pokémon White's and White 2's
-  openings do for their ghosting, now draws its 2D on the engines' own threads, as any other
-  frame does, rather than all on the emulation's: the emulation reads and writes the banks the
-  capture writes and the screen shows only once the engine's thread has drawn the lines before,
-  and takes the capture's end at the VBlank once it has drawn the frame. Only a frame that shows
-  or captures main memory's picture is still drawn in step. A 3D pixel works out its
-  perspective only once it passes the depth test, for a polygon whose depth needs none, and the
-  geometry FIFO's DMA hands each word from main RAM straight to the FIFO. Each comes out as
-  before, frame for frame. Played at the DS's own rate as omega-zero plays it, White's opening
-  missed 109 refreshes in 1,200 frames, now 27, and White 2's 139, now 52; the profile is
-  retrained for the changed code.
-- Leaving a DS game stops its 3D renderer's threads, which were left waiting for good each time
-  a game was played again, and libretro's melonDS no longer frees a thread twice as it stops
-  one (its join had already freed it, which crashed with a newer C library).
-- melonDS is optimised across its files as one at the link (link-time optimisation): the CPU
-  recompiler's block lookup, the bus and the 3D engine's FIFO, each called from another file
-  thousands of times a frame, are inlined where they are called. Played as omega-zero plays it,
-  White's opening missed 27 refreshes in 1,200 frames, now 7, and White 2's 52, now 32; every
-  frame comes out as before. The profile is retrained with the core built so.
-- **A DS game's save is written with every state taken for the card**: as the console dozes,
-  powers off or the cart comes out, and at each autosave. melonDS wrote it only once two seconds
-  of frames had run since the game's last write, so a save made just before closing the lid, and
-  the console powered off from its doze, never reached `Saves/NDS`. A game unloaded writes what is
-  left too, and melonDS no longer prints a line for every write of a save (hundreds a save,
-  most of the log).
-- A Fulldex view laid out of pieces of both screens (a battle's panel, the X menu's buttons, the
-  save's card) is drawn in under half the time on the emulation's thread: a piece that only
-  covers draws each row straight from its source row and copies the row under it where it is
-  drawn twice as big, and the view is handed on as bytes written in place, rather than pushed
-  a pixel at a time. Each pixel comes out as before.
-- **Fulldex is a switch of its own**, in Settings › Gameplay › Nintendo DS (on by default) and,
-  for a game it has layouts for, in the game's menu (Display › Fulldex), a line under each
-  saying what it does: on, Pokémon's two screens are laid out as one view; off, they show as
-  Screens has it. Screens, and each game's DS Screens, now hold the layouts alone (Focus,
-  Picture in Picture, Stacked, Side by Side), the one a game without Fulldex's layouts shows,
-  and a game with them while Fulldex is off. One Screen kept from before is read as Focus with
-  Fulldex on, as it showed.
-- Pokémon White 2 starts: its 512 MB is mapped without the kernel reserving memory for all of it,
-  which it refused with less than that free.
-- A DS game no longer freezes for good when a signal interrupts melonDS's local-wireless check
-  (its socket read then waited for a packet that never came).
-- **A DS game's sound no longer breaks up.** A present that caught up frames the game had missed
-  squeezed their sound into one present's time, a pitched-up half of it, and the sound ran dry;
-  it now plays it all. A DS game also keeps one picture in hand ahead of the display: Pokémon's
-  frames take turns, a light one and one heavier than a refresh, and each pair now shares two
-  refreshes rather than the heavy one missing its own. Every present it misses is caught up, not
-  only the first.
-- A DS game resumes: a state saved while the game was copying memory by DMA took omega-zero down
-  as it was loaded, the copy's timing read through a pointer the state never held.
-- A DS game's achievements are checked on a thread of their own, from a copy of the pages of
-  memory they read each frame, rather than on the emulation's, which they took an eighth of. A
-  check that reads a page first is made on the emulation's thread while the pages are learned.
-- A DS game's picture is copied one time less each frame, and melonDS hands omega-zero both
-  screens where it drew them rather than a copy.
-- A DS game no longer fast-forwards: the handheld runs one at its own speed with little to spare,
-  and held R2 played HeartGold slower than not (52 frames a second).
-- **One Screen for HeartGold and SoulSilver**, after Pokémon Fulldex's: the overworld fills the
-  screen; the X menu, on the touch screen, stands at the right edge over the world, the saved
-  game's card alone once SAVE is chosen; the applications played on the touch screen (the Bag,
-  the party, the Pokégear and its map, phone and radio, the PC's boxes, the Pokédex, the trainer
-  card, Options, the main menu, Voltorb Flip and more) show it while they run; a battle's
-  commands and moves are laid in a band under the battle, as Platinum's are, the D-pad and A
-  choosing them. Their function tables are made from Fulldex's SoulSilver table and its
-  HeartGold shifts (`crates/omega-ds/data/hgss_tables.py`), and checked against the game.
-- **One Screen for Black, White, Black 2 and White 2**, after Pokémon Fulldex's: the overworld,
-  battles and the story fill the screen. The X menu's buttons stand at the right edge over the
-  world; a battle's commands, moves or targets are a panel in the lower right corner over the
-  message box, its questions' two answers beside the question; saving shows the saved game's
-  card in the upper corner and the question along the bottom. The games take the D-pad and A on
-  all of these and draw their own cursor on them. The party, the Bag, the town map, the trainer
-  card and the Pokédex show the touch screen, and naming a Pokémon or the player its keyboard
-  under the question. Their function tables are cut from the ones Fulldex's tools make from the
-  pokebw2 and aletheia decompilations (`crates/omega-ds/data/gen5_tables.py`).
-- **R2 steps a DS game's picture**: Integer, every DS pixel the same whole size (2x, as before),
-  Fit, as big as the screen holds it, or Stretch, the whole screen, kept for the game, a toast
-  saying which. Its default is Settings › Gameplay › Nintendo DS › Picture, and each game's menu
-  has it as Display › DS Picture.
 - **Borders**: a little pastel console round a picture that leaves the screen bare, its system's
-  touches in the room either side (a Game Boy's D-pad and buttons, the DS's speakers and lights,
-  the SNES's four colours), a sparkle and a heart in the corners, for the Game Boys, the SNES,
-  the PlayStation, the PSP and a DS game short of the screen. On by default, in Settings ›
-  Display › Borders and each game's menu; a border of the player's own in `Overlays/` is drawn
-  instead.
+  touches in the room either side (a Game Boy's D-pad and buttons, the SNES's four colours), a
+  sparkle and a heart in the corners, for the Game Boys, the SNES, the PlayStation and the PSP.
+  On by default, in Settings › Display › Borders and each game's menu; a border of the player's
+  own in `Overlays/` is drawn instead.
+- **Nintendo DS support is removed in 3.0.0.** DS games no longer stand on the shelf, and
+  Settings and the in-game menu lose the DS's rows. Nothing of yours on the card is deleted: DS
+  games, saves and states stay in their folders (`Games/NDS`, `Saves/NDS`, `States/NDS`), just
+  not shown. A DS game left in, picked or among the favorites and recents from 2.8 is passed
+  over. The online update removes the melonDS core and its source from `System/` where an
+  online update put them there; a card copied from the 2.8 zip keeps
+  `System/melonds_libretro.so` until it is deleted by hand.
 
 ## omega-zero 2.8.0
 

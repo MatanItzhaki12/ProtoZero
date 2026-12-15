@@ -160,8 +160,6 @@ impl App {
                 Action::SaveState => self.save_state(),
                 Action::LoadState => self.load_newest(),
                 Action::RewindStart if !self.may_rewind() => self.refuse(),
-                // a DS game has no fast-forward: R2 steps its picture on (Integer, Fit, Stretch)
-                Action::FfStart if self.platform == Platform::Nds => self.next_ds_picture(),
                 // Fast Forward OFF: R2 does nothing, as on Slot
                 Action::FfStart if self.state.ff_speed == 0 => {}
                 Action::FfStart if !self.may_fast_forward() => self.refuse(),
@@ -197,10 +195,6 @@ impl App {
     fn adjust(&mut self, action: Action) -> bool {
         if action == Action::MuteToggle {
             self.mute_toggle();
-            return true;
-        }
-        if action == Action::SwapScreens {
-            self.swap_ds_screens();
             return true;
         }
         if action == Action::ColourCorrectionToggle {

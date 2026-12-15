@@ -133,10 +133,6 @@ impl App {
                 Phase::Options(OptionsScreen::new(OptionsPage::Online)),
                 Dir::Deeper,
             ),
-            Action::GbaDown(Btn::A) if row == OptionRow::NintendoDs => self.go(
-                Phase::Options(OptionsScreen::new(OptionsPage::Ds)),
-                Dir::Deeper,
-            ),
             Action::GbaDown(Btn::A) if row == OptionRow::GameHints => self.go(
                 Phase::Options(OptionsScreen::new(OptionsPage::Hints)),
                 Dir::Deeper,

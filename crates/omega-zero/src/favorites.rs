@@ -542,6 +542,24 @@ mod tests {
         assert_eq!(parse_line(""), None);
     }
 
+    /// A card from 2.8 lists DS games among its favorites and recents: they are passed over,
+    /// and the rest read as they were.
+    #[test]
+    fn a_ds_game_kept_from_before_the_ds_was_removed_is_passed_over() {
+        let d = tempfile::tempdir().unwrap();
+        let config = d.path().join(CONFIG_DIR);
+        std::fs::create_dir_all(&config).unwrap();
+        let text = "nds/Pokemon Platinum\ngba/Emerald\nNDS/Pokemon White 2\npsp/Daxter\n";
+        std::fs::write(config.join(FAVORITES_FILE), text).unwrap();
+        std::fs::write(config.join(RECENTS_FILE), text).unwrap();
+        let want = vec![
+            (Platform::Gba, "Emerald".to_string()),
+            (Platform::Psp, "Daxter".to_string()),
+        ];
+        assert_eq!(read_favorites(d.path()), want);
+        assert_eq!(read_recents(d.path()), want);
+    }
+
     #[test]
     fn writes_them_back_the_same_way() {
         let dir = tempfile::tempdir().unwrap();

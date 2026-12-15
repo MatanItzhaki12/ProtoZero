@@ -17,9 +17,6 @@ fn main() {
         (Platform::Snes, [104.0, 16.0, 512.0, 448.0]),
         (Platform::Ps1, [40.0, 0.0, 640.0, 480.0]),
         (Platform::Psp, [0.0, 36.0, 720.0, 408.0]),
-        (Platform::Nds, [104.0, 48.0, 512.0, 384.0]),
-        (Platform::Nds, [40.0, 0.0, 640.0, 480.0]),
-        (Platform::Nds, [200.0, 0.0, 320.0, 480.0]),
     ] {
         let Some(face) = omega_ui::border_face(platform, w, h, picture) else {
             println!("{} {picture:?}: no room for a border", platform.dir_name());

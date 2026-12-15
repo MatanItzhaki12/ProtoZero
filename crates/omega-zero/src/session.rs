@@ -264,17 +264,6 @@ impl Session {
         if let Some(stick) = self.app.take_stick() {
             self.pad.set_stick(stick);
         }
-        // a DS game's screens shown otherwise or swapped, in its menu or by SELECT+Y
-        let arrangement = self.app.take_ds_arrangement();
-        let swap = self.app.take_ds_swap();
-        if let Some(emu) = &self.emu {
-            if let Some(arrangement) = arrangement {
-                emu.set_ds_arrangement(arrangement);
-            }
-            if swap {
-                emu.swap_ds_screens();
-            }
-        }
         for btn in self.app.taken_buttons() {
             self.pad.apply(Action::GbaUp(*btn));
         }
@@ -563,49 +552,19 @@ impl Session {
         self.app.set_platform(platform);
         let fallback = match platform {
             Platform::Psp => self.app.psp_screen(),
-            Platform::Nds => self.app.ds_screen(),
             _ => crate::video_mode::VideoMode::default(),
         };
         self.app
             .set_video_mode(crate::video_mode::video_mode_or(&self.root, stem, fallback));
-        // the D-pad as the stick, or a cursor on the touch screen, for a game that wants what
-        // the handheld has none of
-        self.pad.set_touch(platform.touch_on_l2());
-        let stick_default = match platform.touch_on_l2() {
-            true => self.app.ds_cursor_default(),
-            false => crate::input::Stick::HoldL2,
-        };
-        self.pad.set_stick(crate::input::stick_for(
-            &self.root,
-            stem,
-            platform,
-            stick_default,
-        ));
-        if platform.two_screens() {
-            let arrangement = omega_ds::Arrangement {
-                layout: crate::ds_screen::layout_for(
-                    &self.root,
-                    stem,
-                    self.app.ds_layout_default(),
-                ),
-                fulldex: crate::ds_screen::fulldex_for(
-                    &self.root,
-                    stem,
-                    self.app.ds_fulldex_default(),
-                ),
-            };
-            let code = omega_store::nds::info(&rom)
-                .map(|i| i.code)
-                .unwrap_or_default();
-            self.app
-                .set_ds_arrangement(arrangement, omega_ds::has_fulldex(&code));
-        }
+        // the D-pad as the stick, for a game that wants one the handheld has none of
+        self.pad
+            .set_stick(crate::input::stick_for(&self.root, stem, platform));
         self.app.set_link_loaded(serial);
         // hardcore picks up from no state, as it loads none
         let resume_wanted = !self.app.starting_clean() && !self.app.hardcore();
         let player = self.app.link_player();
         let setup = match platform {
-            Platform::Snes | Platform::Ps1 | Platform::Psp | Platform::Nds => Setup::Console,
+            Platform::Snes | Platform::Ps1 | Platform::Psp => Setup::Console,
             Platform::Gba | Platform::Gb | Platform::Gbc => Setup::Handheld {
                 serial,
                 colour: self.app.colour_correction(),
@@ -684,7 +643,6 @@ impl Session {
             // switching it on in a game rewinds at once
             rewinds: platform.rewinds(),
             cheevos: self.app.achievements_console(),
-            ds: platform.two_screens().then(|| self.app.ds_arrangement()),
         };
         self.app.achievements_game_starts();
         let emu =

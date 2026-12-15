@@ -202,3 +202,28 @@ fn a_line_naming_a_core_the_platform_cannot_run_is_dropped() {
 fn the_picker_board_has_exactly_two_sockets() {
     assert_eq!(Core::for_platform(Platform::Gba).len(), 2);
 }
+
+/// A card from 2.8 names melonDS for its DS games and as the DS's default: those lines are
+/// passed over, and the rest read as they were.
+#[test]
+fn melonds_kept_from_before_the_ds_was_removed_is_passed_over() {
+    let d = root_with(Some(
+        "Pokemon Platinum = melonds\nEmerald = mgba\nPokemon White 2 = melonDS\n",
+    ));
+    std::fs::write(
+        d.path().join(omega_store::DEFAULT_CORE_FILE),
+        "NDS = melonds\nSNES = supafaust\n",
+    )
+    .unwrap();
+    let map = read_selected_cores(d.path());
+    assert_eq!(map.len(), 1, "{map:?}");
+    assert_eq!(map.get("Emerald"), Some(&Core::Mgba));
+    assert_eq!(
+        omega_store::default_core(d.path(), Platform::Snes),
+        Core::Supafaust
+    );
+    assert_eq!(
+        core_for_platform(d.path(), "Pokemon Platinum", Platform::Gba),
+        Core::Gpsp
+    );
+}

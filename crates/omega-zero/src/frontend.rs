@@ -711,7 +711,7 @@ impl Frontend {
                 self.borders.len() - 1
             }
         };
-        // one texture a system, drawn again where its picture moves (a DS changing layouts)
+        // one texture a system, drawn again where its picture moves (a picture mode changed)
         let face = omega_ui::border_face(platform, out_w(), out_h(), picture);
         let b = &mut self.borders[at];
         b.picture = key;

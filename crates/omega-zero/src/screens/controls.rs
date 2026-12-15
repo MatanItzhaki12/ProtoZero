@@ -64,13 +64,7 @@ impl ControlsView {
             if platform.rewinds() {
                 game.push(("L2", "REWIND"));
             }
-            if platform.fast_forwards() {
-                game.extend([("R2", "FAST FORWARD"), ("L2+R2", "LOCK FAST FWD")]);
-            }
-            // a DS game's R2, with no fast-forward: Integer, Fit or Stretch
-            if platform.two_screens() {
-                game.push(("R2", "PICTURE"));
-            }
+            game.extend([("R2", "FAST FORWARD"), ("L2+R2", "LOCK FAST FWD")]);
         }
         game.extend([
             ("MENU", "GAME MENU"),
@@ -81,9 +75,6 @@ impl ControlsView {
             Platform::Gba | Platform::Gb | Platform::Gbc => game.push(("SELECT+MENU", "LINK")),
             Platform::Ps1 => game.push(("SELECT+MENU", "DISC")),
             Platform::Psp => game.push(("HOLD L2", "D-PAD AS STICK")),
-            Platform::Nds => {
-                game.extend([("HOLD L2", "TOUCH CURSOR"), ("SELECT+Y", "SWAP SCREENS")]);
-            }
             Platform::Snes => {}
         }
         game.extend([

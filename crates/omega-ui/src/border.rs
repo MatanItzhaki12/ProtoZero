@@ -1,12 +1,12 @@
 //! omega-zero's own borders: where a game's picture leaves the screen bare, a little console
 //! shell around it, in pixel art, in a pastel colour of its system's. A rounded shell with its
 //! edge lit, the picture in a well with a dark rim, and the system's touches in the room either
-//! side: a Game Boy's D-pad and slanted A and B, the DS's speakers and lights, the SNES's four
-//! buttons; and a sparkle or two and a heart in the corners.
+//! side: a Game Boy's D-pad and slanted A and B, the SNES's four buttons; and a sparkle or two
+//! and a heart in the corners.
 //!
 //! Drawn at two panel pixels to an art pixel, as the rest of omega-zero is, around wherever the
-//! picture is, so a DS's two screens stacked get one as much as one screen does. A border of the
-//! player's own (Overlays/<system>/) is drawn instead where there is one.
+//! picture is. A border of the player's own (Overlays/<system>/) is drawn instead where there is
+//! one.
 
 use omega_store::Platform;
 
@@ -22,7 +22,6 @@ pub fn border_colour(platform: Platform) -> Option<Rgb> {
     Some(match platform {
         Platform::Gb => [0xf2, 0xc6, 0xd6],
         Platform::Gbc => [0xb8, 0xe6, 0xd2],
-        Platform::Nds => [0xc9, 0xbf, 0xec],
         Platform::Snes => [0xc6, 0xd8, 0xf2],
         Platform::Ps1 => [0xf6, 0xd6, 0xbc],
         Platform::Psp => [0x44, 0x46, 0x56],
@@ -223,22 +222,6 @@ fn touches(a: &mut Art, platform: Platform, body: Rgb, (x0, y0, x1, y1): (i32, i
                 a.put(rx + dx - 2, mid + dy - 3, shade(body, 1.2));
             }
         }
-        Platform::Nds if sides => {
-            // the speakers either side of the screen, as the DS Lite's top screen has them
-            for sx in [lx - 6, rx - 6] {
-                for i in 0..4 {
-                    for j in 0..7 {
-                        a.rect(
-                            sx + i * 4,
-                            mid - 12 + j * 4,
-                            sx + i * 4 + 1,
-                            mid - 11 + j * 4,
-                            shade(body, 0.72),
-                        );
-                    }
-                }
-            }
-        }
         Platform::Snes if sides => {
             // a D-pad left, the four buttons in their diamond right, in their colours softened
             let pad = shade(body, 0.62);
@@ -286,12 +269,6 @@ fn touches(a: &mut Art, platform: Platform, body: Rgb, (x0, y0, x1, y1): (i32, i
         }
         _ => {}
     }
-    // the DS's lights, under its screen where there is room
-    if platform == Platform::Nds && a.h - y1 >= 8 {
-        let ly = y1 + (a.h - y1) / 2 - 2;
-        a.disc(i32::midpoint(x0, x1) - 4, ly, 2, [0x5c, 0xd0, 0x7a]);
-        a.disc(i32::midpoint(x0, x1) + 4, ly, 2, [0xff, 0xa4, 0x3c]);
-    }
 }
 
 /// The drawing at the canvas's size, each art pixel two by two, the picture's clear.
@@ -324,11 +301,11 @@ mod tests {
 
     #[test]
     fn a_border_leaves_the_picture_clear_and_covers_the_rest() {
-        let picture = [104.0, 48.0, 512.0, 384.0];
-        let face = border_face(Platform::Nds, 720, 480, picture).expect("a DS border");
+        let picture = [104.0, 16.0, 512.0, 448.0];
+        let face = border_face(Platform::Snes, 720, 480, picture).expect("a SNES border");
         let alpha = |x: u32, y: u32| face.rgba[((y * 720 + x) * 4 + 3) as usize];
-        assert_eq!(alpha(104, 48), 0, "the picture's corner shows");
-        assert_eq!(alpha(615, 431), 0, "and its far corner");
+        assert_eq!(alpha(104, 16), 0, "the picture's corner shows");
+        assert_eq!(alpha(615, 463), 0, "and its far corner");
         assert_eq!(alpha(103, 200), 255, "the shell beside it");
         assert_eq!(alpha(10, 10), 255);
         assert!(crate::bezel::overlay_clear(&face.rgba, 720, 480, picture));

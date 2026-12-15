@@ -55,15 +55,11 @@ impl VideoMode {
     /// The picture modes a PSP game steps through, Fit first.
     pub const PSP: [VideoMode; 3] = [VideoMode::Fit, VideoMode::Actual, VideoMode::Stretch];
 
-    /// The picture modes a DS game steps through, Integer (Actual) first.
-    pub const DS: [VideoMode; 3] = [VideoMode::Actual, VideoMode::Fit, VideoMode::Stretch];
-
     /// The modes a game of `platform` chooses among, in its menu's order: none for a system
     /// whose picture has one shape on the screen.
     pub fn modes(platform: Platform) -> Option<&'static [VideoMode]> {
         match platform {
             Platform::Psp => Some(&VideoMode::PSP),
-            Platform::Nds => Some(&VideoMode::DS),
             _ => None,
         }
     }
@@ -81,25 +77,6 @@ impl VideoMode {
             VideoMode::Actual => "ACTUAL",
             VideoMode::Stretch => "STRETCH",
             VideoMode::Fit => "FIT",
-        }
-    }
-
-    /// As a menu prints it for a game of `platform`: a DS game's actual size is a whole scale
-    /// of it, its pixels all one size, named so.
-    pub fn word_for(self, platform: Platform) -> &'static str {
-        match (platform, self) {
-            (Platform::Nds, VideoMode::Actual) => "INTEGER",
-            _ => self.word(),
-        }
-    }
-
-    /// As a toast says it, for a game of `platform`.
-    pub fn name_for(self, platform: Platform) -> &'static str {
-        match (platform, self) {
-            (Platform::Nds, VideoMode::Actual) => "Integer",
-            (_, VideoMode::Actual) => "Actual",
-            (_, VideoMode::Fit) => "Fit",
-            (_, VideoMode::Stretch) => "Stretch",
         }
     }
 }
@@ -152,10 +129,7 @@ pub fn screen_for(platform: Platform, mode: VideoMode, frame: (u32, u32)) -> Scr
 /// Whether `platform` is a console played on a television, whose pictures come in every size
 /// and are laid out by their own, rather than a handheld drawn for the GBA's screen.
 fn is_console(platform: Platform) -> bool {
-    matches!(
-        platform,
-        Platform::Snes | Platform::Ps1 | Platform::Psp | Platform::Nds
-    )
+    matches!(platform, Platform::Snes | Platform::Ps1 | Platform::Psp)
 }
 
 /// The GBA frame at three panel pixels to a game pixel, which every canvas but 640x480 holds.
@@ -199,7 +173,7 @@ pub fn screen_on_frame(
         };
     }
     match platform {
-        Platform::Gba | Platform::Snes | Platform::Ps1 | Platform::Psp | Platform::Nds => {
+        Platform::Gba | Platform::Snes | Platform::Ps1 | Platform::Psp => {
             let h = (cw * SRC_H as f32 / SRC_W as f32).round();
             let view = GameView {
                 rect: [0.0, 0.0, cw, h],
@@ -260,8 +234,6 @@ fn console_screen(c: Canvas, platform: Platform, mode: VideoMode, frame: (u32, u
             (pw as f32, ph as f32)
         }
         (Platform::Psp, VideoMode::Fit) => fit(cw, ch, platform.picture()),
-        // a DS game's view, whatever shape its layout makes it
-        (Platform::Nds, mode) => ds_view(cw, ch, frame, mode),
         _ => four_three(cw, ch),
     };
     let rect = [((cw - w) / 2.0).round(), ((ch - h) / 2.0).round(), w, h];
@@ -275,35 +247,6 @@ fn console_screen(c: Canvas, platform: Platform, mode: VideoMode, frame: (u32, u
         still: view,
         bands: around(c, rect),
     }
-}
-
-/// A DS game's view on a canvas `cw` by `ch`, for a frame `frame` big, in `mode`:
-///
-/// - **Integer** (`Actual`): one screen's view, as the core's 256x192 or Fulldex's drawing of
-///   it at twice that, at the largest whole number of panel pixels to a DS pixel the canvas
-///   holds (2x, 512x384, on 640x480 and 720x480), every pixel one size, where a stretch to the
-///   canvas's height would make some a column or a row bigger than others. Two screens stacked
-///   or side by side, at 1x too small to play, are as big as the canvas holds instead.
-/// - **Fit**: as big as the canvas holds the view, in its own shape (one screen 640x480).
-/// - **Stretch**: the whole canvas.
-fn ds_view(cw: f32, ch: f32, frame: (u32, u32), mode: VideoMode) -> (f32, f32) {
-    let (sw, sh) = (omega_ds::screen::W as u32, omega_ds::screen::H as u32);
-    // (no frame yet is one screen's, as a game starts)
-    let frame = match frame {
-        (0, _) | (_, 0) => (sw, sh),
-        f => f,
-    };
-    match mode {
-        VideoMode::Stretch => return (cw, ch),
-        VideoMode::Fit => return fit(cw, ch, frame),
-        VideoMode::Actual => {}
-    }
-    let one_screen = frame.0 * sh == frame.1 * sw && frame.0 % sw == 0;
-    if !one_screen {
-        return fit(cw, ch, frame);
-    }
-    let scale = (cw / sw as f32).min(ch / sh as f32).floor().max(1.0);
-    (sw as f32 * scale, sh as f32 * scale)
 }
 
 /// A `picture` as big as a canvas `cw` by `ch` holds it, in its own shape, to whole pixels.

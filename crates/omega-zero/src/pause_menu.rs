@@ -137,10 +137,6 @@ impl PausePage {
                 PauseRow::BlueLight,
                 PauseRow::Borders,
                 PauseRow::Picture,
-                PauseRow::DsPicture,
-                PauseRow::DsFulldex,
-                PauseRow::DsScreens,
-                PauseRow::SwapScreens,
             ],
             PausePage::Gameplay => &[
                 PauseRow::FastForward,
@@ -152,7 +148,6 @@ impl PausePage {
                 PauseRow::LoadOnInsert,
                 PauseRow::SaveOnEject,
                 PauseRow::Stick,
-                PauseRow::Cursor,
             ],
             PausePage::Achievements => &[
                 PauseRow::Game,
@@ -235,19 +230,8 @@ pub enum PauseRow {
     Borders,
     /// A PSP game's picture: Fit, Actual or Stretch, for this game.
     Picture,
-    /// A DS game's picture: Integer, Fit or Stretch, for this game (R2 steps it too).
-    DsPicture,
     /// A PSP game's D-pad as the stick: held L2, toggled by L2, or never, for this game.
     Stick,
-    /// Fulldex on or off, for a DS game it has layouts for: its screens laid out as one.
-    DsFulldex,
-    /// A DS game's screens laid out on the one where Fulldex does not: Focus, Picture in
-    /// Picture, Stacked or Side by Side, for this game.
-    DsScreens,
-    /// A DS game's other screen made the large one, as SELECT+Y does.
-    SwapScreens,
-    /// A DS game's touch cursor: held L2 or toggled by it, for this game.
-    Cursor,
     /// The headphones connected: opens their page.
     Headphones,
     /// Wi-Fi and Bluetooth, on or off; Y lists the networks or the devices.
@@ -292,12 +276,7 @@ impl PauseRow {
             PauseRow::Turbo => "Turbo Buttons",
             PauseRow::RunAhead => "Run-Ahead",
             PauseRow::Picture => "PSP Screen",
-            PauseRow::DsPicture => "DS Picture",
             PauseRow::Stick => "D-Pad as Stick",
-            PauseRow::DsFulldex => "Fulldex",
-            PauseRow::DsScreens => "DS Screens",
-            PauseRow::SwapScreens => "Swap Screens",
-            PauseRow::Cursor => "Touch Cursor",
             PauseRow::Headphones => "Headphones",
             PauseRow::Wifi => "Wi-Fi",
             PauseRow::Bluetooth => "Bluetooth",
@@ -349,12 +328,7 @@ impl PauseRow {
             PauseRow::Turbo => "Hold X and Y for turbo A and B",
             PauseRow::RunAhead => "A frame sooner on gpSP",
             PauseRow::Picture => "For this game: Fit fills the width",
-            PauseRow::DsPicture => "For this game: Integer keeps pixels even; R2 too",
             PauseRow::Stick => "For this game: L2 makes the D-pad the stick",
-            PauseRow::DsFulldex => "For this game: its two screens as one",
-            PauseRow::DsScreens => "For this game: how both show without Fulldex",
-            PauseRow::SwapScreens => "SELECT+Y does this too",
-            PauseRow::Cursor => "For this game: L2 touches with the D-pad and A",
             PauseRow::Headphones => "Noise control and battery",
             PauseRow::Wifi => "A switches it, Y lists networks",
             PauseRow::Bluetooth => "A switches it, Y lists devices",
@@ -636,13 +610,8 @@ impl App {
                 // gpSP's alone: run-ahead is for no other core
                 PauseRow::RunAhead => self.core == Core::Gpsp,
                 PauseRow::Picture | PauseRow::Stick => self.platform == Platform::Psp,
-                PauseRow::DsPicture => self.platform == Platform::Nds,
                 // a system whose picture fills the screen has no border to switch
                 PauseRow::Borders => omega_ui::border_colour(self.platform).is_some(),
-                PauseRow::DsScreens | PauseRow::SwapScreens | PauseRow::Cursor => {
-                    self.platform == Platform::Nds
-                }
-                PauseRow::DsFulldex => self.platform == Platform::Nds && self.ds_has_fulldex(),
                 PauseRow::Headphones => self.headphones_kind().is_some(),
                 PauseRow::Wifi => self.wifi.present(),
                 PauseRow::Bluetooth => self.bluetooth.present(),
@@ -725,18 +694,13 @@ impl App {
             PauseRow::Turbo => self.option_text(OptionRow::Turbo),
             PauseRow::RunAhead => self.option_text(OptionRow::RunAhead),
             PauseRow::Borders => self.option_text(OptionRow::Borders),
-            PauseRow::Picture | PauseRow::DsPicture => {
-                self.video_mode.word_for(self.platform).to_string()
-            }
-            PauseRow::Stick | PauseRow::Cursor => match self.stick_now() {
+            PauseRow::Picture => self.video_mode.word().to_string(),
+            PauseRow::Stick => match self.stick_now() {
                 crate::input::Stick::HoldL2 => "HOLD L2",
                 crate::input::Stick::ToggleL2 => "PRESS L2",
                 crate::input::Stick::Off => "OFF",
             }
             .to_string(),
-            PauseRow::DsFulldex => on_off(self.ds_arrangement().fulldex),
-            PauseRow::DsScreens => self.ds_arrangement().layout.word().to_string(),
-            PauseRow::SwapScreens => "SELECT+Y".to_string(),
             PauseRow::Hp(row) => self.headphones_value(row),
             PauseRow::Wifi => on_off(self.wifi.enabled()),
             PauseRow::Bluetooth => on_off(self.bluetooth.enabled()),
@@ -956,11 +920,8 @@ impl App {
             PauseRow::ScreenFilter => self.step_filter(right),
             PauseRow::ColourCorrection => self.toggle_colour_correction(),
             PauseRow::FastForward => self.step_ff_speed(right),
-            PauseRow::Picture | PauseRow::DsPicture => self.step_picture(right),
-            PauseRow::Stick | PauseRow::Cursor => self.step_stick(right),
-            PauseRow::DsFulldex => self.toggle_ds_fulldex(),
-            PauseRow::DsScreens => self.step_ds_layout(right),
-            PauseRow::SwapScreens => self.swap_ds_screens(),
+            PauseRow::Picture => self.step_picture(right),
+            PauseRow::Stick => self.step_stick(right),
             PauseRow::Hp(row) => self.change_headphones(row, right),
             PauseRow::Wifi => self.toggle_wifi(),
             PauseRow::Bluetooth => self.toggle_bluetooth(),

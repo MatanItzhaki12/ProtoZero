@@ -62,15 +62,7 @@ impl App {
             OptionRow::OnlineName => self.online_name(),
             OptionRow::Relay => relay_word(s.relay).to_string(),
             OptionRow::PspScreen => self.psp_screen().word().to_string(),
-            OptionRow::DsScreen => self.ds_screen().word_for(Platform::Nds).to_string(),
-            OptionRow::NintendoDs | OptionRow::GameHints => String::new(),
-            OptionRow::DsFulldex => on_off(s.ds_fulldex),
-            OptionRow::DsLayout => self.ds_layout_default().word().to_string(),
-            OptionRow::DsCursor => match self.ds_cursor_default() {
-                crate::input::Stick::ToggleL2 => "PRESS L2",
-                _ => "HOLD L2",
-            }
-            .to_string(),
+            OptionRow::GameHints => String::new(),
             OptionRow::BackupOn
             | OptionRow::BackupNas
             | OptionRow::BackupUser
@@ -176,7 +168,6 @@ impl App {
             OptionRow::LoadOnInsert => s.auto_load = !s.auto_load,
             OptionRow::SaveOnEject => s.eject_save = !s.eject_save,
             OptionRow::Rewind => s.rewind = !s.rewind,
-            OptionRow::DsFulldex => s.ds_fulldex = !s.ds_fulldex,
             OptionRow::Turbo => s.turbo = !s.turbo,
             OptionRow::RunAhead => s.run_ahead = !s.run_ahead,
             OptionRow::Borders => s.borders = !s.borders,
@@ -226,26 +217,9 @@ impl App {
             | OptionRow::Labels
             | OptionRow::Emulators
             | OptionRow::OnlinePlay
-            | OptionRow::NintendoDs
             | OptionRow::GameHints
             | OptionRow::OnlineName => return,
-            OptionRow::DsLayout => {
-                self.state.ds_layout = self.ds_layout_default().step(right).as_str().to_string();
-            }
-            OptionRow::DsCursor => {
-                let to = match self.ds_cursor_default() {
-                    crate::input::Stick::ToggleL2 => crate::input::Stick::HoldL2,
-                    _ => crate::input::Stick::ToggleL2,
-                };
-                self.state.ds_cursor = to.as_str().to_string();
-            }
             OptionRow::BackupOn => return self.change_backup(row),
-            OptionRow::DsScreen => {
-                let to = self
-                    .ds_screen()
-                    .step_in(&crate::video_mode::VideoMode::DS, right);
-                self.state.ds_screen = to.as_str().to_string();
-            }
             OptionRow::PspScreen => {
                 let to = self
                     .psp_screen()

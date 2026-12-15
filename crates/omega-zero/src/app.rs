@@ -388,13 +388,6 @@ pub struct App {
     pub(crate) backup_woke_at: Option<Millis>,
     /// The stick a game's menu set, for the session's pad to take.
     pub(crate) stick_pending: Option<crate::input::Stick>,
-    /// How the DS game in play's screens show, whether it has layouts of its own for Fulldex,
-    /// and a change of how they show or a swap of its screens the game's menu or SELECT+Y made,
-    /// for the session to hand the emulator.
-    pub(crate) ds_arrangement: omega_ds::Arrangement,
-    pub(crate) ds_has_fulldex: bool,
-    pub(crate) ds_arrangement_pending: Option<omega_ds::Arrangement>,
-    pub(crate) ds_swap_pending: bool,
     /// The keyboard asks again for a room's password, the one given having been turned away.
     pub(crate) link_refused: bool,
     /// Local, the link goes to RetroArch on this network rather than to another handheld.
@@ -685,10 +678,6 @@ impl App {
             backup_fail_told: false,
             backup_woke_at: None,
             stick_pending: None,
-            ds_arrangement: omega_ds::Arrangement::default(),
-            ds_has_fulldex: false,
-            ds_arrangement_pending: None,
-            ds_swap_pending: false,
             link_refused: false,
             link_retroarch: false,
             link_switch: false,

@@ -119,19 +119,6 @@ pub struct AppState {
     pub picked_platform: Option<Platform>,
     /// How a PSP game is shown when it was not set for itself: `fit`, `actual` or `stretch`.
     pub psp_screen: String,
-    /// How a DS game's picture is shown when it was not set for itself: "actual" (Integer),
-    /// "fit" or "stretch".
-    pub ds_screen: String,
-    /// How a DS game's two screens are laid out when it was not set for itself: `focus`,
-    /// `picture`, `stacked` or `side-by-side` (`one-screen`, kept from before Fulldex was a
-    /// switch of its own, is read as `focus`).
-    pub ds_layout: String,
-    /// Fulldex lays out a DS game's screens as one when it was not switched for itself, for a
-    /// game with layouts of its own.
-    pub ds_fulldex: bool,
-    /// How L2 brings up a DS game's touch cursor when it was not set for itself: `hold` or
-    /// `toggle`.
-    pub ds_cursor: String,
     /// The menus click, chime and swish as they are used.
     pub menu_sounds: bool,
     /// A soft tune plays on the shelf and in its menus, and stops for a game.
@@ -230,10 +217,6 @@ impl Default for AppState {
             picked: String::new(),
             picked_platform: None,
             psp_screen: "fit".to_string(),
-            ds_screen: "actual".to_string(),
-            ds_layout: "focus".to_string(),
-            ds_fulldex: true,
-            ds_cursor: "hold".to_string(),
             menu_sounds: true,
             menu_music: true,
             menu_sounds_volume: MENU_VOLUME_DEFAULT,
@@ -550,10 +533,6 @@ const FIELDS: &[Field] = &[
         }
     ),
     text!("psp_screen", psp_screen),
-    text!("ds_screen", ds_screen),
-    text!("ds_layout", ds_layout),
-    flag!("ds_fulldex", ds_fulldex),
-    text!("ds_cursor", ds_cursor),
     flag!("menu_sounds", menu_sounds),
     flag!("menu_music", menu_music),
     may!(
@@ -619,6 +598,22 @@ fn parse(text: &str) -> Option<AppState> {
     }
     if !read("muted_hp") {
         s.muted_hp = s.muted;
+    }
+    // A cart of a system this build no longer has, a DS game's from before 3.0, is not put back
+    // in or picked again at boot: a game of the same name on another system would be in its
+    // place. (Settings of their own that are gone, `ds_screen` and the like, are passed over
+    // above, as any key not in `FIELDS` is.)
+    let gone = |key: &str| {
+        text.lines().any(|l| {
+            l.split_once('=')
+                .is_some_and(|(k, v)| k == key && !v.is_empty() && platform_value(v).is_none())
+        })
+    };
+    if gone("cart_platform") {
+        s.cart = None;
+    }
+    if gone("picked_platform") {
+        s.picked.clear();
     }
     Some(s)
 }

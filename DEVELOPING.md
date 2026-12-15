@@ -30,7 +30,7 @@ there. gpSP is built as libretro ships it; what it needs is done from Proto-Zero
   `App::update` steps time. `app.rs` keeps the struct, booting, the frame's update and timers,
   inserting and ejecting; each other topic has its own file under `app/`: `input.rs` (presses
   and the volume keys), `shelf.rs` (the shelves and the pick), `picture.rs` (the video mode, a
-  DS's layout and stylus, the buttons kept from the game), `draw.rs` (the theme and drawing),
+  PSP's screen and stick, the buttons kept from the game), `draw.rs` (the theme and drawing),
   `disc.rs` (a UMD's spin), `core_picker.rs`, `power.rs` (doze, power off and restart),
   `net.rs` (Wi-Fi, labels and the update check), `link.rs` (link play), `saves.rs` (saves and
   states) and `sound.rs` (where the sound goes and how loud). Each is an `impl App` with

@@ -425,15 +425,17 @@ fn an_empty_slot_writes_an_empty_platform() {
 fn an_unreadable_platform_reads_as_a_card_that_never_said() {
     let d = tmp_root();
     let known = "cart=Tetris\nbrightness=3\nblue_light=1\nvolume=40\nmuted=0\nclock_set=1\nutc_offset_min=0\n";
-    for (line, want) in [
-        ("cart_platform=\n", None),
-        ("cart_platform=nes\n", None),
-        ("cart_platform=gameboy\n", None),
-        ("cart_platform=0\n", None),
-        ("cart_platform=wii\n", None),
-        ("cart_platform=nds\n", Some(Platform::Nds)),
-        ("cart_platform=GBA\n", Some(Platform::Gba)),
-        ("cart_platform=Gbc\n", Some(Platform::Gbc)),
+    // a platform this build cannot name takes its cart with it, so a game of the same name on
+    // another system is not put in in its place; an empty one is a card that never said
+    for (line, want, cart) in [
+        ("cart_platform=\n", None, Some("Tetris")),
+        ("cart_platform=nes\n", None, None),
+        ("cart_platform=gameboy\n", None, None),
+        ("cart_platform=0\n", None, None),
+        ("cart_platform=wii\n", None, None),
+        ("cart_platform=nds\n", None, None),
+        ("cart_platform=GBA\n", Some(Platform::Gba), Some("Tetris")),
+        ("cart_platform=Gbc\n", Some(Platform::Gbc), Some("Tetris")),
     ] {
         std::fs::write(
             d.path().join("Config/omega-zero.state"),
@@ -441,11 +443,84 @@ fn an_unreadable_platform_reads_as_a_card_that_never_said() {
         )
         .unwrap();
         let s = read_app_state(d.path());
-        assert_eq!(s.cart_platform, want, "read {line:?} wrong");
         assert_eq!(
-            (s.cart.as_deref(), s.brightness, s.volume, s.clock_set),
-            (Some("Tetris"), 3, 40, true),
+            (s.cart_platform, s.cart.as_deref()),
+            (want, cart),
+            "read {line:?} wrong"
+        );
+        assert_eq!(
+            (s.brightness, s.volume, s.clock_set),
+            (3, 40, true),
             "{line:?} took the rest of the card with it"
+        );
+    }
+}
+
+/// A card from 2.8, the last build with the DS: a DS game in and picked, the DS's own settings
+/// and its system's shelf. It reads whole, without the DS game, and writes back without what
+/// was the DS's.
+#[test]
+fn a_card_from_before_the_ds_was_removed_reads_without_its_ds_game() {
+    let d = tmp_root();
+    let text = [
+        "cart=Pokemon Platinum\n",
+        "cart_platform=nds\n",
+        "brightness=4\n",
+        "blue_light=2\n",
+        "volume=55\n",
+        "muted=0\n",
+        "clock_set=1\n",
+        "utc_offset_min=120\n",
+        "shelf=nds\n",
+        "picked=Pokemon Platinum\n",
+        "picked_platform=nds\n",
+        "psp_screen=stretch\n",
+        "ds_screen=fit\n",
+        "ds_layout=stacked\n",
+        "ds_fulldex=0\n",
+        "ds_cursor=toggle\n",
+        "menu_sounds=0\n",
+    ]
+    .concat();
+    std::fs::write(d.path().join("Config/omega-zero.state"), text).unwrap();
+    let s = read_app_state(d.path());
+    assert_eq!((s.cart.as_deref(), s.cart_platform), (None, None));
+    assert_eq!((s.picked.as_str(), s.picked_platform), ("", None));
+    assert_eq!(
+        (s.brightness, s.blue_light, s.volume, s.utc_offset_min),
+        (4, 2, 55, 120),
+        "the DS's lines took the rest of the card with them"
+    );
+    assert_eq!((s.psp_screen.as_str(), s.menu_sounds), ("stretch", false));
+    write_app_state(d.path(), &s).unwrap();
+    let written = std::fs::read_to_string(d.path().join("Config/omega-zero.state")).unwrap();
+    // (the shelf it was on is kept as words, and with nothing picked boot passes it over)
+    assert!(!written.contains("\nds_") && !written.contains("platform=nds"));
+    assert!(!written.contains("Platinum"));
+    assert_eq!(read_app_state(d.path()), s);
+}
+
+/// A game picked on a system this build has stays picked, and one of a system it cannot name
+/// does not, whatever is in.
+#[test]
+fn a_picked_game_of_a_system_this_build_cannot_name_is_not_picked_again() {
+    let d = tmp_root();
+    let known = "cart=\nbrightness=3\nblue_light=1\nvolume=40\nmuted=0\nclock_set=1\nutc_offset_min=0\npicked=Emerald\n";
+    for (line, want, picked) in [
+        ("picked_platform=gba\n", Some(Platform::Gba), "Emerald"),
+        ("picked_platform=\n", None, "Emerald"),
+        ("picked_platform=nds\n", None, ""),
+    ] {
+        std::fs::write(
+            d.path().join("Config/omega-zero.state"),
+            format!("{known}{line}"),
+        )
+        .unwrap();
+        let s = read_app_state(d.path());
+        assert_eq!(
+            (s.picked_platform, s.picked.as_str()),
+            (want, picked),
+            "read {line:?} wrong"
         );
     }
 }
@@ -767,10 +842,6 @@ fn the_state_file_keeps_its_keys_and_their_order() {
         "picked=\n",
         "picked_platform=\n",
         "psp_screen=fit\n",
-        "ds_screen=actual\n",
-        "ds_layout=focus\n",
-        "ds_fulldex=1\n",
-        "ds_cursor=hold\n",
         "menu_sounds=1\n",
         "menu_music=1\n",
         "menu_sounds_volume=5\n",
@@ -858,10 +929,6 @@ fn the_state_file_keeps_its_keys_and_their_order() {
         "picked=\n",
         "picked_platform=psp\n",
         "psp_screen=fit\n",
-        "ds_screen=actual\n",
-        "ds_layout=focus\n",
-        "ds_fulldex=1\n",
-        "ds_cursor=hold\n",
         "menu_sounds=1\n",
         "menu_music=1\n",
         "menu_sounds_volume=5\n",

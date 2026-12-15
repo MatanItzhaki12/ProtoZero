@@ -80,8 +80,6 @@ pub enum OptionsPage {
     Headphones,
     /// The menu sounds and the shelf's tune, and how loud each is, opened from SHELF.
     Sound,
-    /// How DS games show their two screens and touch the touch screen, opened from GAMEPLAY.
-    Ds,
     /// Friends on or off, the handheld's name and friend code, and what friends see of it,
     /// opened from CONFIGS.
     Friends,
@@ -141,7 +139,6 @@ impl OptionsPage {
             OptionsPage::Restore => "FROM BACKUP",
             OptionsPage::Headphones => "HEADPHONES",
             OptionsPage::Sound => "SOUND",
-            OptionsPage::Ds => "NINTENDO DS",
             OptionsPage::Friends => "FRIENDS",
             OptionsPage::Hints => "GAME HINTS",
             OptionsPage::HintKey => "PASTE KEY",
@@ -174,7 +171,6 @@ impl OptionsPage {
                 OptionRow::LoadOnInsert,
                 OptionRow::SaveOnEject,
                 OptionRow::OnlinePlay,
-                OptionRow::NintendoDs,
                 OptionRow::GameHints,
                 OptionRow::Emulators,
             ],
@@ -199,12 +195,6 @@ impl OptionsPage {
             OptionsPage::SetupTime => &[OptionRow::SetupTime],
             OptionsPage::SetupCheevos => &[OptionRow::SetupSignIn, OptionRow::SetupSkip],
             OptionsPage::SetupName => &[OptionRow::OnlineName, OptionRow::SetupDone],
-            OptionsPage::Ds => &[
-                OptionRow::DsFulldex,
-                OptionRow::DsLayout,
-                OptionRow::DsScreen,
-                OptionRow::DsCursor,
-            ],
             OptionsPage::Backup => &[
                 OptionRow::BackupOn,
                 OptionRow::BackupNas,
@@ -262,7 +252,6 @@ impl OptionsPage {
             OptionsPage::Gameplay
             | OptionsPage::Emulators
             | OptionsPage::Online
-            | OptionsPage::Ds
             | OptionsPage::Hints
             | OptionsPage::HintKey => SettingsRow::Gameplay,
             OptionsPage::Shelf | OptionsPage::Sound => SettingsRow::Shelf,
@@ -290,7 +279,6 @@ impl OptionsPage {
             OptionsPage::Emulators => Some((OptionsPage::Gameplay, OptionRow::Emulators)),
             OptionsPage::Sound => Some((OptionsPage::Shelf, OptionRow::Sound)),
             OptionsPage::Online => Some((OptionsPage::Gameplay, OptionRow::OnlinePlay)),
-            OptionsPage::Ds => Some((OptionsPage::Gameplay, OptionRow::NintendoDs)),
             OptionsPage::Hints => Some((OptionsPage::Gameplay, OptionRow::GameHints)),
             OptionsPage::HintKey => Some((OptionsPage::Hints, OptionRow::HintKey)),
             OptionsPage::SavesGames => Some((OptionsPage::Saves, OptionRow::SavesSearch)),
@@ -372,18 +360,8 @@ pub enum OptionRow {
     Relay,
     /// How a PSP game is shown unless set for itself: Fit, Actual or Stretch.
     PspScreen,
-    /// How a DS game's picture is shown: Integer, Fit or Stretch, for a game not set itself.
-    DsScreen,
-    /// GAMEPLAY's way into the NINTENDO DS panel.
-    NintendoDs,
     /// GAMEPLAY's way into the GAME HINTS panel.
     GameHints,
-    /// Whether Fulldex lays a DS game's two screens out as one unless switched for itself.
-    DsFulldex,
-    /// How a DS game's two screens show unless set for itself, where Fulldex does not.
-    DsLayout,
-    /// How L2 brings up a DS game's touch cursor unless set for itself: held or pressed.
-    DsCursor,
     /// SAVES' way into SAVE BACKUP, the keyboard for a search, Auto Backup, Back Up All Saves,
     /// a system's games, and the room on the card.
     SavesNas,
@@ -486,7 +464,6 @@ impl OptionRow {
                 | OptionRow::Theme
                 | OptionRow::Labels
                 | OptionRow::OnlinePlay
-                | OptionRow::NintendoDs
                 | OptionRow::GameHints
                 | OptionRow::OnlineName
                 | OptionRow::BackupNas
@@ -591,12 +568,7 @@ impl OptionRow {
             OptionRow::OnlineName => "Name",
             OptionRow::Relay => "Relay",
             OptionRow::PspScreen => "PSP Screen",
-            OptionRow::DsScreen => "Picture",
-            OptionRow::NintendoDs => "Nintendo DS",
             OptionRow::GameHints => "Game Hints",
-            OptionRow::DsFulldex => "Fulldex",
-            OptionRow::DsLayout => "Screens",
-            OptionRow::DsCursor => "Touch Cursor",
             OptionRow::SavesNas => "NAS Backup",
             OptionRow::SavesSearch => "Search Games",
             OptionRow::SavesAutoBackup => "Auto Backup",
@@ -695,12 +667,7 @@ impl OptionRow {
             OptionRow::OnlineName => "What the other player sees",
             OptionRow::Relay => "The nearest is the quickest",
             OptionRow::PspScreen => "Fit fills the width; each game can differ",
-            OptionRow::DsScreen => "Integer keeps pixels even; R2 in a game steps it",
-            OptionRow::NintendoDs => "The two screens and the touch screen",
             OptionRow::GameHints => "AI keys and the phone chat for Game Hint",
-            OptionRow::DsFulldex => "Pokémon's two screens as one; each game can differ",
-            OptionRow::DsLayout => "How both show without Fulldex; each game can differ",
-            OptionRow::DsCursor => "L2 touches with the D-pad and A; each game can differ",
             OptionRow::SavesNas => "Saves copied to a NAS, and back",
             OptionRow::SavesSearch => "Find a game by its name",
             OptionRow::SavesAutoBackup => "How many automatic backups each game keeps",

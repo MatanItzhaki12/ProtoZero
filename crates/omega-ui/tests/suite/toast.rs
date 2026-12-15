@@ -107,7 +107,6 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
             Toast::Screenshot,
             Toast::RecentRemoved,
             Toast::Saves(""),
-            Toast::Picture(""),
         ],
         "a banner was added or dropped"
     );

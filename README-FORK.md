@@ -65,7 +65,6 @@ is made. ▲ ▼ move between the rows, ◀ ▶ change the one lit, **A on Save*
 | Game Boy, Game Boy Color | GAME PAK | **Shape** (notched, or the Color's rounded pak), Color, Hue, Shade, Finish |
 | SNES | SNES CART | **Shape** (American, or Super Famicom), Color, Hue, Shade, Finish |
 | PSP | UMD | Case Color, Hue, Shade, Finish |
-| Nintendo DS | DS CARD | Color, Hue, Shade, Finish |
 | PlayStation | DISC | **Disc Color**, the disc's own print where its label leaves it bare, Hue, Shade |
 
 - **Color** steps through the system's own classic shells first (the Pokémon GBA colors,
@@ -94,13 +93,10 @@ is made. ▲ ▼ move between the rows, ◀ ▶ change the one lit, **A on Save*
 | SELECT + L1 / R1 | Load the newest state / save a state |
 | SELECT + ▲ ▼ / ◀ ▶ | Brightness / blue light |
 | L2 | Rewind |
-| R2 | Fast forward while held (not on the PSP or the DS) |
+| R2 | Fast forward while held (not on the PSP) |
 | L2 + R2 | Lock fast forward on, or off again (R2 alone lets it go too) |
 | Hold X / Y | Turbo A / B |
 | L1 / R1 | Stretch or restore the picture, on the Game Boys |
-| SELECT + Y | Swap the screens, on the DS (rather than color correction) |
-| R2 | The DS's picture: Integer, Fit, Stretch, kept for the game (the DS has no fast forward) |
-| Hold L2 | The DS's touch cursor: the D-pad moves it, A touches (rather than rewind) |
 | Tap / hold POWER | Sleep / power off |
 | START while holding POWER | Restart |
 | **START + MENU** | The friends list, the game paused under it |
@@ -174,12 +170,7 @@ closes up on a handheld with no Wi-Fi or Bluetooth.
 rows, notes and values: Screen Filter, Game Boy Palette, Color Correction, Frame Blending,
 Brightness, Blue Light Filter, Borders and PSP Screen. **Borders** (on by default) draws a little
 pastel console round a picture that leaves the screen bare (the Game Boys, the SNES, the
-PlayStation, the PSP, a DS game short of the screen), unless the system has a border of the
-player's own in `Overlays/`. The NINTENDO DS page holds the DS's **Picture**: Integer, every DS
-pixel the same whole size (2x, the default), Fit, as big as the screen holds it, or Stretch;
-**Fulldex** (on by default), Pokémon's two screens laid out as one view for a game it has
-layouts for; and **Screens**, how both show otherwise: Focus, Picture in Picture, Stacked or
-Side by Side. Each game's menu has them for that game alone.
+PlayStation, the PSP), unless the system has a border of the player's own in `Overlays/`.
 
 **GAMEPLAY ›** (each row shows a line under the panel saying what it does)
 
@@ -260,8 +251,8 @@ goes straight to the save states without the menu flashing up first.
 | MENU | Resume · Undo Save · Undo Load · States · Game Hint › · Settings › · Restart · Exit Game |
 | GAME HINT | Ask on Phone › · Ask AI › · Last Answer › (see [Game Hint](#game-hint)) |
 | SETTINGS | Display › · Gameplay › · Achievements › · Controls › |
-| DISPLAY | Screen Filter · Game Boy Palette · Color Correction · Frame Blending · Brightness · Blue Light Filter · Borders · PSP Screen (for this game) · DS Picture, Fulldex (a game it has layouts for), DS Screens and Swap Screens (DS) |
-| GAMEPLAY | Fast Forward · Fast Forward Sound · Rewind · Turbo Buttons · Run-Ahead (gpSP) · Rumble · Load State on Insert · Save State on Eject · Stick (PSP) · Touch Cursor (DS) |
+| DISPLAY | Screen Filter · Game Boy Palette · Color Correction · Frame Blending · Brightness · Blue Light Filter · Borders · PSP Screen (for this game) |
+| GAMEPLAY | Fast Forward · Fast Forward Sound · Rewind · Turbo Buttons · Run-Ahead (gpSP) · Rumble · Load State on Insert · Save State on Eject · Stick (PSP) |
 | ACHIEVEMENTS | Game · Unlocked · View All › · RetroAchievements · Hardcore |
 | ALL ACHIEVEMENTS | Every achievement of the game, unlocked or locked |
 | CONTROLS | Every button, for the system being played |
@@ -768,7 +759,6 @@ New keys in `Config/omega-zero.state`. A card from before this fork reads each o
 | `menu_sounds`, `menu_music` | `1`, `0` |
 | `friends`, `friends_online`, `friends_game`, `friend_toasts` | `1`, `0`: Settings › Friends |
 | `hint_ai` | The service Game Hint's Ask AI sends to: `gemini`, `claude`, `chatgpt`, `grok`, `mistral`, `deepseek`, `openrouter`, or empty for none |
-| `ds_screen`, `ds_layout`, `ds_fulldex`, `ds_cursor` | A DS game's Picture (`actual`, `fit`, `stretch`), Screens (`focus`, `picture`, `stacked`, `side-by-side`; `one-screen` from before reads as `focus`), Fulldex (`1`, `0`) and Touch Cursor (`hold`, `toggle`), where a game was not set for itself; each game's own in `Config/video_mode.ini`, `Config/ds_layout.ini`, `Config/ds_fulldex.ini` (`on`, `off`) and `Config/psp_stick.ini` |
 | `menu_sounds_volume`, `menu_music_volume` | `1` to `10` |
 | `test_updates` | `1` for Settings' Update to take test builds, `0` for releases |
 | `shelf_by_play`, `saves_by_play` | `1` for the shelves, or Saves' lists, to stand the most played games first; `0` (as it starts) by name |
@@ -870,19 +860,6 @@ Without them, those tests pass at once.
 ## Credits and licences
 
 Everything credited in the [README](README.md#credits-and-licence) still applies. In addition:
-
-- DS games run on [libretro's melonDS](https://github.com/libretro/melonDS) (GPL-3.0), built
-  with `cores/melonds`'s patches, its source beside it on the card.
-- The DS's Fulldex layouts are ported from [Pokémon
-  Fulldex](https://github.com/mamesj/pokemon-fulldex) by mamesj (GPL-3.0): its merged view, its
-  function watch (`crates/omega-ds`, the core's `one-screen.patch`), Platinum's scenes and its
-  function table, cut to the functions the layouts watch (`crates/omega-ds/data/CPUE.txt`), and
-  HeartGold's and SoulSilver's scenes and tables, made from its SoulSilver table and HeartGold
-  shifts (`crates/omega-ds/data/hgss_tables.py`, `IPKE.txt`, `IPGE.txt`), and Black's, White's,
-  Black 2's and White 2's scenes and tables, cut from the tables its tools make
-  (`crates/omega-ds/data/gen5_tables.py`). Their functions' names are the
-  [pokebw2](https://github.com/fuddlesworth/pokebw2) and
-  [aletheia](https://github.com/Project-Holon/aletheia) decompilations'.
 
 - The controls, settings and in-game menu follow [Slot](https://github.com/slot-cfw/slot) by
   Brandon T. Kowalski (GPL-3.0). The Game Boy palette list and the frame blending options are

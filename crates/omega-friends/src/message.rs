@@ -11,7 +11,7 @@ use crate::identity::{hex, unhex};
 pub struct Game {
     /// Its name, as the shelf shows it.
     pub title: String,
-    /// The system it is for, as omega-zero names systems in its files: `gba`, `snes`, `nds`.
+    /// The system it is for, as omega-zero names systems in its files: `gba`, `snes`, `psp`.
     pub system: String,
 }
 
