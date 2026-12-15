@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>omega-zero UI</title>
+<title>Proto-Zero UI</title>
 <!--
-  The storybook of omega-zero's UI kit: every component it has, what each does and how to use it,
+  The storybook of Proto-Zero's UI kit: every component it has, what each does and how to use it,
   and screens put together from them. Open it straight from disk; it needs no server or build.
   README.md next to it has the rules for adding to the kit.
 -->
@@ -34,7 +34,7 @@
 <script src="components/omega-code.js"></script>
 <script src="components/omega-tabs.js"></script>
 <style>
-  /* the page around the components: omega-zero's site colours */
+  /* the page around the components: Proto-Zero's site colours */
   :root {
     color-scheme: dark;
     --ground: #0b0e11;
@@ -208,8 +208,8 @@
 <body>
 <main>
   <div class="intro">
-    <h1>omega-zero UI</h1>
-    <p class="dim">The kit omega-zero's menus are drawn from: pixel-art components rebuilt in HTML as
+    <h1>Proto-Zero UI</h1>
+    <p class="dim">The kit Proto-Zero's menus are drawn from: pixel-art components rebuilt in HTML as
       the reference for each screen, before and while it is drawn on the device. Every shape is a
       sprite written pixel by pixel, every word lands on whole pixels, and every colour follows the
       backdrop colour the player picks in Settings › Theme › Colour, over the pattern picked in
@@ -237,7 +237,7 @@
 
       <article class="card">
         <header><h3>The art pixel</h3><code>foundation/tokens.css</code></header>
-        <p class="dim">One art pixel is <code>--u</code>, 2px: omega-zero draws its pixel art 2×2, so
+        <p class="dim">One art pixel is <code>--u</code>, 2px: Proto-Zero draws its pixel art 2×2, so
           a 640×480 panel is 320×240 art pixels. Every size in every component is a whole number of
           them, and nothing is ever smoothed: sprites are shown with
           <code>image-rendering: pixelated</code>.</p>
@@ -608,7 +608,7 @@
           starts in line with the title, in its own case, with 4 rows of well above its capitals
           and 4 below; 34 art pixels tall.</p>
         <div class="preview omega-backdrop">
-          <span class="tag">what omega-zero says over a game</span>
+          <span class="tag">what Proto-Zero says over a game</span>
           <div style="display: grid; gap: calc(6 * var(--u)); justify-items: start">
             <omega-toast label="SAVE STATE" text="State saved"></omega-toast>
             <omega-toast label="SAVE STATE" text="State loaded"></omega-toast>
@@ -1049,7 +1049,7 @@
           <span class="tag">label</span>
           <omega-code label="THE CARD"><pre>Games/GBA/    your GBA games
 Saves/        saves
-System/       omega-zero itself</pre></omega-code>
+System/       Proto-Zero itself</pre></omega-code>
           <span class="tag">label and copy</span>
           <omega-code label="TERMINAL" copy><pre>ssh root@rg35xxsp.local</pre></omega-code>
           <span class="tag">neither, one line longer than the box</span>
@@ -1073,18 +1073,18 @@ System/       omega-zero itself</pre></omega-code>
           in the frame colour, the plate colour), the black bezel with its corner pixels left out,
           and the glass's edge line round the picture, which is the page's own image or video, so it
           keeps its alt text. The bezel is 10 art pixels each side, so a 640×480 screenshot at its
-          own size makes a 680×500 screen and omega-zero's 2×2 art pixels stay 2×2. The picture is
+          own size makes a 680×500 screen and Proto-Zero's 2×2 art pixels stay 2×2. The picture is
           a whole number of pixels tall, pixelated at its own size or bigger and smoothed smaller.
           <code>led</code> lights the power light under the picture.</p>
         <div class="preview omega-backdrop">
           <div class="screens">
             <figure>
               <span class="tag">led, at its own size: the boot logo</span>
-              <omega-screen led class="screen-own"><img src="../logo/bootlogo-pixel-640x480.png" width="640" height="480" alt="omega-zero's boot logo over the grid"></omega-screen>
+              <omega-screen led class="screen-own"><img src="../logo/bootlogo-pixel-640x480.png" width="640" height="480" alt="Proto-Zero's boot logo over the grid"></omega-screen>
             </figure>
             <figure>
               <span class="tag">smaller, smoothed</span>
-              <omega-screen class="screen-small"><img src="../logo/bootlogo-pixel-640x480.png" width="640" height="480" alt="omega-zero's boot logo over the grid"></omega-screen>
+              <omega-screen class="screen-small"><img src="../logo/bootlogo-pixel-640x480.png" width="640" height="480" alt="Proto-Zero's boot logo over the grid"></omega-screen>
             </figure>
           </div>
         </div>
@@ -1193,7 +1193,7 @@ System/       omega-zero itself</pre></omega-code>
             <tr><td>::part</td><td><code>bar</code></td></tr>
           </table>
         </div>
-<pre><code>&lt;omega-tabs label="omega-zero" hash&gt;
+<pre><code>&lt;omega-tabs label="Proto-Zero" hash&gt;
   &lt;a href="#home"&gt;HOME&lt;/a&gt;
   &lt;a href="#install"&gt;INSTALL&lt;/a&gt;
 &lt;/omega-tabs&gt;
@@ -1207,7 +1207,7 @@ System/       omega-zero itself</pre></omega-code>
   <section id="screens" aria-labelledby="screens-title">
     <h2 id="screens-title">Screens</h2>
     <p class="dim">Components put together on a device-sized screen, each area its own div. Button
-      Setting rebuilds Mega Man Zero's menu of that name over omega-zero's backdrop.</p>
+      Setting rebuilds Mega Man Zero's menu of that name over Proto-Zero's backdrop.</p>
 
     <h3>Button Setting</h3>
     <div class="controls">
@@ -1261,7 +1261,7 @@ System/       omega-zero itself</pre></omega-code>
 
       <div class="tree">
 <pre><code>.screen
-├─ .backdrop          omega-zero's backdrop
+├─ .backdrop          Proto-Zero's backdrop
 └─ .stage
    ├─ .modal-area
    │  └─ &lt;omega-modal&gt;   frame › content

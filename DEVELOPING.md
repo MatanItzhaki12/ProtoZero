@@ -1,4 +1,4 @@
-# Developing omega-zero-matan
+# Developing Proto-Zero
 
 This page is for working on the code. It maps the workspace, says where each kind of change
 goes, and walks through the changes made most often. For what the software does, see the
@@ -21,7 +21,7 @@ goes, and walks through the changes made most often. For what the software does,
 | `omega-sfxcut` | Cut the insert and eject sounds from a recording; only needed to cut them again |
 
 The cores are built from libretro's sources by the scripts in `cores/`, at the commits stamped
-there. gpSP is built as libretro ships it; what it needs is done from omega-zero's side, in
+there. gpSP is built as libretro ships it; what it needs is done from Proto-Zero's side, in
 `omega-retro/src/gpsp.rs`.
 
 ### Inside `omega-zero`
@@ -125,7 +125,7 @@ while it was held (`App::shelf_start`): a new START chord needs nothing more for
 ## Logging
 
 Write to the log with `crate::log!("topic: what happened")` (`omega_zero::log!` in `main.rs`,
-`device_app.rs` and `host_app.rs`). Each line is stamped with the seconds since omega-zero
+`device_app.rs` and `host_app.rs`). Each line is stamped with the seconds since Proto-Zero
 started:
 
 ```

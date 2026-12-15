@@ -165,11 +165,11 @@ impl Script {
             sounds: vec![(0.0, Sfx::Blip)],
             gaps: KEY_GAPS.iter().cycle(),
         };
-        s.shown(0, 0.0, "OMEGA ZERO MATAN HANDHELD");
+        s.shown(0, 0.0, "PROTO-ZERO HANDHELD");
         let model: String = facts.model.chars().take(COLS as usize - 6).collect();
         s.shown(1, 0.0, &format!("Model {model}"));
         s.shown(3, 450.0, "(c) 2026 OAURAMOS & MATAN");
-        s.shown(4, 450.0, "omega-zero-matan on BaseOS");
+        s.shown(4, 450.0, "Proto-Zero on BaseOS");
         s.shown(5, 450.0, "GPL-3.0 Free Software");
         s.counted(7, 850.0, "real  mem =", facts.mem_mb);
         s.counted(8, 850.0 + COUNT_MS + 150.0, "avail mem =", facts.avail_mb);
@@ -178,12 +178,12 @@ impl Script {
         s.push(12, 3250.0, Line::Battery(facts.battery_mah));
         let done = s.typed(14, 3650.0, "login: ", "root", false);
         let done = s.typed(15, done + 300.0, "code : ", "root", true);
-        let done = s.typed(17, done + 350.0, ">", "omega -boot -a", false);
+        let done = s.typed(17, done + 350.0, ">", "proto -boot -a", false);
         let read = done + 400.0;
         for (i, (file, sound)) in [
             ("GBA.BIOS", Sfx::Reading),
             ("CARTS", Sfx::Reading),
-            ("OMEGA", Sfx::Omega),
+            ("PROTO", Sfx::Omega),
         ]
         .into_iter()
         .enumerate()

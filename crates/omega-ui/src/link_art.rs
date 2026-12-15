@@ -249,7 +249,7 @@ const CLICKS_LEFT: [&str; 10] = [
 /// A row of the cable, in the grey plug's colours, repeated as long as the cable is.
 const CABLE: &str = "oGBBSo";
 
-/// Where OMEGA's line goes on the adapter, its capitals two rows down it: in the label plate.
+/// Where PROTO's line goes on the adapter, its capitals two rows down it: in the label plate.
 const ADAPTER_LABEL: (i32, i32) = (25, 24);
 
 /// The strip's top edge, lit, over a stripe; under them the strip is the well colour.
@@ -435,10 +435,10 @@ pub fn cable_face(pal: &Palette) -> UndoFace {
     drawn(&[CABLE], &GREY, pal)
 }
 
-/// The adapter with OMEGA on its label in Pixel Code, a face pixel to an art pixel, in the
+/// The adapter with PROTO on its label in Pixel Code, a face pixel to an art pixel, in the
 /// lightest of its colours.
 pub fn adapter_face(pal: &Palette) -> UndoFace {
-    let ink: Vec<String> = letters("OMEGA", ADVANCE)
+    let ink: Vec<String> = letters("PROTO", ADVANCE)
         .iter()
         .map(|row| row.replace('#', "W"))
         .collect();

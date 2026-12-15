@@ -199,7 +199,7 @@ fn every_credit_is_kept_and_slot_is_not_named() {
         !all.contains("slot"),
         "slot is named on the handheld, which only the repository does: {all}"
     );
-    assert_eq!((TITLE, CREDITS_TITLE), ("OMEGA-ZERO-MATAN", "CREDITS"));
+    assert_eq!((TITLE, CREDITS_TITLE), ("PROTO-ZERO", "CREDITS"));
 }
 
 /// Every line of the credits is whole in its well, on this canvas, under the rows: none is cut

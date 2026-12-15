@@ -22,7 +22,7 @@ const HEADER: usize = 54;
 fn lines() -> Vec<(u32, String)> {
     let version = env!("CARGO_PKG_VERSION");
     [
-        (0, format!("OZ-Matan BIOS v{version},")),
+        (0, format!("Proto-Zero BIOS v{version},")),
         (1, "An Anbernic Ally".into()),
         (2, "Copyright (C) 2026,".into()),
         (3, "Matan Software Inc.".into()),

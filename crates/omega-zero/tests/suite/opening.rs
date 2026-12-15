@@ -160,7 +160,7 @@ fn the_terminal_tells_the_handheld_as_x5s_told_its_system() {
         "a blank line between X5's groups"
     );
     let text = |row| line(&a, row).unwrap();
-    assert_eq!(text(0), "OMEGA ZERO MATAN HANDHELD");
+    assert_eq!(text(0), "PROTO-ZERO HANDHELD");
     assert_eq!(text(1), "Model RG35XX SP");
     assert_eq!(text(3), "(c) 2026 OAURAMOS & MATAN");
     assert_eq!(text(7), "real  mem = 1024 MB");
@@ -170,10 +170,10 @@ fn the_terminal_tells_the_handheld_as_x5s_told_its_system() {
     assert!(text(12).starts_with("battery : 3300mAh"), "{}", text(12));
     assert_eq!(text(14), "login: root");
     assert_eq!(text(15), "code : ****");
-    assert_eq!(text(17), ">omega -boot -a");
+    assert_eq!(text(17), ">proto -boot -a");
     assert_eq!(text(19), "reading \"GBA.BIOS\"");
     assert_eq!(text(20), "reading \"CARTS\"");
-    assert_eq!(text(21), "reading \"OMEGA\"");
+    assert_eq!(text(21), "reading \"PROTO\"");
     assert!(
         lines.iter().all(|(_, t)| t.chars().count() <= 32),
         "wider than the screen"
@@ -232,10 +232,10 @@ fn the_last_file_is_read_with_time_to_stand_before_the_fade_out() {
             came = Some(at - LEAD_MS);
         }
     }
-    let came = came.expect("OMEGA was never read");
+    let came = came.expect("PROTO was never read");
     assert!(
         (8_500.0..=SCRIPT_MS - 600.0).contains(&came),
-        "OMEGA is read {came:.0} ms in"
+        "PROTO is read {came:.0} ms in"
     );
 }
 
@@ -247,7 +247,7 @@ fn every_key_and_file_is_heard_in_turn() {
     let mut want = vec![Sfx::Blip];
     want.extend(keys(4)); // root
     want.extend(keys(4)); // ****
-    want.extend(keys(12)); // omega -boot -a, its spaces silent
+    want.extend(keys(12)); // proto -boot -a, its spaces silent
     want.extend([Sfx::Reading, Sfx::Reading, Sfx::Omega]);
     assert_eq!(heard, want);
 }

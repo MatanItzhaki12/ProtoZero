@@ -23,7 +23,7 @@
   Every piece is a sprite written here a character to an art pixel, drawn at --u per pixel. The
   plug and the adapter are real things and keep their own colours, the plug the purple of the
   GBA's link cable; the port, the arcs and the clicks are drawn in the --oz-* colours palette.js
-  sets, so they follow Settings > Theme > Colour. The adapter has OMEGA on its label in Pixel Code,
+  sets, so they follow Settings > Theme > Colour. The adapter has PROTO on its label in Pixel Code,
   a face pixel to an art pixel.
 
   The plug is 54 art pixels tall, its tip the bottom 12 (18 wide, in the middle), which goes into
@@ -217,7 +217,7 @@
     '................................oSSSSSSSSSSSSSSo................................',
     '.................................oooooooooooooo.................................',
   ];
-  // Where OMEGA's line goes on the adapter, its capitals two rows down it: in the label plate.
+  // Where PROTO's line goes on the adapter, its capitals two rows down it: in the label plate.
   const ADAPTER_LABEL = [25, 24];
 
   // The port's opening in the middle of the strip's top edge, its five pins in the frame's bright
@@ -374,9 +374,9 @@
     return laid(rows, NOTCH, Math.floor((w - NOTCH[0].length) / 2), 0);
   }
 
-  // The adapter with OMEGA on its label in the lightest of its colours.
+  // The adapter with PROTO on its label in the lightest of its colours.
   function adapter() {
-    const ink = OmegaPixel.letters('OMEGA').map(row => row.replace(/#/g, 'W'));
+    const ink = OmegaPixel.letters('PROTO').map(row => row.replace(/#/g, 'W'));
     return laid(ADAPTER, ink, ...ADAPTER_LABEL);
   }
 

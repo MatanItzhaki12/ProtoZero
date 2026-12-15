@@ -1,11 +1,11 @@
-<h1 align="center"><img src="assets/logo/omega-zero-logo@2x.png" width="420" alt="omega-zero-matan"></h1>
+<h1 align="center"><img src="assets/logo/omega-zero-logo@2x.png" width="420" alt="Proto-Zero"></h1>
 
 <p align="center"><b>A cartridge-shelf frontend for Anbernic H700 handhelds, tuned for the RG SP.</b><br>
 GBA, Game Boy, Game Boy Color, SNES, PlayStation and PSP, on a shelf of carts, discs and UMDs
 that go down into the handheld when you play them.</p>
 
 <p align="center">
-<a href="https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest"><b>Download</b></a> ·
+<a href="https://github.com/MatanItzhaki12/proto-zero/releases/latest"><b>Download</b></a> ·
 <a href="README-FORK.md"><b>User guide</b></a> ·
 <a href="CHANGELOG.md"><b>Changelog</b></a> ·
 <a href="DEVELOPING.md"><b>Developing</b></a> ·
@@ -14,13 +14,13 @@ that go down into the handheld when you play them.</p>
 </p>
 
 <p align="center">
-<a href="https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MatanItzhaki12/omega-zero-matan?label=release"></a>
-<a href="https://github.com/MatanItzhaki12/omega-zero-matan/releases"><img alt="Latest test build" src="https://img.shields.io/github/v/release/MatanItzhaki12/omega-zero-matan?include_prereleases&amp;label=test%20build"></a>
-<a href="https://github.com/MatanItzhaki12/omega-zero-matan/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MatanItzhaki12/omega-zero-matan/actions/workflows/ci.yml/badge.svg"></a>
-<a href="https://github.com/MatanItzhaki12/omega-zero-matan/actions/workflows/audit.yml"><img alt="Audit" src="https://github.com/MatanItzhaki12/omega-zero-matan/actions/workflows/audit.yml/badge.svg"></a>
+<a href="https://github.com/MatanItzhaki12/proto-zero/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MatanItzhaki12/proto-zero?label=release"></a>
+<a href="https://github.com/MatanItzhaki12/proto-zero/releases"><img alt="Latest test build" src="https://img.shields.io/github/v/release/MatanItzhaki12/proto-zero?include_prereleases&amp;label=test%20build"></a>
+<a href="https://github.com/MatanItzhaki12/proto-zero/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MatanItzhaki12/proto-zero/actions/workflows/ci.yml/badge.svg"></a>
+<a href="https://github.com/MatanItzhaki12/proto-zero/actions/workflows/audit.yml"><img alt="Audit" src="https://github.com/MatanItzhaki12/proto-zero/actions/workflows/audit.yml/badge.svg"></a>
 </p>
 
-omega-zero-matan runs on [BaseOS](https://github.com/pvaibhav/BaseOS) and replaces its menu with
+Proto-Zero runs on [BaseOS](https://github.com/pvaibhav/BaseOS) and replaces its menu with
 a 3D shelf of your games, drawn the way a PlayStation drew 3D. Pick a cart and it slides down into
 the handheld; take it out and the game is saved where you left it. Around the shelf are the
 conveniences of a modern handheld: save states, rewind, fast forward, RetroAchievements, link play
@@ -41,7 +41,7 @@ This project stands on two others. Most of what you see is theirs.
   largely his, and this fork brings back Slot's buttons, favorites, recents, in-game menu and
   settings.
 
-On top of these, omega-zero-matan adds RetroAchievements, PSP support, link play, friends, Save
+On top of these, Proto-Zero adds RetroAchievements, PSP support, link play, friends, Save
 Backup, Bluetooth headphones, menu sounds and music, and a long list of fixes for running all day on the
 RG SP. Each of them is drawn in Omega Zero's own kit, so it looks like the rest. The
 [user guide](README-FORK.md) covers every change in full.
@@ -77,9 +77,9 @@ RG SP. Each of them is drawn in Omega Zero's own kit, so it looks like the rest.
   FireRed or LeafGreen on a Nintendo Switch nearby, over the Switch's local wireless, with no
   extra hardware. The handheld hosts; it needs `prod.keys` dumped from your own Switch, in
   `BIOS/`. The Switch side's protocol follows kinnay's NintendoClients documentation and the
-  message layouts GB-Link records; the code is omega-zero's own.
+  message layouts GB-Link records; the code is Proto-Zero's own.
 - Friends: add one by their friend code, see who is online and what they play, and invite them
-  to a room or join theirs. No account to make, and no server of omega-zero's own.
+  to a room or join theirs. No account to make, and no server of Proto-Zero's own.
 - Save Backup: every save copied to a folder on your NAS as it is made.
 - Bluetooth headphones, with AirPods and Galaxy Buds controls.
 - Updates from Settings › Update, checked and installed on the console.
@@ -94,7 +94,7 @@ RG SP. Each of them is drawn in Omega Zero's own kit, so it looks like the rest.
 
 ## Supported devices
 
-One build runs on all of them. omega-zero reads the model from BaseOS at boot and lays itself out
+One build runs on all of them. Proto-Zero reads the model from BaseOS at boot and lays itself out
 for its panel.
 
 | Device | Panel | Status |
@@ -116,7 +116,7 @@ cover the same handhelds.
 
 1. Write the [BaseOS image](https://github.com/pvaibhav/BaseOS/releases/latest) for your model to
    a microSD card, put it in **SD1** and boot once.
-2. Unzip the [latest release](https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest)
+2. Unzip the [latest release](https://github.com/MatanItzhaki12/proto-zero/releases/latest)
    to the root of that card.
 3. Put your games in `Games/GBA`, `Games/GB`, `Games/GBC`, `Games/SNES`, `Games/PS1` and
    `Games/PSP`.
@@ -185,10 +185,12 @@ maps the code, and shows how to add a setting, a screen, a toast or a sound.
 
 ## Credits and licence
 
-omega-zero-matan is made by **Matan ([@MatanItzhaki12](https://github.com/MatanItzhaki12))**. It
+Proto-Zero is made by **Matan ([@MatanItzhaki12](https://github.com/MatanItzhaki12))**. It
 is a fork of [Omega Zero](https://github.com/oauramos/omega-zero) by **Otávio
 ([@oauramos](https://github.com/oauramos))**, which is itself a modified version of
 [Slot](https://github.com/slot-cfw/slot) by **Brandon T. Kowalski**. Most of the code is still theirs.
+Until 3.0.0 this fork was called omega-zero-matan. Inside the code it still uses Omega Zero's
+names (the `omega-*` crates, `System/omega-zero`, `Config/omega-zero.state`), as Otávio named them.
 
 - [BaseOS](https://github.com/pvaibhav/BaseOS) by pvaibhav.
 - Emulation by [mGBA](https://mgba.io) (MPL-2.0), [gpSP](https://github.com/libretro/gpsp)
@@ -201,7 +203,7 @@ is a fork of [Omega Zero](https://github.com/oauramos/omega-zero) by **Otávio
 - Type is [Pixel Code](https://github.com/qwerasd205/PixelCode) by Qwerasd (SIL OFL 1.1). Every
   icon is drawn as pixel art. The LCD mask is derived from GigaHerz's LCD3x.
 - Cart labels come from [ScreenScraper](https://www.screenscraper.fr), with your own account.
-- The menu sounds and the shelf's tune are synthesized by omega-zero as they play. No recording
+- The menu sounds and the shelf's tune are synthesized by Proto-Zero as they play. No recording
   ships.
 
 Licensed under the GPL-3.0-or-later; see [LICENSE](LICENSE). It is written with Claude, and

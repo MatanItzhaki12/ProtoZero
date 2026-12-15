@@ -47,7 +47,7 @@ fn the_cable_is_chromes() {
 }
 
 #[test]
-fn the_adapter_is_chromes_omega_on_its_label_and_all() {
+fn the_adapter_is_chromes_proto_on_its_label_and_all() {
     matches(&adapter_face(&RAMP), "link-adapter");
 }
 
@@ -181,14 +181,14 @@ fn the_adapters_connector_is_its_bottom_rows_and_its_label_is_printed() {
         );
         assert_eq!(px(&face, face.w / 2, y)[3], 255, "no connector");
     }
-    // OMEGA's ink is the lightest of the adapter's greys, on the label plate
+    // PROTO's ink is the lightest of the adapter's greys, on the label plate
     let light = px(&face, 0, 0);
     let plate: Vec<[u8; 4]> = (24..35)
         .flat_map(|y| (24..55).map(move |x| (x, y)))
         .map(|(x, y)| px(&face, x, y))
         .collect();
     let brightest = plate.iter().map(|p| p[0]).max().unwrap_or(0);
-    assert!(brightest > 0x90, "OMEGA is not on the label: {light:?}");
+    assert!(brightest > 0x90, "PROTO is not on the label: {light:?}");
     assert!(inked(&face) > (ADAPTER_W * (ADAPTER_H - CONNECTOR_H)) as usize / 2);
 }
 

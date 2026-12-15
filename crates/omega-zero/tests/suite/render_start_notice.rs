@@ -133,7 +133,7 @@ fn the_notice_is_the_openings_terminal_and_then_the_shelf() {
     assert!(!f.app().opening_shown());
     assert_eq!(f.app().start_notice_levels(), Some((1.0, 1.0)));
     let (x, y) = origin();
-    // the O of OMEGA, as the opening draws it: mint at the capitals' top, pale lower down
+    // the P of PROTO, as the opening draws it: mint at the capitals' top, pale lower down
     assert!(
         near(rgb(&notice, x + 1, y + 2), [161, 228, 208]),
         "{:?}",
@@ -144,7 +144,11 @@ fn the_notice_is_the_openings_terminal_and_then_the_shelf() {
         "{:?}",
         rgb(&notice, x + 1, y + 6)
     );
-    assert_eq!(rgb(&notice, x + 6, y + 6), [0, 0, 0], "the O is not hollow");
+    assert_eq!(
+        rgb(&notice, x + 6, y + 4),
+        [0, 0, 0],
+        "the P's bowl is not hollow"
+    );
     assert_eq!(
         band(&notice, 0..2),
         band(&opening, 0..2),

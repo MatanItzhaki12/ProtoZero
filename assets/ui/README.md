@@ -1,6 +1,6 @@
-# omega-zero UI
+# Proto-Zero UI
 
-The kit omega-zero's menus are drawn from: pixel-art components rebuilt in HTML, the reference for
+The kit Proto-Zero's menus are drawn from: pixel-art components rebuilt in HTML, the reference for
 how each screen looks before and while it is drawn on the device. Open
 [`storybook.html`](storybook.html) straight from disk to see every component, what it does and how
 to use it, and screens put together from them. [`flow.html`](flow.html) walks every menu screen
@@ -99,7 +99,7 @@ classic scripts, no build step, so it works from `file://`.
 
 ## Over a game
 
-`<omega-gauge>`, `<omega-toast>` and `<omega-badge>` are what omega-zero puts over a game, the
+`<omega-gauge>`, `<omega-toast>` and `<omega-badge>` are what Proto-Zero puts over a game, the
 shelf or a menu, with nothing behind them but what is on the screen. A gauge (volume 20 cells,
 brightness and blue light 9, rewind 20) or a toast stands centred at the top, 4 art pixels down,
 or 2 under the top bar where the shelf shows it; only one at a time, a toast taking the gauge's
@@ -121,7 +121,7 @@ it for about 2.2 s, then the system rises back. It is gone while the core picker
 
 ## Pages around the menus
 
-The last five components are for pages about omega-zero rather than its screens: the site
+The last five components are for pages about Proto-Zero rather than its screens: the site
 (`site/`) is drawn with them and the rest of the kit. Each holds the page's own element, so the
 words, links, headings and alt text stay real HTML: `<omega-button>` a link or button in the
 bar's pill, lit on hover and focus, with a ring for keyboard focus; `<omega-screen>` a screenshot
@@ -205,7 +205,7 @@ else ON or OFF.
 Settings > About is a modal like Settings, with nothing to pick: OMEGA-ZERO, as tall as its
 rows, says the version, the build (the commit, `-DIRTY` after it for a build with changes not
 committed), the author, the handheld as BaseOS names it and its battery, each a name and a value
-as SSH's lines are; CREDITS under it says what omega-zero is made with and on, a line each in
+as SSH's lines are; CREDITS under it says what Proto-Zero is made with and on, a line each in
 a row name's colour, three pixels in as a note is. Both titles are lit and no row is.
 
 Holding POWER opens POWER on any screen, a lone panel like THEME's with RESTART and POWER OFF,
@@ -288,7 +288,7 @@ its place.
 
 These are what make it look like one thing. Keep to them when changing or adding to the kit.
 
-- **One art pixel is `--u`, 2px.** omega-zero draws pixel art 2×2, so a 640×480 panel is 320×240
+- **One art pixel is `--u`, 2px.** Proto-Zero draws pixel art 2×2, so a 640×480 panel is 320×240
   art pixels. Every size is a whole number of `--u`; nothing lands on a half pixel.
 - **Every shape is a sprite**, written in its component as rows of colour keys, one character to an
   art pixel (see `CORNER` in `omega-modal.js`, `ARROW` in `action-left.js`), and painted by

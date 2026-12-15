@@ -132,7 +132,7 @@ fn offline_the_clock_then_the_name_lead_to_the_shelf() {
         Some(OptionRow::SetupDone),
         "A does not keep the name offered"
     );
-    assert_eq!(r.a.option_text(OptionRow::OnlineName), "omega-zero");
+    assert_eq!(r.a.option_text(OptionRow::OnlineName), "proto-zero");
     assert!(
         !read_app_state(r.d.path()).clock_set,
         "done before the name"
@@ -141,7 +141,7 @@ fn offline_the_clock_then_the_name_lead_to_the_shelf() {
     assert!(matches!(r.a.phase(), Phase::Shelf), "{:?}", r.a.phase());
     let state = read_app_state(r.d.path());
     assert!(state.clock_set);
-    assert_eq!(state.online_name, "omega-zero", "the name was not stored");
+    assert_eq!(state.online_name, "proto-zero", "the name was not stored");
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn a_name_typed_is_the_one_kept() {
     r.press(Btn::Down);
     r.press(Btn::A);
     assert!(matches!(r.a.phase(), Phase::Shelf), "{:?}", r.a.phase());
-    assert_eq!(read_app_state(r.d.path()).online_name, "omega-zer");
+    assert_eq!(read_app_state(r.d.path()).online_name, "proto-zer");
 }
 
 #[test]

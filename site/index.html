@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>omega-zero-matan</title>
+<title>Proto-Zero</title>
 <meta name="description" content="A Game Boy-centric frontend for Anbernic H700 handhelds running BaseOS, for GBA, GBC, GB, SNES and PlayStation games.">
 <meta name="author" content="Matan (@MatanItzhaki12)">
 <link rel="author" href="https://github.com/MatanItzhaki12">
 <meta name="theme-color" content="#050508">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://matanitzhaki12.github.io/omega-zero-matan/">
-<meta property="og:title" content="omega-zero-matan">
+<meta property="og:url" content="https://matanitzhaki12.github.io/proto-zero/">
+<meta property="og:title" content="Proto-Zero">
 <meta property="og:description" content="A Game Boy-centric frontend for Anbernic H700 handhelds running BaseOS, for GBA, GBC, GB, SNES and PlayStation games.">
-<meta property="og:image" content="https://matanitzhaki12.github.io/omega-zero-matan/logo/bootlogo-pixel-640x480.png">
+<meta property="og:image" content="https://matanitzhaki12.github.io/proto-zero/logo/bootlogo-pixel-640x480.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "omega-zero-matan",
+  "name": "Proto-Zero",
   "description": "A Game Boy-centric frontend for Anbernic H700 handhelds running BaseOS, for GBA, GBC, GB, SNES and PlayStation games.",
-  "url": "https://matanitzhaki12.github.io/omega-zero-matan/",
+  "url": "https://matanitzhaki12.github.io/proto-zero/",
   "applicationCategory": "GameApplication",
   "operatingSystem": "BaseOS",
   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -28,7 +28,7 @@
 }
 </script>
 <!--
-  omega-zero-matan's site, drawn with the UI kit the console's menus are drawn from: kit/ is
+  Proto-Zero's site, drawn with the UI kit the console's menus are drawn from: kit/ is
   assets/ui and logo/ is assets/logo, linked here so the page opens straight from disk, and
   copied in whole when .github/workflows/pages.yml publishes the site. site.css lays the page
   out on the kit's art pixels and site.js drives what moves. The page is six tabs, one part of
@@ -62,9 +62,9 @@
 <a class="skip" href="#content">Skip to the content</a>
 
 <header class="column masthead">
-  <h1 class="sr-only">omega-zero-matan</h1>
+  <h1 class="sr-only">Proto-Zero</h1>
   <nav aria-label="Site">
-    <omega-tabs label="omega-zero-matan" hash>
+    <omega-tabs label="Proto-Zero" hash>
       <a href="#home">HOME</a>
       <a href="#screens">SCREENS</a>
       <a href="#install">INSTALL</a>
@@ -84,16 +84,16 @@
       <div class="hero">
         <p class="logo"><picture>
           <source media="(max-width: 451px)" srcset="logo/omega-zero-logo-small.png" width="324" height="180">
-          <img src="logo/omega-zero-logo.png" width="420" height="232" alt="omega-zero-matan">
+          <img src="logo/omega-zero-logo.png" width="420" height="232" alt="Proto-Zero">
         </picture></p>
         <p class="tagline">A Game Boy-centric frontend for Anbernic H700 handhelds running
           <a href="https://github.com/pvaibhav/BaseOS">BaseOS</a>. It plays GBA, GBC and GB games, and
           SNES and PlayStation games too, on a shelf of cartridges and discs that go down into the
           handheld when you play them.</p>
         <div class="buttons">
-          <omega-button primary><a href="https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest">DOWNLOAD</a></omega-button>
+          <omega-button primary><a href="https://github.com/MatanItzhaki12/proto-zero/releases/latest">DOWNLOAD</a></omega-button>
           <omega-button><a href="#install">INSTALL</a></omega-button>
-          <omega-button><a href="https://github.com/MatanItzhaki12/omega-zero-matan">SOURCE</a></omega-button>
+          <omega-button><a href="https://github.com/MatanItzhaki12/proto-zero">SOURCE</a></omega-button>
         </div>
         <p class="dim">Made for the RG35XX SP first; the rest of the H700 family follows.</p>
       </div>
@@ -239,17 +239,17 @@
         <omega-panel label="WHAT YOU NEED" active>
           <omega-row label="BASEOS" value="FOR YOUR MODEL"></omega-row>
           <omega-row label="MICROSD" value="ONE OR TWO"></omega-row>
-          <omega-row label="OMEGA-ZERO-MATAN" value="LATEST"></omega-row>
+          <omega-row label="PROTO-ZERO" value="LATEST"></omega-row>
           <omega-row label="GAMES" value="GBA GB GBC SNES PS1"></omega-row>
         </omega-panel>
       </omega-modal>
       <div class="prose">
-        <p>omega-zero-matan runs on <a href="https://github.com/pvaibhav/BaseOS">BaseOS</a>, a minimal
+        <p>Proto-Zero runs on <a href="https://github.com/pvaibhav/BaseOS">BaseOS</a>, a minimal
           Linux for H700 handhelds. You need the BaseOS image for your exact model.</p>
         <p>It runs from the card BaseOS is on, in SD1, or from a second card in SD2 beside
           it.</p>
         <div class="buttons">
-          <omega-button primary><a href="https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest">DOWNLOAD</a></omega-button>
+          <omega-button primary><a href="https://github.com/MatanItzhaki12/proto-zero/releases/latest">DOWNLOAD</a></omega-button>
           <omega-button><a href="https://github.com/pvaibhav/BaseOS/releases/latest">BASEOS</a></omega-button>
         </div>
       </div>
@@ -267,12 +267,12 @@
             <li>Put the card in the slot marked SD1 (TF1) and power on. BaseOS expands its storage,
               then says no frontend was found. Power off.</li>
             <li>Download the latest
-              <a href="https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest">omega-zero-matan
+              <a href="https://github.com/MatanItzhaki12/proto-zero/releases/latest">Proto-Zero
               release</a>, unzip it, and copy the contents of the <code>omega-zero-matan-vX.Y.Z/</code>
               folder to the root of the card.</li>
             <li>Put your games in <code>Games/GBA</code>, <code>Games/GB</code>,
               <code>Games/GBC</code>, <code>Games/SNES</code> and <code>Games/PS1</code>. Labels
-              are optional: omega-zero-matan can fetch them itself over Wi-Fi.</li>
+              are optional: Proto-Zero can fetch them itself over Wi-Fi.</li>
             <li>Put the card back in SD1 and boot. On the shelf, START opens Settings and a tap of
               SELECT shows every button.</li>
           </ol>
@@ -286,7 +286,7 @@
             <li>Write BaseOS to the card in SD1 as above.</li>
             <li>Format a second card as FAT32 or exFAT with an MBR partition table, and copy the
               contents of the release's <code>omega-zero-matan-vX.Y.Z/</code> folder to it.</li>
-            <li>Add your games to the second card and put it in SD2. BaseOS runs omega-zero-matan from
+            <li>Add your games to the second card and put it in SD2. BaseOS runs Proto-Zero from
               SD2 whenever one is there.</li>
           </ol>
         </div>
@@ -296,7 +296,7 @@
     <omega-modal>
       <omega-panel label="THE CARD" active id="the-card">
         <div class="steps">
-          <p>omega-zero-matan creates these folders on first boot. Nothing loose at the top of
+          <p>Proto-Zero creates these folders on first boot. Nothing loose at the top of
             <code>Games/</code>, <code>Saves/</code>, <code>Labels/</code> or <code>States/</code>
             reaches the shelf.</p>
           <omega-code label="FOLDERS"><pre>Games/GBA/     your legally obtained games,
@@ -316,7 +316,7 @@ Wallpapers/    .png wallpapers for the shelf
 Overlays/...   your overlays, per platform
 Config/        settings, wifi.conf with the networks
                you have joined, your ScreenScraper account
-System/        omega-zero-matan itself, its cores and its
+System/        Proto-Zero itself, its cores and its
                licences; replaced on every update</pre></omega-code>
           <p>A label for <code>Games/GBA/Metroid Fusion.gba</code> is
             <code>Labels/GBA/Metroid Fusion.png</code>. Per-cart shell colours go in
@@ -332,7 +332,7 @@ System/        omega-zero-matan itself, its cores and its
     <omega-modal>
       <omega-panel label="UPDATING" active id="updating">
         <div class="steps">
-          <p>Replace the <code>System/</code> folder on the card omega-zero-matan runs from with the one
+          <p>Replace the <code>System/</code> folder on the card Proto-Zero runs from with the one
             from the new release. Your games, saves, save states, labels, wallpapers, overlays and
             settings all live outside <code>System/</code>.</p>
           <p>Once Wi-Fi is set up, you can also copy the new <code>System/</code> over SFTP.</p>
@@ -344,13 +344,13 @@ System/        omega-zero-matan itself, its cores and its
             it ON or OFF, and Y on that row shows how to log in: the handheld's address, its name
             such as <code>rg35xxsp.local</code>, user <code>root</code>, the password and port 22.
             SFTP uses the same login.</p>
-          <p>The card omega-zero-matan runs from is <code>/mnt/sdcard</code>, so games go in
+          <p>The card Proto-Zero runs from is <code>/mnt/sdcard</code>, so games go in
             <code>/mnt/sdcard/Games/GBA</code> and so on. Use any SFTP client, such as
             <a href="https://cyberduck.io">Cyberduck</a>,
             <a href="https://filezilla-project.org">FileZilla</a> or <code>scp</code>.</p>
           <omega-code label="TERMINAL" copy><pre>scp "Metroid Fusion.gba" root@rg35xxsp.local:/mnt/sdcard/Games/GBA/</pre></omega-code>
           <ul>
-            <li>The password is six random digits omega-zero-matan gives root the first time it runs on
+            <li>The password is six random digits Proto-Zero gives root the first time it runs on
               a card, kept as <code>ssh_password=</code> in <code>baseos.conf</code> at the root
               of the card in SD1. A password you set there yourself is kept.</li>
             <li>The name is the model's own (<code>rg35xxsp</code>, <code>rgsp</code>, ...)
@@ -386,9 +386,9 @@ System/        omega-zero-matan itself, its cores and its
       </figure>
       <div class="prose">
         <h3>The main target</h3>
-        <p>The RG35XX SP is the main target, in daily use: omega-zero-matan is laid out for its 640x480
+        <p>The RG35XX SP is the main target, in daily use: Proto-Zero is laid out for its 640x480
           panel, with GBA filling the width.</p>
-        <p>One build runs on all of them: omega-zero-matan reads the model from BaseOS at boot and lays
+        <p>One build runs on all of them: Proto-Zero reads the model from BaseOS at boot and lays
           itself out for its panel.</p>
       </div>
     </div>
@@ -416,15 +416,15 @@ System/        omega-zero-matan itself, its cores and its
       </omega-modal>
       <div class="prose">
         <p>The RG SP is supported, not yet retested on hardware. The RG28XX's panel is mounted
-          turned, and omega-zero-matan turns it back.</p>
+          turned, and Proto-Zero turns it back.</p>
         <p>"Untested" means nobody has reported back yet. Own one? A device report is the most
           useful thing you can send.</p>
         <h3 id="device-report">A device report</h3>
         <div class="steps">
           <ol>
             <li>Create an empty file named <code>RUN_PROBE</code> at the root of the card
-              omega-zero-matan runs from.</li>
-            <li>Boot. omega-zero-matan writes <code>probe-&lt;device&gt;-&lt;date&gt;.txt</code> next
+              Proto-Zero runs from.</li>
+            <li>Boot. Proto-Zero writes <code>probe-&lt;device&gt;-&lt;date&gt;.txt</code> next
               to it and deletes <code>RUN_PROBE</code>.</li>
             <li>Open a device report with the file attached, and say what worked.</li>
           </ol>
@@ -432,7 +432,7 @@ System/        omega-zero-matan itself, its cores and its
           <omega-code label="TERMINAL" copy><pre>sh /mnt/sdcard/System/probe.sh</pre></omega-code>
         </div>
         <div class="buttons">
-          <omega-button primary><a href="https://github.com/MatanItzhaki12/omega-zero-matan/issues/new?template=device-report.yml">DEVICE REPORT</a></omega-button>
+          <omega-button primary><a href="https://github.com/MatanItzhaki12/proto-zero/issues/new?template=device-report.yml">DEVICE REPORT</a></omega-button>
         </div>
       </div>
     </div>
@@ -614,13 +614,13 @@ System/        omega-zero-matan itself, its cores and its
     <omega-modal>
       <omega-panel label="AUTHOR" active>
         <div class="author">
-          <p class="author-name">omega-zero-matan is made by
+          <p class="author-name">Proto-Zero is made by
             <a href="https://github.com/MatanItzhaki12" rel="author">Matan (@MatanItzhaki12)</a>, a
             fork of Omega Zero by <a href="https://github.com/oauramos">Otávio (@oauramos)</a>.</p>
           <p>It is written with Claude, and reviewed and tested by its maintainer.</p>
           <div class="buttons">
             <omega-button primary><a href="https://github.com/MatanItzhaki12">@MATANITZHAKI12</a></omega-button>
-            <omega-button><a href="https://github.com/MatanItzhaki12/omega-zero-matan">SOURCE</a></omega-button>
+            <omega-button><a href="https://github.com/MatanItzhaki12/proto-zero">SOURCE</a></omega-button>
           </div>
         </div>
       </omega-panel>
@@ -649,7 +649,7 @@ System/        omega-zero-matan itself, its cores and its
       </omega-panel>
       <omega-panel label="LICENCE">
         <div class="steps">
-          <p>omega-zero-matan is free software under the GPL-3.0-or-later. This page is drawn with its
+          <p>Proto-Zero is free software under the GPL-3.0-or-later. This page is drawn with its
             <a href="kit/storybook.html">UI kit</a>.</p>
           <p class="dim">Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo Entertainment
             System and Super Famicom are trademarks of Nintendo. PlayStation is a trademark of Sony
@@ -662,9 +662,9 @@ System/        omega-zero-matan itself, its cores and its
 </main>
 
 <footer class="column page-footer">
-  <p>omega-zero-matan by <a href="https://github.com/MatanItzhaki12" rel="author">Matan (@MatanItzhaki12)</a>, a fork of
+  <p>Proto-Zero by <a href="https://github.com/MatanItzhaki12" rel="author">Matan (@MatanItzhaki12)</a>, a fork of
     Omega Zero by <a href="https://github.com/oauramos">Otávio (@oauramos)</a> ·
-    GPL-3.0-or-later · <a href="https://github.com/MatanItzhaki12/omega-zero-matan">source</a></p>
+    GPL-3.0-or-later · <a href="https://github.com/MatanItzhaki12/proto-zero">source</a></p>
   <p class="fine">Omega Zero began in October 2026 as a modified version of
     <a href="https://github.com/BrandonKowalski/slot">slot</a> by
     <a href="https://github.com/BrandonKowalski">Brandon T. Kowalski</a>, released under the GPL-3.0.</p>
@@ -675,7 +675,7 @@ System/        omega-zero-matan itself, its cores and its
   <omega-bar>
     <a slot="left" class="bar-link" href="https://github.com/oauramos/omega-zero/wiki" aria-label="Wiki">
       <action-left label="WIKI" hint="B"></action-left></a>
-    <a slot="right" class="bar-link" href="https://github.com/MatanItzhaki12/omega-zero-matan/releases/latest" aria-label="Download">
+    <a slot="right" class="bar-link" href="https://github.com/MatanItzhaki12/proto-zero/releases/latest" aria-label="Download">
       <action-right label="DOWNLOAD" hint="A"></action-right></a>
   </omega-bar>
 </footer>

@@ -308,3 +308,12 @@ fn what_friends_see_is_kept_with_the_settings() {
     assert!(!state.friends_online && !state.friends_game && !state.friend_toasts);
     assert_eq!(h.a.option_text(OptionRow::FriendsOnline), "OFF");
 }
+
+#[test]
+fn the_old_default_name_becomes_the_new_one_and_a_chosen_name_stays() {
+    let relay = MemoryRelay::new();
+    let kept = Handheld::on("omega-zero", &relay);
+    assert_eq!(kept.a.online_name(), "proto-zero");
+    let chosen = Handheld::on("Matan", &relay);
+    assert_eq!(chosen.a.online_name(), "Matan");
+}

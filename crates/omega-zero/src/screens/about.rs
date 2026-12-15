@@ -26,13 +26,13 @@ use crate::nav::Dir;
 use crate::screens::lone::{fitted, over, Lone, NOTE_GAP, NOTE_X};
 
 /// The panels' titles, top first.
-pub const TITLE: &str = "OMEGA-ZERO-MATAN";
+pub const TITLE: &str = "PROTO-ZERO";
 pub const CREDITS_TITLE: &str = "CREDITS";
 
 /// Who made it.
 pub const AUTHOR: &str = "@MATANITZHAKI12";
 
-/// What omega-zero-matan is made with and on, a line each, each name in its own case: the cores
+/// What Proto-Zero is made with and on, a line each, each name in its own case: the cores
 /// first, with their licences, Snes9x's allowing no commercial use, then the Omega Zero it is a
 /// fork of. The longest is as long as a line
 /// can be in the credits' well at 640x480, 44 letters, and the well holds eight. No hyphen

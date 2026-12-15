@@ -768,7 +768,7 @@ impl App {
                         RowValue::Choice(match (self.going_switch(), self.going_lan()) {
                             (true, _) => "Switch",
                             (_, true) => "RetroArch",
-                            _ => "omega-zero",
+                            _ => "Proto-Zero",
                         })
                     }
                     LinkField::Role => RowValue::Choice(role.text()),

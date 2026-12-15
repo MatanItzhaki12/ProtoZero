@@ -77,7 +77,7 @@ fn script(fell: &Fell, model: &str) -> (Vec<Row>, Vec<(f32, Sfx)>) {
             line: Line::Shown(text),
         });
     };
-    shown(0, 0.0, "OMEGA ZERO MATAN HANDHELD".into());
+    shown(0, 0.0, "PROTO-ZERO HANDHELD".into());
     let model: String = model.chars().take(COLS as usize - 6).collect();
     shown(1, 0.0, format!("Model {model}"));
     shown(3, 400.0, "!! LAST START FAILED".into());

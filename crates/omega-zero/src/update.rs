@@ -34,7 +34,7 @@ use omega_pack::{Manifest, Step};
 use crate::json::Json;
 
 /// The repository whose releases omega-zero updates from.
-pub const REPO: &str = "MatanItzhaki12/omega-zero-matan";
+pub const REPO: &str = "MatanItzhaki12/proto-zero";
 
 /// The release's omega-zero for the handheld, and its SHA-256 as `sha256sum` writes it.
 pub const ASSET: &str = "omega-zero-aarch64";
@@ -266,7 +266,7 @@ impl Update {
     pub fn note(&self) -> String {
         match self {
             Update::Idle | Update::Latest | Update::Failed(_) => {
-                format!("A checks for a newer omega-zero-matan than v{}", running())
+                format!("A checks for a newer Proto-Zero than v{}", running())
             }
             Update::Checking => "Asking GitHub for the latest release".to_string(),
             Update::Available {
@@ -980,7 +980,7 @@ fn fetch_with(url: &str, extra: &[&str], gate: Option<&Gate>) -> Fetched {
             "-m",
             "300",
             "-A",
-            "omega-zero-matan",
+            "proto-zero",
             "-w",
             "\n%{http_code}",
         ])

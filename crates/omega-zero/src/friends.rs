@@ -26,7 +26,11 @@ use crate::screens::lone::Lone;
 pub const NOTE_MS: Millis = 3_500;
 
 /// The handheld's name when none was given.
-pub const DEFAULT_NAME: &str = "omega-zero";
+pub const DEFAULT_NAME: &str = "proto-zero";
+
+/// The default name before the project became Proto-Zero: a handheld that kept it is given the
+/// new default, as a name the player never chose.
+pub const OLD_DEFAULT_NAME: &str = "omega-zero";
 
 /// The panel the friends list has up.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -188,7 +192,7 @@ impl App {
     /// The name friends and online rooms see: the one given, else the RetroAchievements
     /// user's, else omega-zero's own.
     pub fn online_name(&self) -> String {
-        if !self.state.online_name.is_empty() {
+        if !self.state.online_name.is_empty() && self.state.online_name != OLD_DEFAULT_NAME {
             return self.state.online_name.clone();
         }
         self.root

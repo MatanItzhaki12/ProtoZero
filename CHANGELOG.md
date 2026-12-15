@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **omega-zero-matan is now Proto-Zero.** The About screen, the boot terminal, the link screen's
+  WITH, the link adapter's label, the README, the site and the release zip carry the new name;
+  the credits to Omega Zero by @oauramos and Slot by Brandon T. Kowalski stay as they were. A
+  handheld still named the old default, omega-zero, goes by proto-zero online. Nothing on the
+  card moves: the program, its settings and its logs keep Omega Zero's names, and 2.8 handhelds
+  still link with and see 3.0 ones as friends.
 - **Switch Local, to try.** FireRed, LeafGreen and Emerald on gpSP have a third WITH on the
   link screen, Switch: the handheld opens a room a Switch nearby running FireRed or LeafGreen
   finds in its Union Room or Direct Corner, as it would another Switch, and the game's wireless

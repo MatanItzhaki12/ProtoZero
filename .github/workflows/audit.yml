@@ -1,7 +1,7 @@
 name: audit
 
 # The crates in Cargo.lock checked against RustSec's advisories: on a change to the lock file,
-# and once a week for advisories published since. An advisory for a crate omega-zero-matan uses
+# and once a week for advisories published since. An advisory for a crate Proto-Zero uses
 # fails the run, and the run's page says which and what to move to.
 on:
   push:

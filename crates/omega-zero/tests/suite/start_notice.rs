@@ -135,7 +135,7 @@ fn the_notice_comes_up_on_the_openings_black_in_place_of_the_shelf() {
     assert_eq!(a.start_notice_levels(), Some((1.0, 1.0)));
     let lines: Vec<(usize, String)> = a.start_notice_lines();
     let want: Vec<(usize, String)> = [
-        (0, "OMEGA ZERO MATAN HANDHELD"),
+        (0, "PROTO-ZERO HANDHELD"),
         (1, "Model RG35XX SP"),
         (3, "!! LAST START FAILED"),
         (5, "game : Mega Man X"),

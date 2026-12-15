@@ -1,6 +1,6 @@
 # Security
 
-omega-zero-matan runs on a handheld that holds saves, a RetroAchievements account and, where Save
+Proto-Zero runs on a handheld that holds saves, a RetroAchievements account and, where Save
 Backup is set up, a NAS's user and password; and it updates itself from this repository's
 releases. A weakness in any of those is worth hearing about privately before it is public.
 

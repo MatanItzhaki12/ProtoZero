@@ -496,7 +496,7 @@ fn the_link_screen_draws_its_panel_over_the_backdrop_in_place_of_the_game() {
             rooms: None,
             fields: vec![
                 (LinkField::Play, RowValue::Choice("Local")),
-                (LinkField::With, RowValue::Choice("omega-zero")),
+                (LinkField::With, RowValue::Choice("Proto-Zero")),
                 (LinkField::Role, RowValue::Choice("Host")),
                 (LinkField::Mode, RowValue::Choice("Cable")),
             ],
@@ -2000,7 +2000,7 @@ fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
     app.apply(Action::GbaDown(Btn::Right));
     assert_eq!(
         value(&app, LinkField::With),
-        Some(RowValue::Choice("omega-zero"))
+        Some(RowValue::Choice("Proto-Zero"))
     );
     app.apply(Action::GbaDown(Btn::Right));
     assert_eq!(app.link_view().unwrap().kind, LinkKind::Cable);
@@ -2042,7 +2042,7 @@ fn ruby_has_no_switch_to_link_with() {
     let (mut app, _d) = playing_on(Core::Gpsp);
     app.apply(Action::GameMenu);
     app.apply(Action::GbaDown(Btn::Up));
-    for want in ["RetroArch", "omega-zero", "RetroArch"] {
+    for want in ["RetroArch", "Proto-Zero", "RetroArch"] {
         app.apply(Action::GbaDown(Btn::Right));
         assert_eq!(value(&app, LinkField::With), Some(RowValue::Choice(want)));
     }

@@ -1,6 +1,6 @@
 name: release
 
-# A release goes out for each version of omega-zero: on a push to main whose version in
+# A release goes out for each version of Proto-Zero: on a push to main whose version in
 # crates/omega-zero/Cargo.toml has no release yet, so bumping it is all a release takes, or on
 # a pushed v* tag. A push to test puts out a test build: a prerelease named for the version and
 # the run, v2.7.3-test.12, which consoles on Settings' test channel update to. A run by hand
@@ -72,7 +72,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-          echo "omega-zero $version: $tag, release $release, prerelease $prerelease"
+          echo "Proto-Zero $version: $tag, release $release, prerelease $prerelease"
 
   checks:
     name: checks
@@ -159,11 +159,11 @@ jobs:
         # after the release's tag: an artifact's name takes no slashes
         env:
           TAG: ${{ needs.version.outputs.tag }}
-        run: echo "TREE=omega-zero-matan-$(printf %s "$TAG" | tr / -)" >> "$GITHUB_ENV"
+        run: echo "TREE=proto-zero-$(printf %s "$TAG" | tr / -)" >> "$GITHUB_ENV"
 
       - name: Build the tree
         env:
-          # ScreenScraper's key for omega-zero, for the Cart Labels screen. Without it the
+          # ScreenScraper's key for Proto-Zero, for the Cart Labels screen. Without it the
           # screen says the build cannot reach ScreenScraper.
           OMEGA_SS_DEVID: ${{ secrets.OMEGA_SS_DEVID }}
           OMEGA_SS_DEVPASSWORD: ${{ secrets.OMEGA_SS_DEVPASSWORD }}
@@ -241,7 +241,7 @@ jobs:
           zip="$out-h700.zip"
           zip -qry "$zip" "$out"
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
-          # omega-zero on its own, with its sum, for Settings' Update on the console
+          # Proto-Zero on its own, with its sum, for Settings' Update on the console
           mkdir -p update
           cp "$out/System/omega-zero" update/omega-zero-aarch64
           (cd update && sha256sum omega-zero-aarch64 > omega-zero-aarch64.sha256)
@@ -317,15 +317,15 @@ jobs:
           NOTES
           fi
           cat >> notes.md <<NOTES
-          omega-zero-matan, a fork of [Omega Zero](https://github.com/oauramos/omega-zero) by @oauramos, for Anbernic H700 handhelds running [BaseOS](https://github.com/pvaibhav/BaseOS): made for the RG35XX SP, and also run on the RG SP. Other BaseOS devices are untested.
+          Proto-Zero, a fork of [Omega Zero](https://github.com/oauramos/omega-zero) by @oauramos, for Anbernic H700 handhelds running [BaseOS](https://github.com/pvaibhav/BaseOS): made for the RG35XX SP, and also run on the RG SP. Other BaseOS devices are untested.
 
-          Unzip and copy the contents of \`omega-zero-matan-${TAG}/\` to the root of the card omega-zero-matan runs from (SD1 on its own, or SD2 beside it); Omega Zero's [wiki](https://github.com/oauramos/omega-zero/wiki/Installing) has the steps, which are the same. See the [changelog](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md).
+          Unzip and copy the contents of \`proto-zero-${TAG}/\` to the root of the card Proto-Zero runs from (SD1 on its own, or SD2 beside it); Omega Zero's [wiki](https://github.com/oauramos/omega-zero/wiki/Installing) has the steps, which are the same. See the [changelog](https://github.com/${GITHUB_REPOSITORY}/blob/main/CHANGELOG.md).
 
-          Emulation by mGBA (MPL-2.0) and gpSP (GPL-2.0) for the Game Boys, Snes9x (free for non-commercial use only) and Supafaust (Mednafen's snes_faust, GPL-2.0) for the SNES, PCSX ReARMed (GPL-2.0) for the PlayStation and PPSSPP (GPL-2.0) for the PSP. Their licences, patches and source (mGBA's aside) are in \`System/licenses/\`. omega-zero-matan is free software under the GPL-3.0-or-later; its credits are in the README.
+          Emulation by mGBA (MPL-2.0) and gpSP (GPL-2.0) for the Game Boys, Snes9x (free for non-commercial use only) and Supafaust (Mednafen's snes_faust, GPL-2.0) for the SNES, PCSX ReARMed (GPL-2.0) for the PlayStation and PPSSPP (GPL-2.0) for the PSP. Their licences, patches and source (mGBA's aside) are in \`System/licenses/\`. Proto-Zero is free software under the GPL-3.0-or-later; its credits are in the README.
           NOTES
           cat >> notes.md <<NOTES
 
-          Already on omega-zero-matan? **Settings > Update** brings the console's \`System\` folder to this release on the console itself, fetching only the files that changed, as patches where it can (\`system-manifest.txt\`, \`system-files.bin\`, \`system-patches.bin\`). Before 2.6.1 it fetched \`omega-zero-aarch64\` alone.
+          Already on Proto-Zero? **Settings > Update** brings the console's \`System\` folder to this release on the console itself, fetching only the files that changed, as patches where it can (\`system-manifest.txt\`, \`system-files.bin\`, \`system-patches.bin\`). Before 2.6.1 it fetched \`omega-zero-aarch64\` alone.
           NOTES
           # a test build is a prerelease, never the latest, so a console on releases never sees it
           kind=""

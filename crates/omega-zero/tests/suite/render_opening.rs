@@ -77,7 +77,7 @@ fn the_terminal_is_x5s_mint_on_black_and_then_the_shelf() {
     assert_eq!(f.app().opening_levels(), Some((1.0, 1.0)));
     let x = ((out_w() - 576) / 2) & !1;
     let y = ((out_h() - 396) / 2) & !1;
-    // the O of OMEGA: its left stem, mint at the capitals' top, pale lower down
+    // the P of PROTO: its left stem, mint at the capitals' top, pale lower down
     assert!(
         near(rgb(&lit, x + 1, y + 2), [161, 228, 208]),
         "{:?}",
@@ -88,7 +88,11 @@ fn the_terminal_is_x5s_mint_on_black_and_then_the_shelf() {
         "{:?}",
         rgb(&lit, x + 1, y + 6)
     );
-    assert_eq!(rgb(&lit, x + 6, y + 6), [0, 0, 0], "the O is not hollow");
+    assert_eq!(
+        rgb(&lit, x + 6, y + 4),
+        [0, 0, 0],
+        "the P's bowl is not hollow"
+    );
     assert_eq!(rgb(&lit, out_w() - 4, out_h() - 4), [0, 0, 0]);
     let inked = lit.chunks_exact(4).filter(|p| p[..3] != [0, 0, 0]).count();
     let all = (out_w() * out_h()) as usize;

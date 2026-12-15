@@ -1,8 +1,8 @@
-# omega-zero-matan: what this fork changes
+# Proto-Zero: what this fork changes
 
-omega-zero-matan, this fork of [Omega Zero](https://github.com/oauramos/omega-zero) 1.2.0, brings back the parts of
-[Slot](https://github.com/slot-cfw/slot) that omega-zero left behind (its buttons, favorites,
-recents, in-game menu and settings) and adds RetroAchievements. Everything is drawn in omega-zero's
+Proto-Zero, this fork of [Omega Zero](https://github.com/oauramos/omega-zero) 1.2.0, brings back the parts of
+[Slot](https://github.com/slot-cfw/slot) that Omega Zero left behind (its buttons, favorites,
+recents, in-game menu and settings) and adds RetroAchievements. Everything is drawn in Omega Zero's
 own kit, so the new screens look like the rest of it. It is in daily use on an **Anbernic RG SP**.
 
 The short version is in the [README](README.md#about-this-fork). This page covers each change in
@@ -108,7 +108,7 @@ is made. ▲ ▼ move between the rows, ◀ ▶ change the one lit, **A on Save*
 ## Menu sounds and music
 
 The menus click and chime as they are used, and a soft tune plays on the shelf. Both are made
-by omega-zero as they play, out of sines, so no recording ships with it. Settings › Shelf ›
+by Proto-Zero as they play, out of sines, so no recording ships with it. Settings › Shelf ›
 Sound turns each off and sets each one's volume.
 
 - A cursor that moves ticks, a menu that opens chimes up, and one that closes chimes down. A
@@ -132,7 +132,7 @@ your own day. Date & Time is set on the shelf, and the next game opened keeps to
 **Favorites.** Y on a cart adds it to a FAVORITES shelf, and every favorite gets a small gold
 star at its top right corner, on every shelf it stands on. FAVORITES is sorted by system, in the
 shelves' order (GBA, GB, GBC, SNES, PS1), then by name within each system. Taking the last star
-off empties the shelf, and omega-zero moves on to the next one.
+off empties the shelf, and Proto-Zero moves on to the next one.
 
 **Recents.** With Settings › Shelf › Recents on, a RECENTS shelf stands first: the last ten games
 played, newest first. The boot opens on it, unless the handheld went off on another shelf. X on a game
@@ -151,7 +151,7 @@ A Game Boy, Game Boy Color or GBA game shown at 3x goes through one of three fil
 
 | Filter | Looks like |
 |---|---|
-| LCD | omega-zero's original LCD3x mask: scanlines and the panel's RGB stripes (default) |
+| LCD | Omega Zero's original LCD3x mask: scanlines and the panel's RGB stripes (default) |
 | Grid | A thin dark line between the game's pixels, like Slot's Grid |
 | Off | The game's pixels as they are |
 
@@ -350,7 +350,7 @@ playing when the handheld went off is picked up again, as before.
   of seconds, the cart you are on staying picked. The card is looked at by a low-priority thread
   of its own, which scans and draws only when something changed, so the shelf never stutters for
   it. While a game is in, the changes wait for the shelf.
-- **`Labels/cart_shell.txt`.** omega-zero only read `Labels/cart_shell.ini`. It now also reads
+- **`Labels/cart_shell.txt`.** Omega Zero only read `Labels/cart_shell.ini`. It now also reads
   `cart_shell.txt`, the file Slot and [Cart Studio](https://studio.slot-cfw.fyi) write, in the
   same `Name = outline color finish` format. When a game is in both files, the `.ini` wins.
 - **Labels come in where you are looking.** At boot the labels of the shelf in view are drawn
@@ -375,13 +375,13 @@ playing when the handheld went off is picked up again, as before.
 ## gpSP, as libretro ships it
 
 gpSP is built from its pinned source with no patch of its own (`cores/gpsp/build.sh`). What it
-needs to run safely on the handheld, omega-zero does from its side
+needs to run safely on the handheld, Proto-Zero does from its side
 (`crates/omega-retro/src/gpsp.rs`):
 
 - **Its code cache.** gpSP's recompiler maps its 10.5 MB cache within the 128 MB an arm64
   branch reaches of its own code, by hints the kernel may not take: in a busy process it may
   find no room and crash on its first translated block, and the kernel's own pick may lie at
-  the very edge, out of reach of the end of gpSP's code, which crashed it too. omega-zero loads
+  the very edge, out of reach of the end of gpSP's code, which crashed it too. Proto-Zero loads
   gpSP as it starts, before anything else, keeps it loaded so its code stays put, and keeps
   room for the cache within 96 MB of it. Just before gpSP's `retro_init` it fills every other
   free gap within 140 MB for the moment and lets the room go, so the cache can only be made in
@@ -418,15 +418,15 @@ it on the keyboard).
 | Row | Shows |
 |---|---|
 | PLAY | Local or Online: for a GBA game on gpSP over the cable |
-| WITH | Local: omega-zero (another handheld) or RetroArch (on this Wi-Fi) |
+| WITH | Local: Proto-Zero (another handheld) or RetroArch (on this Wi-Fi) |
 | ROLE | Host or Join |
-| MODE | Cable or Wireless, for a game that has both, linking with omega-zero |
+| MODE | Cable or Wireless, for a game that has both, linking with Proto-Zero |
 | NAME | Your name in rooms: your RetroAchievements name, or RG SP, until one is typed |
 | PASSWORD | Hosting: the room's password, or none |
 | SERVER | Hosting online: the relay, New York, Madrid, São Paulo or Singapore |
 | ADVANCED › ADDRESS | Joining online: an address to join at, past the lobby |
 
-- **With omega-zero** the handhelds link straight to each other, over the cable or the wireless
+- **With Proto-Zero** the handhelds link straight to each other, over the cable or the wireless
   adapter, with mGBA or gpSP.
 - **With RetroArch** (Local) a GBA game on gpSP links over the cable with RetroArch on the same
   Wi-Fi, through RetroArch's netplay, straight, with no relay or lobby. HOST opens a room that
@@ -503,7 +503,7 @@ is made.
 
 How it works:
 
-- **What is copied** is the card's whole `Saves` folder, with its folders: omega-zero's `.sav`
+- **What is copied** is the card's whole `Saves` folder, with its folders: Proto-Zero's `.sav`
   files and whatever a core keeps there, a PlayStation's memory cards included. A system or an
   emulator added later is backed up with no change. On the NAS it goes under the folder picked,
   as on the card: `<folder>/GBA/Pokemon - Emerald Version (USA, Europe).sav`.
@@ -545,7 +545,7 @@ achievements are evaluated exactly as in RetroArch.
 3. RetroAchievements turns on and signs in. The note under the panel shows *Signed in as …*, or
    the reason it could not sign in.
 
-On the first successful sign-in omega-zero swaps the password for the login token the site
+On the first successful sign-in Proto-Zero swaps the password for the login token the site
 returns, as RetroArch does, so the password is not kept on the card. Y on Account signs out and
 deletes the saved account.
 
@@ -639,7 +639,7 @@ there:
 | Making a PSP game's spinning disc | `omega-disc`, with its blur of rings. The disc spins up to 20 turns a second over about a second and a half, fading into the blur as it gets too fast to be seen turning; the UMD goes in once it has spun at full speed a moment, and the PSP core opens once the screen is dark |
 | The autosave: the core's state and writing it | `omega-autosave` |
 | Taking and writing a cart's state as it comes out | `omega-eject-save`. The emulator answers its ask before it closes the core. The same game put back in waits for the write before it reads its resume; another game does not |
-| omega-zero's state, Recents, Favorites, the note of a game starting | `omega-card`, in order, the newest of each file only; powering off and restarting wait for it, and nothing else does. Tests write at once |
+| Proto-Zero's state, Recents, Favorites, the note of a game starting | `omega-card`, in order, the newest of each file only; powering off and restarting wait for it, and nothing else does. Tests write at once |
 | Wi-Fi, Bluetooth, headphones, SSH, Save Backup, updates | Their own worker threads |
 | RetroAchievements: hashing, the network, taking in answers | `omega-cheevos-hash`, `omega-cheevos-net`, `omega-cheevos-answers` |
 | Friends: the relays, sealing and opening, the list | `omega-friends` |
@@ -652,7 +652,7 @@ Each frame's animations step by the time between the last two frames the panel s
 their swaps returned, rather than by when the frame began, which moves with how long recent
 frames took to make.
 
-Every line of `omega-zero.log` starts with the seconds since omega-zero started, as
+Every line of `omega-zero.log` starts with the seconds since Proto-Zero started, as
 `[   12.345] omega-zero: …`, so the time between two lines can be read off. The log says
 where a slow frame's time went, so a hitch can be found without a debugger:
 
@@ -663,7 +663,7 @@ where a slow frame's time went, so a hitch can be found without a debugger:
 - `omega-cheevos: <thread> waited N ms for the client and held it N ms`, for a call into
   RetroAchievements' client that held it, or waited for it, 50 ms or more;
 - `cheevos: N ms: …`, what rcheevos warns of, and why a request to the site failed, as curl
-  says, timed from omega-zero's start.
+  says, timed from Proto-Zero's start.
 
 ## Friends
 
@@ -701,7 +701,7 @@ pauses under it). B, or the chord again, puts it away.
 
 ### How it works
 
-There is no omega-zero server. Each handheld makes itself a key (`Config/friends/key`) and talks
+There is no Proto-Zero server. Each handheld makes itself a key (`Config/friends/key`) and talks
 through public [Nostr](https://nostr.com) relays (relay.damus.io, nos.lol, relay.primal.net,
 relay.nostr.band; two at a time, the next when one fails). The friend code is the first 50 bits
 of the key's hash. Its name is published openly with its code, so a code can be looked up; what
@@ -712,7 +712,7 @@ a half is shown offline. Nothing is sent while friends is off or no network is j
 
 ## First boot
 
-The first time omega-zero starts, before the shelf:
+The first time Proto-Zero starts, before the shelf:
 
 1. **NETWORK**, with Wi-Fi and network time switched on: join a network, or A on **CONTINUE
    OFFLINE**.
@@ -741,7 +741,7 @@ None of the steps goes back, and B does nothing on them. Settings changes each l
 | `Backups/<system>/<game>/<time>/` | Saves backed up from Settings › Saves, and each save as it was before a backup was put back or it was deleted |
 | `Config/save_backup_undo/` | The handheld's own saves as they were before Sync From Backup replaced them |
 | `System/trace-latency.on` | When it is there, each press's latency is written to the log |
-| `System/omega-zero.previous` | The omega-zero an update replaced, to go back to |
+| `System/omega-zero.previous` | The Proto-Zero an update replaced, to go back to |
 | `Screenshots/<system>/` | SELECT + X's pictures, `<game> <date>_<time>.png` |
 | `Labels/cart_shell.txt` | Cart shells as Slot and Cart Studio write them |
 | `Config/friends/key` | The handheld's friends key, readable only by root |
@@ -781,7 +781,7 @@ New keys in `Config/omega-zero.state`. A card from before this fork reads each o
 ## Building and installing
 
 Each version is released on GitHub with the whole card tree as a zip, and `omega-zero-aarch64`
-on its own with its SHA-256. On a card that already runs omega-zero, copy `omega-zero-aarch64`
+on its own with its SHA-256. On a card that already runs Proto-Zero, copy `omega-zero-aarch64`
 over `System/omega-zero`, or update from the console. The cores and scripts are unchanged.
 
 ### Updating on the console
@@ -804,8 +804,8 @@ X on Update puts off an update offered, until the next look for one, and stops o
 before its next file: what it fetched is thrown away and the card stays as it was. One already in
 place waits for its restart.
 
-*NO NETWORK*, *BAD DOWNLOAD* and the like say what stopped it, and leave omega-zero as it was.
-Only omega-zero itself is updated this way; a release that changes the cores says so, and needs
+*NO NETWORK*, *BAD DOWNLOAD* and the like say what stopped it, and leave Proto-Zero as it was.
+Only Proto-Zero itself is updated this way; a release that changes the cores says so, and needs
 its zip.
 
 ### Releases
@@ -898,4 +898,4 @@ Everything credited in the [README](README.md#credits-and-licence) still applies
 - `libretro.h` from [libretro-common](https://github.com/libretro/libretro-common) (MIT), in
   `crates/omega-cheevos/c/include`.
 
-The fork is licensed, like omega-zero, under the GPL-3.0-or-later. It was written with Claude.
+The fork is licensed, like Omega Zero, under the GPL-3.0-or-later. It was written with Claude.
