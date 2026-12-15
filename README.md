@@ -1,4 +1,4 @@
-<h1 align="center"><img src="assets/logo/omega-zero-logo@2x.png" width="420" alt="Proto-Zero"></h1>
+<h1 align="center"><img src="assets/logo/proto-zero-logo@2x.png" width="420" alt="Proto-Zero"></h1>
 
 <p align="center"><b>A cartridge-shelf frontend for Anbernic H700 handhelds, tuned for the RG SP.</b><br>
 GBA, Game Boy, Game Boy Color, SNES, PlayStation and PSP, on a shelf of carts, discs and UMDs

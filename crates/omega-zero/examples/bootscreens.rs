@@ -1,6 +1,6 @@
 //! The boot images as an old PC's BIOS screen, after Award's, told about omega-zero: the
 //! still screen the bootloader shows while Linux starts, in the opening's letters and where its
-//! terminal prints, so it runs on into the opening. The OmegaZero logo stands where Award put
+//! terminal prints, so it runs on into the opening. The Proto-Zero logo stands where Award put
 //! its Energy Star.
 //!
 //! `bootscreens OUT_DIR` writes OUT_DIR/bootlogo-<w>x<h>.bmp for each panel omega-zero runs on,
@@ -44,7 +44,7 @@ fn main() {
         std::process::exit(2);
     };
     let logo_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logo/omega-zero-logo-bios.png");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logo/proto-zero-logo-bios.png");
     let logo =
         read_png(&logo_path).expect("read the BIOS logo; make it with assets/logo/bioslogo.sh");
     let faces: Vec<(u32, UndoFace)> = lines()

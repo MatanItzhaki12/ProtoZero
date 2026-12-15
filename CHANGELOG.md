@@ -8,6 +8,9 @@
   handheld still named the old default, omega-zero, goes by proto-zero online. Nothing on the
   card moves: the program, its settings and its logs keep Omega Zero's names, and 2.8 handhelds
   still link with and see 3.0 ones as friends.
+- **A new logo.** Proto-Zero's own lettering on a leaned hexagon badge, in place of the title
+  traced from Mega Man Zero 2's artwork: on the boot screen, the README and the site. The chrome,
+  the plate, the circuits and the light are still drawn the way Omega Zero's logo drew them.
 - **Switch Local, to try.** FireRed, LeafGreen and Emerald on gpSP have a third WITH on the
   link screen, Switch: the handheld opens a room a Switch nearby running FireRed or LeafGreen
   finds in its Union Room or Direct Corner, as it would another Switch, and the game's wireless

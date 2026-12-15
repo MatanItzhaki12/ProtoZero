@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Omega Zero Matan</title>
+<title>Proto-Zero</title>
 <!--
-  The omega-zero title logo, drawn as SVG by the script below.
+  The Proto-Zero title logo, drawn as SVG by the script below. Its letters and its badge are
+  Proto-Zero's own; the chrome bevel, the plate, the circuits and the light come from Omega
+  Zero's logo by Otávio (@oauramos).
 
   Opened as is, it fills the window. With ?w=640&h=480&logo=414 it is framed for a fixed screen
   instead: a w x h page with the logo `logo` pixels wide in the middle, and &pixel=2 lays it out
@@ -31,18 +33,39 @@
 </style>
 </head>
 <body>
-<svg id="logo" viewBox="205 10 700 430" role="img" aria-label="Omega Zero Matan"></svg>
+<svg id="logo" viewBox="205 10 700 430" role="img" aria-label="Proto-Zero"></svg>
 <script>
-// Letter shapes traced from the Mega Man Zero 2 artwork. Each glyph is a list of
-// rings (outer contour plus any counters), with x measured from its left edge.
-const GLYPHS = {"O":[[[81.3,168.4],[45.5,168.1],[27.0,189.4],[0.0,257.9],[1.3,275.4],[2.8,278.6],[37.3,278.9],[57.8,257.6],[84.5,189.1]],[[64.3,192.1],[66.3,194.1],[42.8,254.4],[40.8,255.6],[19.8,255.4],[18.3,252.6],[40.8,193.6],[43.3,191.9]]],"M":[[[101.5,168.6],[83.0,169.1],[51.5,228.6],[47.5,233.6],[46.2,233.4],[46.0,230.9],[61.0,168.9],[41.7,169.1],[0.7,273.4],[0.0,278.9],[9.0,279.4],[11.2,277.6],[31.5,226.6],[33.0,230.4],[23.0,276.9],[25.7,279.4],[32.7,279.4],[35.5,277.9],[64.5,228.1],[66.7,226.4],[68.0,228.6],[49.0,278.4],[51.0,279.4],[60.2,278.4],[101.5,172.1]]],"E":[[[91.5,168.6],[43.2,168.4],[42.0,169.4],[0.0,278.6],[50.7,278.6],[49.5,255.9],[47.2,254.6],[24.0,254.4],[23.7,250.9],[30.5,235.4],[52.0,234.6],[54.7,230.1],[60.5,212.6],[42.5,212.1],[40.0,210.1],[46.2,192.9],[48.7,191.4],[73.7,191.1],[90.7,171.4]]],"G":[[[79.8,168.6],[45.3,168.4],[26.8,189.4],[0.0,257.1],[2.5,278.9],[36.3,279.1],[54.8,258.6],[69.8,220.9],[69.5,217.1],[39.3,216.9],[37.0,217.9],[46.8,235.9],[46.5,240.6],[41.3,253.6],[39.5,255.4],[20.5,255.4],[17.8,254.1],[17.0,252.1],[40.8,192.1],[62.0,191.6],[64.5,194.6],[59.5,208.1],[74.3,208.4],[82.0,188.6]]],"A":[[[75.3,168.6],[59.8,168.1],[53.5,169.6],[0.3,275.4],[0.0,278.9],[12.0,279.1],[20.3,263.4],[23.3,260.6],[34.0,260.6],[35.8,262.9],[32.5,278.9],[45.5,278.6]],[[49.8,205.6],[51.3,209.1],[44.0,235.4],[42.0,237.1],[36.5,237.1],[34.8,233.9]]],"Z":[[[94.0,168.4],[44.5,168.1],[43.0,169.1],[35.2,190.4],[64.5,190.9],[66.5,193.1],[8.7,254.9],[0.0,276.4],[0.2,278.6],[51.7,279.1],[54.0,277.6],[61.0,259.6],[61.0,256.4],[29.7,256.1],[28.7,252.6],[86.0,191.4]]],"Ez":[[[92.7,168.6],[42.7,168.1],[41.2,169.4],[0.0,275.4],[0.0,278.9],[48.0,279.4],[51.5,277.6],[58.0,261.4],[58.7,256.4],[26.0,256.1],[24.7,254.9],[25.0,250.9],[33.0,233.1],[56.7,232.6],[60.0,230.4],[66.2,212.9],[42.2,211.4],[41.5,208.4],[47.7,192.6],[49.7,190.9],[84.5,190.6]]],"R":[[[89.5,168.4],[41.5,168.9],[0.3,274.6],[0.0,278.6],[12.0,279.4],[15.3,276.6],[47.8,192.4],[50.8,190.9],[68.0,190.9],[70.5,193.1],[73.0,199.1],[68.5,211.6],[56.5,219.9],[41.8,220.1],[40.8,221.1],[45.3,277.4],[48.8,279.4],[60.8,279.4],[63.3,278.1],[60.0,236.1],[63.0,232.6],[78.3,222.9],[93.8,183.9]]]};
+// The letters, drawn upright on a grid 111 units tall (0 at the top), then leaned forward:
+// square, with a 45 degree corner cut where a stroke turns. Each glyph is a list of rings (the
+// outline, then any counters), x measured from its left edge.
+const T = 22, C = 14, H = 111, LEAN = 0.36;
+const UPRIGHT = {
+  P: [[[0, 0], [50, 0], [64, C], [64, 62 - C], [50, 62], [T, 62], [T, H], [0, H]],
+      [[T, 20], [42, 20], [42, 42], [T, 42]]],
+  R: [[[0, 0], [50, 0], [64, C], [64, 50], [57, 58], [66, 70], [66, H], [44, H], [44, 78], [30, 62],
+       [T, 62], [T, H], [0, H]],
+      [[T, 20], [42, 20], [42, 42], [T, 42]]],
+  O: [[[C, 0], [64 - C, 0], [64, C], [64, H - C], [64 - C, H], [C, H], [0, H - C], [0, C]],
+      [[T, 20], [42, 20], [42, 91], [T, 91]]],
+  T: [[[0, 0], [66, 0], [66, 20], [44, 20], [44, H], [T, H], [T, 20], [0, 20]]],
+  Z: [[[0, 0], [64, 0], [64, 20], [28, 91], [64, 91], [64, H], [0, H], [0, 91], [36, 20], [0, 20]]],
+  E: [[[C, 0], [62, 0], [62, 20], [T, 20], [T, 45], [54, 45], [54, 65], [T, 65], [T, 91], [62, 91],
+       [62, H], [C, H], [0, H - C], [0, C]]],
+};
+const lean = ([x, y]) => [x + (H - y) * LEAN, 168 + y];
+const GLYPHS = Object.fromEntries(Object.entries(UPRIGHT).map(([ch, rings]) => [ch, rings.map(r => r.map(lean))]));
+const WIDTH = ch => Math.max(...UPRIGHT[ch][0].map(p => p[0]));
 
-// Where each glyph's left edge sits, as the artwork spaced them. Ez is the E from ZERO, E the
-// one from MEGAMAN.
-const WORDS = [
-  [['O', 254.7], ['M', 317.6], ['E', 389.9], ['G', 452.6], ['A', 511.1]],
-  [['Z', 567.4], ['Ez', 635.4], ['R', 700.1], ['O', 777.6]],
-];
+// Where each glyph's left edge sits: the letters a gap apart, and room for the hyphen between
+// the words.
+const GAP = 9, HYPHEN = 44;
+const WORDS = (() => {
+  let x = 240;
+  return ['PROTO', 'ZERO'].map((word, i) => {
+    if (i) x += HYPHEN;
+    return [...word].map(ch => { const at = [ch, x]; x += WIDTH(ch) + GAP; return at; });
+  });
+})();
 
 // Extra room between letters on top of that: 3.5 is about 2 pixels on the boot screen.
 // Letter n of the title moves right by at(n); things between letters use halves.
@@ -186,17 +209,17 @@ function letter(parent, rings, w, faceFill) {
 
 // ---------- the emblem behind the title ----------
 const NAVY = '#0c037f';
-function hourglass(top, bottom, lt, lb, rb, rt) {
-  // each side is x = x0 + s * (y - y0)
-  const X = (L, y) => L[0] + L[2] * (y - L[1]);
-  const meet = (A, B) => { const y = (B[0] - A[0] - B[2] * B[1] + A[2] * A[1]) / (A[2] - B[2]); return [X(A, y), y]; };
-  return [[X(lt, top), top], [X(rt, top), top], meet(rt, rb), [X(rb, bottom), bottom], [X(lb, bottom), bottom], meet(lt, lb)];
+// A badge: a long hexagon leaned like the letters, its points left and right. badge(d) is the
+// same hexagon d units in from every side.
+const BADGE = { cx: 676, cy: 225, w: 318, h: 160, point: 96 };
+function badge(d) {
+  const { cx, cy, w, h, point } = BADGE, slant = LEAN * 0.6;
+  const k = Math.hypot(point, h) / h;                       // a slanted side moved in d, along x
+  const pts = [[-w + d * k, 0], [-w + point + d * k, -h + d], [w - point - d * k, -h + d],
+               [w - d * k, 0], [w - point - d * k, h - d], [-w + point + d * k, h - d]];
+  return pts.map(([x, y]) => [cx + x - y * slant, cy + y]);
 }
-const side = (L, dx) => [L[0] + dx, L[1], L[2]];
-const LT = [439, 64, 1.36], LB = [474, 299, -1.18], RB = [805, 299, 1.38], RT = [974, 64, -1.08];
-const navyPoly = hourglass(64, 377, LT, LB, RB, RT);
-const linePoly = hourglass(74.5, 366, side(LT, 18.5), side(LB, 12.5), side(RB, -19.5), side(RT, -17));
-const orangePoly = hourglass(78.5, 360.5, side(LT, 32), side(LB, 21), side(RB, -31), side(RT, -29));
+const navyPoly = badge(0), linePoly = badge(11), orangePoly = badge(18);
 
 function convexHull(points) {
   const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -222,7 +245,8 @@ const plateEdgeAt = (x, pick) => pick(...PLATE.flatMap((p, i) => {   // y where 
 
 // The emblem slides sideways so its middle sits under the middle of the title,
 // and the view is framed around both.
-const EMBLEM_CX = 676, EMBLEM_LEFT = 380, EMBLEM_RIGHT = 974;
+const EMBLEM_CX = BADGE.cx;
+const EMBLEM_LEFT = Math.min(...navyPoly.map(p => p[0])), EMBLEM_RIGHT = Math.max(...navyPoly.map(p => p[0]));
 const plateXs = PLATE.map(p => p[0]);
 const titleCx = (Math.min(...plateXs) + Math.max(...plateXs)) / 2;
 const shiftX = titleCx - EMBLEM_CX;
@@ -259,19 +283,6 @@ const silhouette = (tag, attrs, parent = border) => OUTLINE.width > 0 && !blocks
 
 const emblem = el('g', { transform: `translate(${f(shiftX)} 0)` }, svg);
 const emblemBorder = el('g', { transform: `translate(${f(shiftX)} 0)` }, border);
-const DISC = { cx: 675, cy: 225, r: 183 };
-const discD = `M${DISC.cx - DISC.r},${DISC.cy}a${DISC.r},${DISC.r} 0 1,0 ${2 * DISC.r},0a${DISC.r},${DISC.r} 0 1,0 ${-2 * DISC.r},0Z`;
-// Wedges at two tips of the hourglass bite into the disc behind it. With a border they take its
-// colour, since a pocket of background inside the border would read as a hole; without one they
-// are cut out of the disc, so the background shows through.
-const WEDGES = 'M439,64 L553,184 L602,184 Z M911,377 L784,257 L745,257 Z';
-if (OUTLINE.width > 0) {
-  el('circle', { ...DISC, fill: NAVY }, emblem);
-  el('path', { d: WEDGES, fill: OUTLINE.color, 'clip-path': clip(discD) }, emblem);
-} else {
-  el('circle', { ...DISC, fill: NAVY, 'clip-path': clip('M0,0H1400V500H0Z' + WEDGES, 'evenodd') }, emblem);
-}
-silhouette('circle', DISC, emblemBorder);
 const navyD = roundedPath(navyPoly, 2);
 el('path', { d: navyD, fill: NAVY }, emblem);
 silhouette('path', { d: navyD }, emblemBorder);
@@ -323,11 +334,6 @@ el('path', { d: orangeD, fill: gradient('radialGradient', { cx: 690, cy: 215, r:
 })();
 
 el('path', { d: roundedPath(linePoly, 6), fill: 'none', stroke: '#fff', 'stroke-width': 3 }, emblem);
-// the two slanted cuts that turn the hourglass into a Z
-for (const cut of [[[621, 130], [695, 130], [647, 170], [573, 170]], [[702.5, 276], [772.5, 276], [733, 309.5], [663, 309.5]]]) {
-  el('path', { d: roundedPath(cut, 2), fill: NAVY }, emblem);
-  el('path', { d: roundedPath(offsetRing(cut, -4.5).outer, 3), fill: 'none', stroke: '#fff', 'stroke-width': 3 }, emblem);
-}
 
 // ---------- black plate with a silver rim ----------
 const plateD = pathOf([PLATE]);
@@ -351,12 +357,9 @@ LAYOUT.forEach((word, i) => {
   for (const [ch, x] of word) letter(words, place(ch, x), 6, i ? fire : blue);
 });
 
-// the little chrome chip wedged between the two words
-const chip = el('g', { transform: `translate(${at(4.5)} 0)` }, words);
-el('path', { d: 'M587,207 L602,207 L583,228 Z', fill: gradient('linearGradient', { x1: 590, y1: 207, x2: 588, y2: 228 },
-  [[0, '#8f86a8'], [0.45, '#f6efe0'], [1, '#d9c9b4']]) }, chip);
-el('path', { d: 'M601,202 L587,202 Q585,202 584,204 L575.5,229', fill: 'none', stroke: '#c98b5c', 'stroke-width': 1.3, 'stroke-linecap': 'round' }, chip);
-el('path', { d: 'M602,208.5 L605,210 L580,237.5 L577,236 Z', fill: '#d8814c', stroke: '#2a1408', 'stroke-width': 0.6 }, chip);
+// the hyphen between the words, a chrome bar leaned like the letters
+const hyphenX = WORDS[0][WORDS[0].length - 1][1] + WIDTH('O') + GAP + (HYPHEN - 34) / 2 + at(4.5);
+letter(words, [[[0, 46], [34, 46], [34, 66], [0, 66]].map(([x, y]) => { const [lx, ly] = lean([x, y]); return [lx + hyphenX, ly]; })], 4, 'rgb(196,200,210)');
 
 // ---------- light: two flares and two glints ----------
 const glow = el('g', { style: 'mix-blend-mode:screen' }, svg);
@@ -373,30 +376,6 @@ for (const [x, y, size] of [[corner[0] - 3, corner[1] + 3, 1.2], [729 + at(6.5),
   el('ellipse', { rx: 16, ry: 2.2, fill: ray, transform: 'rotate(90) scale(.9 1)' }, glint);
 }
 
-// the MATAN tag hangs under the plate, in the middle of the title, above the light so the glow
-// doesn't wash it out: this fork's name where Omega Zero's TM was
-const tm = el('g', {}, svg);
-const tmX = titleCx;
-const tmTop = plateEdgeAt(tmX, Math.max);
-const TAG_W = SCREEN && SCREEN.p > 1 ? Math.max(88, 32 / SCREEN.k) : 88;
-const tmBox = { x: f(tmX - TAG_W / 2), y: f(tmTop), width: f(TAG_W), height: f(319 - tmTop), rx: 2 };
-el('rect', { ...tmBox, fill: NAVY }, tm);
-silhouette('rect', tmBox);
-if (SCREEN && SCREEN.p > 1) {
-  // too few pixels for a typeface: MATAN spelled out in pixels, five rows high
-  const GLYPH = ['#...#..##..###..##..#..#', '##.##.#..#..#..#..#.##.#', '#.#.#.####..#..####.#.##',
-                 '#...#.#..#..#..#..#.#..#', '#...#.#..#..#..#..#.#..#'];
-  const [cx, top] = toPixel([tmX, tmTop]), bottom = toPixel([tmX, 319])[1];
-  const X = Math.round(cx - GLYPH[0].length / 2), Y = Math.round((top + bottom) / 2 - 2.5), u = 1 / SCREEN.k;
-  GLYPH.forEach((row, j) => [...row].forEach((c, i) => {
-    if (c !== '#') return;
-    const [x, y] = fromPixel([X + i, Y + j]);
-    el('rect', { x, y, width: u, height: u, fill: '#fff' }, tm);
-  }));
-} else {
-  el('text', { x: f(tmX), y: 312.5, 'text-anchor': 'middle', fill: '#fff', 'font-family': 'Arial, Helvetica, sans-serif',
-    'font-weight': 700, 'font-size': 19, 'letter-spacing': 1 }, tm).textContent = 'MATAN';
-}
 </script>
 </body>
 </html>

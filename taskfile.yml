@@ -284,7 +284,7 @@ tasks:
   bootlogos:logo:
     desc: >-
       Render the boot images in card/System as they were before the BIOS screen: the logo from
-      assets/logo/omega-zero-logo.html over the shelf's grid, one per panel so the grid stays
+      assets/logo/proto-zero-logo.html over the shelf's grid, one per panel so the grid stays
       whole. STYLE=smooth for the drawn-straight version instead of pixel art (needs Google
       Chrome and ImageMagick)
     vars:
