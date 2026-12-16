@@ -76,6 +76,7 @@ pub mod screens;
 mod screenshot;
 pub mod session;
 pub mod setup;
+pub mod setup_web;
 pub mod spawn;
 pub mod ssh;
 pub mod start_notice;
