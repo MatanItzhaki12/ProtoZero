@@ -1,24 +1,28 @@
-//! The GAMEPLAY and SHELF panels Settings opens from CONFIGS: Slot's settings omega-zero did not
-//! have, in a lone panel each, as THEME is. Left and Right change the row the cursor is on, A
-//! steps it on, and B or MENU go back to Settings. Each row's note, under the rows, says what it
-//! does.
+//! The panels Settings opens from CONFIGS, and those they open in turn: Slot's settings
+//! omega-zero did not have, in a lone panel each, as THEME is. Left and Right change the row the
+//! cursor is on, A steps it on, and B or MENU go back to Settings. Each row's note, under the
+//! rows, says what it does.
 //!
-//! GAMEPLAY: Fast Forward's speed, its Sound and Rumble, which stood in CONFIGS, then Load State
-//! on Insert, Save State on Eject, Rewind, Turbo Buttons, Frame Blending and the Game Boy's
-//! Palette. Game Hints opens GAME HINTS (hint_settings.rs): the AI service the in-game menu's
-//! Game Hint asks, its key and model. Its last row, Emulators, opens
-//! EMULATORS: the core each system's games run on unless one was switched by hand in the core
-//! picker, and a row a system to put those back on it.
+//! DISPLAY: the Screen Filter, the Game Boy Palette, Color Correction, Frame Blending, the
+//! screen's Brightness and Blue Light Filter, the Borders and the PSP Screen.
 //!
-//! SHELF: Recents, Game Titles, the Clock's 12 or 24 hours, Lid Power Off, the Boot Animation,
-//! the opening's terminal, off unless switched on, and the Menu Sounds and Menu Music.
+//! GAMEPLAY: Fast Forward's speed and its Sound, Rewind, Turbo Buttons, Run-Ahead, Rumble, Load
+//! State on Insert and Save State on Eject. Online Play opens ONLINE PLAY: the name and the relay
+//! of online rooms. Game Hints opens GAME HINTS (hint_settings.rs): the AI service the in-game
+//! menu's Game Hint asks, its key and model. Its last row, Emulators, opens EMULATORS: the core
+//! each system's games run on unless one was switched by hand in the core picker, and a row a
+//! system to put those back on it.
 //!
-//! ACHIEVEMENTS, opened from CONFIGS' RetroAchievements: switching them on, the account and
+//! SHELF: Recents, Shelf Order, Game Titles, the Clock's 12 or 24 hours, Lid Power Off, the Boot
+//! Animation, and the ways into SOUND (the Menu Sounds and Menu Music), THEME and LABELS.
+//!
+//! ACHIEVEMENTS, opened from CONFIGS' Achievements: switching them on, the account and
 //! Hardcore. Its Account row signs in on the keyboard, as Labels signs in to ScreenScraper: A
-//! asks for the user name and then the password, and Y signs out.
+//! asks for the user name and then the password, and Y signs out, once asked.
 
 use omega_input::{Action, Btn};
 use omega_store::{Blending, Core, Platform, LID_OFF_MINUTES, MENU_VOLUME_MAX};
+use omega_ui::kit::bar::Hint;
 use omega_ui::kit::palette::Palette;
 use omega_ui::kit::panel::panel_face;
 use omega_ui::kit::row::{panel_height, row_face, row_rect, Row};
@@ -30,12 +34,14 @@ use crate::screens::keyboard::{type_key, Typed};
 use crate::screens::lone::{notes, notes_height, over, rows_height, Lone, NOTE_GAP, NOTE_X};
 use crate::screens::settings::{ff_next, SettingsRow};
 
+mod ask;
 mod cores;
 mod panel;
 mod screen;
 mod typing;
 mod values;
 
+pub use ask::Ask;
 pub use panel::{options_panel_face, options_panel_face_w};
 
 /// How wide a panel is, in art pixels: room for Load State on Insert and a palette's name.
@@ -600,7 +606,9 @@ impl OptionRow {
             OptionRow::Blending => "Frame Blending",
             OptionRow::Palette => "Game Boy Palette",
             OptionRow::Recents => "Recents",
-            OptionRow::ShelfSort | OptionRow::SavesSort => "Sort Games",
+            // the state keeps `shelf_by_play` and `saves_by_play`, as when both were Sort Games
+            OptionRow::ShelfSort => "Shelf Order",
+            OptionRow::SavesSort => "Saves Order",
             OptionRow::Titles => "Game Titles",
             OptionRow::Clock => "Clock",
             OptionRow::LidOff => "Lid Power Off",
@@ -695,7 +703,7 @@ impl OptionRow {
             OptionRow::ColourCorrection => "Colors as the old screens had",
             OptionRow::Brightness => "SELECT+Up and Down do this too",
             OptionRow::BlueLight => "Warms the picture for the dark",
-            OptionRow::Borders => "A little console round a smaller picture",
+            OptionRow::Borders => "A console round a smaller picture",
             OptionRow::FastForward => "How fast fast-forward plays",
             OptionRow::FastForwardSound => "Sound while fast-forwarding",
             OptionRow::Rumble => "For games with a rumble pak",
@@ -715,7 +723,7 @@ impl OptionRow {
             OptionRow::BootAnimation => "The terminal before the shelf",
             OptionRow::Sound => "Menu sounds and music",
             OptionRow::Theme => "The background, its color and the font",
-            OptionRow::Labels => "Cart labels: ScreenScraper and the holo",
+            OptionRow::Labels => "Cart labels: ScreenScraper and holo",
             OptionRow::MenuSounds => "Clicks and chimes in the menus",
             OptionRow::SoundsVolume => "How loud the menu sounds are",
             OptionRow::MenuMusic => "A soft tune on the shelf",
@@ -723,14 +731,15 @@ impl OptionRow {
             OptionRow::Emulators => "Each system's default core",
             OptionRow::DefaultCore(_) => "Games not switched by hand",
             OptionRow::Switched(_) => "A puts them on the default",
-            OptionRow::Cheevos => "Check games for achievements",
-            OptionRow::Account => "A signs in, Y signs out",
-            OptionRow::Hardcore => "No state loads or rewind, from the next game",
+            OptionRow::Cheevos => "Achievements from the next game on",
+            // who is signed in, or what is missing: `App::achievements_note`
+            OptionRow::Account => "",
+            OptionRow::Hardcore => "No states or rewind; restarts the game",
             OptionRow::OnlinePlay => "Your name and relay for online rooms",
             OptionRow::OnlineName => "What the other player sees",
             OptionRow::Relay => "The nearest is the quickest",
-            OptionRow::PspScreen => "Fit fills the width; each game can differ",
-            OptionRow::GameHints => "AI keys and the phone chat for Game Hint",
+            OptionRow::PspScreen => "Fit fills the width; each game its own",
+            OptionRow::GameHints => "AI, key and phone chat for Game Hint",
             OptionRow::SavesNas => "Saves copied to a NAS, and back",
             OptionRow::SavesSearch => "Find a game by its name",
             OptionRow::SavesAutoBackup => "How many automatic backups each game keeps",
@@ -742,11 +751,12 @@ impl OptionRow {
             OptionRow::SavesNoMatch => "No games here",
             OptionRow::GameSaveMenu => "Its save and backups",
             OptionRow::GameStatesMenu => "Its save states",
-            OptionRow::GameSave => "X deletes it",
+            // when it was saved, or that there is none: `App::saves_note`
+            OptionRow::GameSave => "",
             OptionRow::GameBackUp => "Keeps a copy of the save on the handheld",
-            OptionRow::GameBackup(_) => "Y restores it, X deletes it",
-            OptionRow::GameState(_) => "X deletes it",
-            OptionRow::GameNoStates => "Saved states and the resume point show here",
+            // when it was made, or on which core: `App::saves_note`
+            OptionRow::GameBackup(_) | OptionRow::GameState(_) => "",
+            OptionRow::GameNoStates => "Save states and resume points go here",
             OptionRow::GameBackupsHeading => "Copies of the save, kept on the handheld",
             OptionRow::BackupOn => "Saves copy to a NAS as they're made",
             OptionRow::BackupNas => "A Samba share on this Wi-Fi",
@@ -762,22 +772,22 @@ impl OptionRow {
             OptionRow::FriendCode => "Friends type this to add you",
             OptionRow::FriendsOnline => "Off, friends see you as offline",
             OptionRow::FriendsGame => "Whether friends see what you play",
-            OptionRow::FriendToasts => "A note when a friend comes online or plays",
+            OptionRow::FriendToasts => "A note when a friend is on or playing",
             OptionRow::FriendAdd => "Type their friend code",
             OptionRow::FriendInvite => "Opens a room and asks them in",
             OptionRow::FriendRemove => "They are taken off your list",
-            OptionRow::SetupTime => "Setting the date and time from the network",
-            OptionRow::SetupSignIn => "Your account, for achievements and your name",
+            OptionRow::SetupTime => "Setting the clock from the network",
+            OptionRow::SetupSignIn => "Your account: achievements, your name",
             OptionRow::SetupSkip => "Settings can sign in later",
             OptionRow::SetupDone => "Friends and online rooms see this name",
-            OptionRow::SetupPhone => "Send games and sign in from a bigger screen",
+            OptionRow::SetupPhone => "Send games and sign in from a phone",
             OptionRow::SetupHandheld => "Sign in here, on the keyboard",
             OptionRow::SetupArrived | OptionRow::SetupSending | OptionRow::SetupWebDone => {
                 "Scan the code with a phone's camera"
             }
             OptionRow::SetupScraperSignIn => "Your account, for cart labels",
-            OptionRow::HintAi => "Game Hint asks it, with your own API key",
-            OptionRow::HintFree => "Gemini's API has a free tier: A picks it",
+            OptionRow::HintAi => "Game Hint asks it, with your API key",
+            OptionRow::HintFree => "Gemini has a free tier: A picks it",
             // the service's own: `App::hints_note`
             OptionRow::HintKey | OptionRow::HintModel => "",
             // a friend's own: `App::friends_note`
@@ -906,9 +916,12 @@ pub struct OptionsView {
     pub qr: Option<crate::hint::Qr>,
     /// A line under the note: where a computer's browser finds the QR code's page.
     pub web: Option<String>,
+    /// The rows in view drawn dim: those whose A is refused until something else is set up,
+    /// which their note names.
+    pub dim: Vec<OptionRow>,
 }
 
-/// How Sort Games says which order it is.
+/// How Shelf Order and Saves Order say which order they are.
 fn sort_word(by_play: bool) -> &'static str {
     if by_play {
         "PLAY TIME"
@@ -929,10 +942,22 @@ fn volume_step(at: u8, right: bool) -> u8 {
     }
 }
 
+/// A choice of `items` one on from `at`, or back, round from one end to the other: a list of
+/// choices wraps, where a number stops at its ends (`step_held`).
 fn step<T: Copy + PartialEq>(items: &[T], at: T, right: bool) -> T {
     let n = items.len();
     let i = items.iter().position(|x| *x == at).unwrap_or(0);
     items[if right { (i + 1) % n } else { (i + n - 1) % n }]
+}
+
+/// A number of `items` one up from `at`, or down, held at the first and the last rather than
+/// wrapping round, as a volume is.
+fn step_held<T: Copy + PartialEq>(items: &[T], at: T, right: bool) -> T {
+    let i = items.iter().position(|x| *x == at).unwrap_or(0);
+    items[match right {
+        true => (i + 1).min(items.len() - 1),
+        false => i.saturating_sub(1),
+    }]
 }
 
 /// A relay's name as the panel prints it, by its place in RetroArch's list.
@@ -947,3 +972,19 @@ pub fn relay_word(relay: u8) -> &'static str {
 }
 
 impl App {}
+
+#[cfg(test)]
+mod tests {
+    use super::{step, step_held};
+
+    #[test]
+    fn a_list_wraps_and_a_number_stops_at_its_ends() {
+        let items = [1, 2, 3];
+        assert_eq!(step(&items, 3, true), 1);
+        assert_eq!(step(&items, 1, false), 3);
+        assert_eq!(step_held(&items, 3, true), 3);
+        assert_eq!(step_held(&items, 1, false), 1);
+        assert_eq!(step_held(&items, 2, true), 3);
+        assert_eq!(step_held(&items, 2, false), 1);
+    }
+}

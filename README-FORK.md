@@ -30,7 +30,9 @@ full: what it does, its defaults, and the files it keeps on the card.
 ## Controls
 
 The buttons are Slot's. The CONTROLS panel (a tap of SELECT on the shelf) lists them for the shelf
-you are on.
+you are on, a PSP game's stick as its own Stick setting has it. The bar names what X and Y do
+on the row picked wherever they do something (Saves, Game Hints, Update, Account), and a row a
+press would be refused on is dim, its note saying what comes first.
 
 ### On the shelf
 
@@ -46,7 +48,7 @@ you are on.
 | **Y** | Add the cart to Favorites, or take it off |
 | **START** | Pick the core, on GBA and SNES carts, as START is let go (X still works too) |
 | **START + MENU** | The friends list (see [Friends](#friends)) |
-| **X on Recents** | Take the game off Recents, as on Slot; it stays on its own shelf |
+| **X on Recents** | Take the game off Recents (asked first), as on Slot; it stays on its own shelf |
 | **MENU** | Settings |
 | SELECT | CONTROLS |
 | **SELECT + START** | The cart editor: change the cart's look (below) |
@@ -132,7 +134,7 @@ off empties the shelf, and Proto-Zero moves on to the next one.
 
 **Recents.** With Settings › Shelf › Recents on, a RECENTS shelf stands first: the last ten games
 played, newest first. The boot opens on it, unless the handheld went off on another shelf. X on a game
-there takes it off Recents, as on Slot. The game stays on its own shelf, and the pick moves to
+there asks, then takes it off Recents, as on Slot. The game stays on its own shelf, and the pick moves to
 the game that takes its place.
 
 Both lists are kept in Slot's own files and format (`Config/favorites.txt` and
@@ -201,7 +203,7 @@ In the core picker (START on the shelf), Y puts the game back on its system's de
 picking the default keeps no core of its own for the game, so it follows the default from then
 on. A toast says so when the picker opens on a game switched by hand.
 
-**RetroAchievements ›** (in CONFIGS, under Shelf; B goes back to Settings)
+**Achievements ›** (in CONFIGS, under Shelf; B goes back to Settings)
 
 | Row | Choices | Default |
 |---|---|---|
@@ -214,7 +216,7 @@ on. A toast says so when the picker opens on a game switched by hand.
 | Row | Choices | Default |
 |---|---|---|
 | Recents | Show, Hide | Hide |
-| Sort Games | Name, Play Time: each system's shelf and FAVORITES by name, or the most played first (the rest by name) | Name |
+| Shelf Order | Name, Play Time: each system's shelf and FAVORITES by name, or the most played first (the rest by name) | Name |
 | Game Titles | Show, Hide: the picked cart's name under the top bar | Hide |
 | Clock | 12-hour, 24-hour: the top bar and Date & Time | 24-hour |
 | Lid Power Off | 1, 3, 5, 10, 15, 30 minutes | 3 |
@@ -253,7 +255,7 @@ goes straight to the save states without the menu flashing up first.
 | SETTINGS | Display › · Gameplay › · Achievements › · Controls › |
 | DISPLAY | Screen Filter · Game Boy Palette · Color Correction · Frame Blending · Brightness · Blue Light Filter · Borders · PSP Screen (for this game) |
 | GAMEPLAY | Fast Forward · Fast Forward Sound · Rewind · Turbo Buttons · Run-Ahead (gpSP) · Rumble · Load State on Insert · Save State on Eject · Stick (PSP) |
-| ACHIEVEMENTS | Game · Unlocked · View All › · RetroAchievements · Hardcore |
+| ACHIEVEMENTS | Game · Unlocked · View All › · Achievements · Hardcore |
 | ALL ACHIEVEMENTS | Every achievement of the game, unlocked or locked |
 | CONTROLS | Every button, for the system being played |
 
@@ -313,7 +315,7 @@ from any point, with RetroAchievements or without.
 | AI on Handheld | Off, Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek, OpenRouter | Off |
 | API Key | ADD for the service picked, or CHANGE once a key is saved (its note then says "Key saved"). A, on the Wi-Fi, opens PASTE KEY: a QR code for a page on your phone where you paste the key (and may name a model) and tap Save; the handheld keeps it and goes back. Off the Wi-Fi, A types it on the keyboard (up to 255 characters). Y clears it. Its note says where the service's keys are made | |
 | Model | The model asked: A names another, Y goes back to the default | Gemini `gemini-flash-latest`, Claude `claude-haiku-5-5`, ChatGPT `gpt-5-mini`, Grok `grok-4`, Mistral `mistral-small-latest`, DeepSeek `deepseek-chat`, OpenRouter `openrouter/auto` |
-| Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com: A picks Gemini | |
+| Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com/apikey: A picks Gemini | |
 
 A key is long to type on the keyboard: paste it from your phone through PASTE KEY, or write it on a computer, in
 `Config/ai_keys.ini`, a line a service: `gemini_key = ...`, `claude_key = ...`, `chatgpt_key`,
@@ -440,7 +442,7 @@ it on the keyboard).
 
 ## Saves and Save Backup
 
-Settings › **Saves** lists **NAS Backup ›**, **Search Games ›**, **Sort Games** (by name, or
+Settings › **Saves** lists **NAS Backup ›**, **Search Games ›**, **Saves Order** (by name, or
 the most played first), **Auto Backup**, **Back Up All
 Saves**, each system with games that have a save, a backup or a state on the handheld (with how
 many), and **Card Space**, the room left on the card. A system opens its games, each with how big
@@ -490,7 +492,7 @@ is made.
 | Password | The user's password, typed on the keyboard |
 | Folder › | FOLDER: the NAS's shares, then the folders in the one opened. A opens one, B goes back up, **New Folder** makes one there, **Use This Folder** picks the one open |
 | Back Up Now | Where it stands: UP TO DATE, COPYING, *n* WAITING. A copies now. Its note says when the last copy was, or why the NAS could not be used |
-| Sync From Backup › | FROM BACKUP: the saves on the NAS unlike the handheld's, or not on it at all, by game. A on one asks, and A again copies it onto the handheld |
+| Sync From Backup › | FROM BACKUP: the saves on the NAS unlike the handheld's, or not on it at all, by game. A on one asks YES or NO, and yes copies it onto the handheld |
 
 How it works:
 
@@ -537,8 +539,8 @@ achievements are evaluated exactly as in RetroArch.
    the reason it could not sign in.
 
 On the first successful sign-in Proto-Zero swaps the password for the login token the site
-returns, as RetroArch does, so the password is not kept on the card. Y on Account signs out and
-deletes the saved account.
+returns, as RetroArch does, so the password is not kept on the card. Y on Account asks, then signs
+out and deletes the saved account.
 
 You can also write `Config/retroachievements.ini` by hand:
 

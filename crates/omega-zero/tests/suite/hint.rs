@@ -101,7 +101,7 @@ fn ask_on_phone_stands_faint_off_the_wifi_and_says_so() {
     assert!(view.lines[0].dim);
     assert_eq!(
         view.note,
-        "Join Wi-Fi first: your phone gets the screenshot from the handheld"
+        "Join a Wi-Fi network first: your phone gets the screenshot from the handheld"
     );
     press(&mut a, Btn::A);
     assert_eq!(
@@ -471,7 +471,7 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     // A on API Key off the Wi-Fi: the keyboard, which takes a key longer than a passphrase
     to_row(&mut a, OptionRow::HintKey);
     let note = a.options_view().unwrap().note;
-    assert!(note.contains("aistudio.google.com"), "{note}");
+    assert!(note.contains("aistudio.google.com/apikey"), "{note}");
     press(&mut a, Btn::A);
     let typing = a.typing().expect("no keyboard");
     assert_eq!(typing.prompt, "Your Gemini API key");
@@ -482,9 +482,10 @@ fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
     press(&mut a, Btn::Start);
     assert!(a.typing().is_none());
     assert_eq!(keyed(d.path(), Provider::Gemini).key.len(), 100);
-    // a key saved, the note says so and how to change it
+    // a key saved, the note says so and how to change it, and the bar offers Y CLEAR
     let note = a.options_view().unwrap().note;
-    assert_eq!(note, "Key saved: A changes it, Y clears it");
+    assert_eq!(note, "Key saved: A changes it");
+    assert_eq!(a.bar_hints(a.phase()), [omega_zero::screens::bar::CLEAR]);
     assert_eq!(
         omega_zero::pause_menu::wrapped_all(&note, omega_zero::pause_menu::note_room()).len(),
         1

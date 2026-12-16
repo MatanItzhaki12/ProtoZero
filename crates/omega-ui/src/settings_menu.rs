@@ -1,4 +1,4 @@
-//! Settings, opened with START on the shelf, as assets/ui/flow.html's #screen=settings draws it:
+//! Settings, opened with MENU on the shelf, as assets/ui/flow.html's #screen=settings draws it:
 //! an omega-modal filling the page above the bottom bar, holding GENERAL, as tall as its rows,
 //! and CONFIGS under it, taking the rest. The panel holding the cursor has its title lit, and
 //! the cursor's row is lit.
@@ -50,7 +50,7 @@ impl SettingsGroup {
     }
 }
 
-/// A row of the settings START opens on the shelf, in the order they are listed.
+/// A row of the settings MENU opens on the shelf, in the order they are listed.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum SettingsRow {
     DateTime,
@@ -70,7 +70,8 @@ pub enum SettingsRow {
     /// The SHELF panel: Recents, Game Titles, the clock, the lid, the menu sounds, and the
     /// Labels and Theme screens.
     Shelf,
-    /// The ACHIEVEMENTS panel: RetroAchievements, the account and Hardcore.
+    /// The ACHIEVEMENTS panel: achievements on or off, the RetroAchievements account and
+    /// Hardcore.
     Achievements,
     /// The FRIENDS panel: friends on or off, the handheld's name and code, and what friends see.
     Friends,
@@ -103,7 +104,7 @@ impl SettingsRow {
             SettingsRow::Display => "Display",
             SettingsRow::Gameplay => "Gameplay",
             SettingsRow::Shelf => "Shelf",
-            SettingsRow::Achievements => "RetroAchievements",
+            SettingsRow::Achievements => "Achievements",
             SettingsRow::Friends => "Friends",
             SettingsRow::Backup => "Saves",
             SettingsRow::DateTime => "Date & Time",

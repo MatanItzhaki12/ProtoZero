@@ -103,7 +103,7 @@ fn saves_lists_the_nas_a_search_and_the_systems_with_anything_saved() {
         [
             (OptionRow::SavesNas, "NAS Backup".into(), "OFF".into()),
             (OptionRow::SavesSearch, "Search Games".into(), String::new()),
-            (OptionRow::SavesSort, "Sort Games".into(), "NAME".into()),
+            (OptionRow::SavesSort, "Saves Order".into(), "NAME".into()),
             (
                 OptionRow::SavesAutoBackup,
                 "Auto Backup".into(),
@@ -189,7 +189,9 @@ fn a_game_has_its_save_and_its_states_each_in_a_panel_of_its_own() {
         [OptionRow::GameSave, OptionRow::GameBackUp]
     );
     assert_eq!(rows(&a)[0].1, "Current Save");
-    assert!(note(&a).contains("X deletes it"), "{}", note(&a));
+    assert!(note(&a).starts_with("Saved "), "{}", note(&a));
+    // what X does is the bar's to say, not the note's
+    assert_eq!(a.bar_hints(a.phase()), [omega_zero::screens::bar::DELETE]);
 
     press(&mut a, Btn::B);
     down_to(&mut a, OptionRow::GameStatesMenu);
@@ -225,7 +227,14 @@ fn backups_stand_under_their_heading_named_for_when_they_were_made() {
         OptionRow::GameBackup(0),
         "the cursor stood on the heading"
     );
-    assert_eq!(note(&a), "A renames it, Y restores it, X deletes it");
+    assert_eq!(note(&a), "A renames it");
+    assert_eq!(
+        a.bar_hints(a.phase()),
+        [
+            omega_zero::screens::bar::RESTORE,
+            omega_zero::screens::bar::DELETE
+        ]
+    );
 }
 
 #[test]
@@ -256,11 +265,7 @@ fn a_on_a_backup_names_it_on_the_keyboard_and_a_blank_name_goes_back_to_its_date
         Some(typed.as_str())
     );
     assert_eq!(rows(&a)[3].1, typed, "the row did not take the name");
-    assert!(
-        note(&a).ends_with(": A renames, Y restores, X deletes"),
-        "{}",
-        note(&a)
-    );
+    assert!(note(&a).starts_with("Made "), "{}", note(&a));
 
     // the keyboard opens on the name; rubbed out and given, the backup is dated again
     press(&mut a, Btn::A);
@@ -291,10 +296,10 @@ fn y_restores_a_backup_after_asking_and_keeps_the_save_it_replaced() {
     press(&mut a, Btn::Y);
     // asked first, over the rows, the bar's actions B NO and A YES
     assert_eq!(a.bar_place().map(|b| b.actions), Some(Actions::YesNo));
-    assert!(a.saves_asking().is_some());
+    assert!(a.asking().is_some());
     assert_eq!(std::fs::read(&sav).unwrap(), b"lost the rival fight");
     press(&mut a, Btn::B);
-    assert!(a.saves_asking().is_none(), "B left the question up");
+    assert!(a.asking().is_none(), "B left the question up");
     assert_eq!(std::fs::read(&sav).unwrap(), b"lost the rival fight");
 
     press(&mut a, Btn::Y);
@@ -315,7 +320,7 @@ fn x_deletes_a_backup_after_asking() {
     press(&mut a, Btn::A);
     down_to(&mut a, OptionRow::GameBackup(0));
     press(&mut a, Btn::X);
-    assert!(a.saves_asking().is_some(), "X deleted it without asking");
+    assert!(a.asking().is_some(), "X deleted it without asking");
     press(&mut a, Btn::A);
     assert!(save_manager::backups(d.path(), &emerald()).is_empty());
     assert!(
@@ -339,7 +344,7 @@ fn x_deletes_a_state_and_y_makes_one_the_game_resumes_from() {
     // the saved state, made the resume point; the one before is set aside
     down_to(&mut a, OptionRow::GameState(1));
     press(&mut a, Btn::Y);
-    assert!(a.saves_asking().is_some(), "Y did it without asking");
+    assert!(a.asking().is_some(), "Y did it without asking");
     press(&mut a, Btn::A);
     assert_eq!(
         ring.read_resume().unwrap().as_deref(),
@@ -371,14 +376,14 @@ fn x_on_the_current_save_deletes_it_after_asking_and_keeps_it_as_a_backup() {
 #[test]
 fn a_backup_is_named_for_when_it_was_made_on_either_clock() {
     use omega_zero::saves_settings::made_at;
-    assert_eq!(made_at("2026-11-12_16-40-05", true), "12 Nov 2026, 16:40");
+    assert_eq!(made_at("2026-11-12_16-40-05", true), "Nov 12, 2026, 16:40");
     assert_eq!(
         made_at("2026-11-12_16-40-05", false),
-        "12 Nov 2026, 4:40 PM"
+        "Nov 12, 2026, 4:40 PM"
     );
     assert_eq!(
         made_at("2026-01-03_00-05-00", false),
-        "3 Jan 2026, 12:05 AM"
+        "Jan 3, 2026, 12:05 AM"
     );
 }
 
@@ -393,8 +398,12 @@ fn auto_backup_steps_how_many_each_game_keeps() {
         omega_store::read_app_state(d.path()).auto_backups == 10,
         "KEEP 10 was not kept"
     );
-    // A steps on, and wraps from 10 to OFF
+    // a number stops at its ends: A leaves 10 as it is, and Left steps back down to OFF
     press(&mut a, Btn::A);
+    assert_eq!(omega_store::read_app_state(d.path()).auto_backups, 10);
+    for _ in 0..5 {
+        press(&mut a, Btn::Left);
+    }
     assert_eq!(omega_store::read_app_state(d.path()).auto_backups, 0);
     assert_eq!(
         rows(&a)
@@ -426,7 +435,7 @@ fn x_on_save_states_deletes_every_state_after_asking() {
     open_emerald(&mut a);
     down_to(&mut a, OptionRow::GameStatesMenu);
     press(&mut a, Btn::X);
-    assert!(a.saves_asking().is_some(), "X deleted them without asking");
+    assert!(a.asking().is_some(), "X deleted them without asking");
     press(&mut a, Btn::A);
     let ring = StateRing::new(d.path(), Platform::Gba, Core::Mgba, "Emerald");
     assert!(!ring.has_resume());

@@ -1,6 +1,6 @@
 //! The bar along the bottom of the shelf and of every menu, as flow.html draws it: an action at
 //! each end and, between them over whatever is behind the bar, the keys a screen has beyond its
-//! two actions shown as hints. The shelf's actions are SELECT CONTROLS and START SETTINGS, a
+//! two actions shown as hints. The shelf's actions are SELECT CONTROLS and MENU SETTINGS, a
 //! menu's B RETURN and A CONFIRM. Setting the clock on first boot has nowhere to go back to, so
 //! its left action is the kit's empty one: the bar keeps its shape and offers only CONFIRM. The
 //! save-state switcher over a game has B RETURN and A LOAD, and while it asks whether to delete a
@@ -66,10 +66,11 @@ pub const SCAN: Hint<'static> = Hint {
 };
 
 /// START on headphones connected on the Bluetooth screen: it opens their HEADPHONES menu. The
-/// bar has room for two hints, so it stands in for X SCAN there, which X still does.
+/// bar at 640 has room for it alone, so it stands in for X SCAN and Y FORGET there, which X and
+/// Y still do.
 pub const HEADPHONES: Hint<'static> = Hint {
     key: "START",
-    word: "MENU",
+    word: "HEADPHONES",
 };
 
 /// X on the save-state switcher: it asks whether to delete the save shown.
@@ -78,10 +79,57 @@ pub const DELETE: Hint<'static> = Hint {
     word: "DELETE",
 };
 
-/// Y on Settings > Gameplay > Account, once signed in: it signs out of RetroAchievements.
+/// Y on Settings > Achievements > Account, once signed in: it asks whether to sign out of
+/// RetroAchievements.
 pub const SIGN_OUT: Hint<'static> = Hint {
     key: "Y",
     word: "SIGN OUT",
+};
+
+/// X on Settings' Update while an update is offered: it is put off until the next look.
+pub const LATER: Hint<'static> = Hint {
+    key: "X",
+    word: "LATER",
+};
+
+/// X on Settings' Update while an update downloads: it stops before its next file.
+pub const STOP: Hint<'static> = Hint {
+    key: "X",
+    word: "STOP",
+};
+
+/// Left and Right on Settings' Update: the other channel, the test builds or the releases,
+/// which the row's TEST before the version tells apart.
+pub const CHANNEL: Hint<'static> = Hint {
+    key: "◀▶",
+    word: "CHANNEL",
+};
+
+/// Y on a save or a state in Settings › Saves: a backup put back, a state the game resumes from.
+pub const RESTORE: Hint<'static> = Hint {
+    key: "Y",
+    word: "RESTORE",
+};
+pub const RESUME: Hint<'static> = Hint {
+    key: "Y",
+    word: "RESUME",
+};
+
+/// X on GAME's Save States in Settings › Saves: it asks whether to delete every state.
+pub const DELETE_ALL: Hint<'static> = Hint {
+    key: "X",
+    word: "DELETE ALL",
+};
+
+/// Y on GAME HINTS' API Key with a key saved: it clears the key. On Model: back to the
+/// service's own.
+pub const CLEAR: Hint<'static> = Hint {
+    key: "Y",
+    word: "CLEAR",
+};
+pub const DEFAULT: Hint<'static> = Hint {
+    key: "Y",
+    word: "DEFAULT",
 };
 
 /// Which pair of actions the bar shows at its ends.
@@ -246,16 +294,12 @@ impl App {
             (None, _) if self.delete_asked() && matches!(self.phase, Phase::Polaroids { .. }) => {
                 (Actions::Delete, 0)
             }
-            // the shelf asking whether to take a game's star off, or Saves whether to restore
-            // or delete: B NO and A YES
+            // the shelf asking whether to take a game's star off, or a screen of Settings
+            // asking before it deletes, replaces or forgets: B NO and A YES
             (None, _) if self.unfavorite_asked() && matches!(self.phase, Phase::Shelf) => {
                 (Actions::YesNo, 0)
             }
-            (None, _)
-                if self.saves_asking().is_some() && matches!(self.phase, Phase::Options(_)) =>
-            {
-                (Actions::YesNo, 0)
-            }
+            (None, _) if self.asking().is_some() => (Actions::YesNo, 0),
             (None, _) => (actions_on(&self.phase)?, 0),
         };
         let drop = match self.phase {
@@ -312,23 +356,25 @@ impl App {
     /// Wi-Fi is on and Y FORGET on a saved network (`network_hints`), on Bluetooth X SCAN while
     /// the radio is on and Y FORGET on a paired device (`bluetooth_hints`), on Labels START FETCH
     /// or START STOP and Y SIGN OUT (`labels_bar_hints`'), and on the shelf, while the core
-    /// picker over it shows RETURN and CONFIRM, ◀▶ SWAP. They are asked of `phase` rather than
-    /// the screen on show so a slide can show the hints of the screen it leaves. A screen with
-    /// more keys adds them here; Settings and SSH have none, the keyboard keeps its own line in
-    /// its modal, and the save states their own line over the game (delete_state.rs).
+    /// picker over it shows RETURN and CONFIRM, ◀▶ SWAP; on Settings' Update X PUT OFF or X STOP
+    /// and the other channel (`update_hints`); and on a panel of Settings its X and Y
+    /// (`options_hints`). They are asked of `phase` rather than the screen on show so a slide can
+    /// show the hints of the screen it leaves. A screen with more keys adds them here; SSH has
+    /// none, the keyboard keeps its own line in its modal, and the save states their own line
+    /// over the game (delete_state.rs). A question up has only its B NO and A YES.
     pub fn bar_hints(&self, phase: &Phase) -> Vec<Hint<'static>> {
+        if self.asking().is_some() {
+            return Vec::new();
+        }
         match phase {
             Phase::Shelf if self.picker_has_bar() => vec![SWAP],
             Phase::Shelf if self.cart_editor.is_some() => vec![CHANGE],
             Phase::Network(screen) => self.network_hints(screen),
             Phase::Bluetooth(screen) => self.bluetooth_hints(screen),
-            Phase::Options(screen)
-                if screen.typing.is_none()
-                    && screen.row == crate::options::OptionRow::Account
-                    && self.achievements_account() =>
-            {
-                vec![SIGN_OUT]
-            }
+            Phase::Settings {
+                row: omega_ui::SettingsRow::Update,
+            } => self.update_hints(),
+            Phase::Options(screen) if screen.typing.is_none() => self.options_hints(screen),
             Phase::Labels(screen) if screen.typing.is_none() => labels_hints(
                 &screen
                     .view(&self.labels, self.online(), self.state.holo)

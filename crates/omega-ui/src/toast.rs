@@ -165,10 +165,10 @@ impl Toast {
         match self {
             Toast::StateSaved => "State saved",
             Toast::StateLoaded => "State loaded",
-            Toast::NeedsGpsp => "Please switch to gpSP",
+            Toast::NeedsGpsp => "Switch to gpSP",
             Toast::NoLink => "No link support",
-            Toast::LinkEnded => "Link ended",
-            Toast::PeerEnded => "Link was ended",
+            Toast::LinkEnded => "You ended the link",
+            Toast::PeerEnded => "The other player left",
             Toast::BiosMismatch => "BIOS does not match",
             Toast::ColourOn => "Correction on",
             Toast::ColourOff => "Correction off",
@@ -177,9 +177,10 @@ impl Toast {
                 .get(usize::from(n).wrapping_sub(1))
                 .copied()
                 .unwrap_or("Disc inserted"),
-            Toast::Filter(omega_store::ScreenFilter::Lcd) => "LCD",
-            Toast::Filter(omega_store::ScreenFilter::Grid) => "Grid",
-            Toast::Filter(omega_store::ScreenFilter::Off) => "Off",
+            // in a toast's own case, as Correction off is
+            Toast::Filter(omega_store::ScreenFilter::Lcd) => "LCD filter",
+            Toast::Filter(omega_store::ScreenFilter::Grid) => "Grid filter",
+            Toast::Filter(omega_store::ScreenFilter::Off) => "Filter off",
             Toast::Favorited => "Added",
             Toast::Unfavorited => "Removed",
             Toast::SaveUndone => "Save undone",

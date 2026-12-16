@@ -45,7 +45,7 @@ pub fn options_panel_face_w(view: &OptionsView, pal: &Palette, w: u32) -> UndoFa
                 lit: i == view.lit,
                 carets: row.carets(),
                 opens: row.opens(),
-                dim: row.heading(),
+                dim: row.heading() || view.dim.contains(row),
                 caret_room: false,
             },
             pal,

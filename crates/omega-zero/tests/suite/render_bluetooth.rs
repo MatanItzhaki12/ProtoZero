@@ -357,8 +357,8 @@ fn bluetooth_art(shot: Shot, pal: &Palette) -> UndoFace {
         devices[2].lit = true;
     }
     let notes: &[&str] = match shot {
-        Shot::Off => &["Bluetooth is off."],
-        Shot::On | Shot::Empty => &["Press X to look for devices."],
+        Shot::Off => &["Bluetooth is off"],
+        Shot::On | Shot::Empty => &["Press X to look for devices"],
         Shot::Looking => &["Looking for devices…"],
         Shot::Found | Shot::Pairing => &[],
     };

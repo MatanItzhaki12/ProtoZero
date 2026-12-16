@@ -296,7 +296,7 @@ impl App {
             OptionRow::FriendsGame => s.friends_game = !s.friends_game,
             OptionRow::FriendToasts => s.friend_toasts = !s.friend_toasts,
             OptionRow::SavesAutoBackup => {
-                s.auto_backups = step(&omega_store::AUTO_BACKUPS, s.auto_backups, right);
+                s.auto_backups = step_held(&omega_store::AUTO_BACKUPS, s.auto_backups, right);
             }
             OptionRow::Relay => {
                 let n = crate::netplay_lobby::RELAYS.len() as u8;
@@ -314,7 +314,7 @@ impl App {
                 self.switch_hardcore();
             }
             OptionRow::LidOff => {
-                s.lid_off_min = step(&LID_OFF_MINUTES, s.lid_off_min, right);
+                s.lid_off_min = step_held(&LID_OFF_MINUTES, s.lid_off_min, right);
                 let timeout = self.lid_timeout();
                 if let Some(power) = &mut self.power {
                     power.set_timeout(timeout);

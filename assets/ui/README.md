@@ -192,14 +192,14 @@ or OFF with Left and Right, and DEVICES, while it is on the devices paired, then
 finds, each with its name in its own case, what it is to the handheld (CONNECTED, CONNECTING,
 PAIRING, PAIRED, or nothing for one only found) and its kind's icon
 (`<omega-list-row device>`). A device found that gives no name is never listed. Opening the
-screen looks for nothing: a note under the paired devices says "Press X to look for devices.",
+screen looks for nothing: a note under the paired devices says "Press X to look for devices",
 and X looks for a few seconds, the note saying "Looking for devices…" while what it finds joins
-the list, then stops by itself; a look that finds nothing says "No devices found.". What a look
+the list, then stops by itself; a look that finds nothing says "No devices found". What a look
 found stays until the screen is left. A on a found device pairs with it and connects (PAIRING,
 then CONNECTED), ending a look under way, on a paired one connects and on a connected one
 disconnects; Y forgets a paired device. The bar says `X SCAN` while the radio is on, and
 `X SCAN` `Y FORGET` while the cursor is on a paired device. With the radio off the note says
-"Bluetooth is off.". Settings' BLUETOOTH row shows the connected device's name in capitals,
+"Bluetooth is off". Settings' BLUETOOTH row shows the connected device's name in capitals,
 else ON or OFF.
 
 Settings > About is a modal like Settings, with nothing to pick: OMEGA-ZERO, as tall as its

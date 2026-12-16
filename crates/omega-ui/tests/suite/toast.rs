@@ -44,7 +44,7 @@ fn saving_and_loading_say_which_one_happened() {
 
 #[test]
 fn the_link_shortcut_on_the_wrong_core_says_to_switch() {
-    assert_eq!(Toast::NeedsGpsp.text(), "Please switch to gpSP");
+    assert_eq!(Toast::NeedsGpsp.text(), "Switch to gpSP");
     assert_eq!(Toast::NeedsGpsp.label(), "LINK");
 }
 
@@ -122,9 +122,9 @@ fn the_banner_says_what_happened_and_never_what_is_on_screen() {
 
 #[test]
 fn the_filter_and_favorite_toasts_say_what_changed() {
-    assert_eq!(Toast::Filter(ScreenFilter::Lcd).text(), "LCD");
-    assert_eq!(Toast::Filter(ScreenFilter::Grid).text(), "Grid");
-    assert_eq!(Toast::Filter(ScreenFilter::Off).text(), "Off");
+    assert_eq!(Toast::Filter(ScreenFilter::Lcd).text(), "LCD filter");
+    assert_eq!(Toast::Filter(ScreenFilter::Grid).text(), "Grid filter");
+    assert_eq!(Toast::Filter(ScreenFilter::Off).text(), "Filter off");
     assert_eq!(Toast::Filter(ScreenFilter::Grid).label(), "FILTER");
     assert_eq!(Toast::Favorited.text(), "Added");
     assert_eq!(Toast::Unfavorited.text(), "Removed");

@@ -448,6 +448,7 @@ impl CartEditor {
             below: false,
             qr: None,
             web: None,
+            dim: Vec::new(),
         }
     }
 }

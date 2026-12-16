@@ -85,14 +85,13 @@ impl Browsing {
     }
 }
 
-/// FROM BACKUP while it is open: the saves on the NAS unlike the handheld's, the comparing under
-/// way, and the one A was pressed on once, which a second A copies.
+/// FROM BACKUP while it is open: the saves on the NAS unlike the handheld's, and the comparing
+/// under way. A on one asks before copying it (`Ask::CopyFromNas`).
 #[derive(Default)]
 pub struct Restoring {
     pub found: Vec<Differs>,
     job: Option<Job<Result<Vec<Differs>, NasFail>>>,
     fail: Option<NasFail>,
-    armed: Option<u16>,
 }
 
 /// What Save Backup's panels are doing.
@@ -251,9 +250,9 @@ impl App {
         } else if status.failed > failed && !self.backup_fail_told {
             self.backup_fail_told = true;
             let text = match status.fail {
-                Some(NasFail::Login) => "Save backup failed: login refused",
-                Some(NasFail::Denied) => "Save backup failed: folder refused",
-                _ => "Save backup failed: NAS away, will retry",
+                Some(NasFail::Login) => "Not backed up: NAS login refused",
+                Some(NasFail::Denied) => "Not backed up: NAS folder refused",
+                _ => "Not backed up: NAS away, will retry",
             };
             self.hud.toast(Toast::Backup(text), self.now());
         }
@@ -385,13 +384,17 @@ impl App {
             OptionRow::RestoreItem(_) if restoring.found.is_empty() => {
                 "Every save matches the NAS".to_string()
             }
-            OptionRow::RestoreItem(i) if restoring.armed == Some(i) => {
-                "A again replaces the handheld's".to_string()
-            }
             OptionRow::RestoreItem(i) => match restoring.found.get(i as usize) {
                 Some(d) if d.on_card => "Unlike the handheld's: A copies it".to_string(),
                 _ => "Not on the handheld: A copies it".to_string(),
             },
+            // A refused until what each needs is set up, as the row's dimming says
+            OptionRow::BackupFolder if self.state.backup_host.is_empty() => {
+                "Pick a NAS first".to_string()
+            }
+            OptionRow::BackupRestore if !self.restore_ready() => {
+                "Pick a NAS and a folder first".to_string()
+            }
             OptionRow::BackupNow => {
                 let status = self.backup_status();
                 if !self.state.backup {
@@ -432,6 +435,23 @@ impl App {
             OptionRow::FolderItem(_) if browsing.share.is_none() => "A opens the share".to_string(),
             _ => return None,
         })
+    }
+
+    /// Whether FROM BACKUP has a NAS and a folder to compare with, Save Backup on or not.
+    fn restore_ready(&self) -> bool {
+        !self.state.backup_host.is_empty() && !self.state.backup_share.is_empty()
+    }
+
+    /// Whether A on a Save Backup row is refused until something else is set up, which the
+    /// row is drawn dim for and its note names: the Folder without a NAS, Back Up Now and Sync
+    /// From Backup without a NAS and a folder.
+    pub(crate) fn backup_dim(&self, row: OptionRow) -> bool {
+        match row {
+            OptionRow::BackupFolder => self.state.backup_host.is_empty(),
+            OptionRow::BackupNow => self.backup_target().is_none(),
+            OptionRow::BackupRestore => !self.restore_ready(),
+            _ => false,
+        }
     }
 
     /// A on a Save Backup row.
@@ -571,10 +591,10 @@ impl App {
     /// FROM BACKUP, the NAS asked which of its saves differ from the handheld's. The NAS and
     /// folder are the ones set up, whether Save Backup is on or not.
     fn open_restore(&mut self) {
-        let s = &self.state;
-        if s.backup_host.is_empty() || s.backup_share.is_empty() {
+        if !self.restore_ready() {
             return self.refuse();
         }
+        let s = &self.state;
         let (Some(root), to) = (
             self.root.clone(),
             Target {
@@ -600,17 +620,20 @@ impl App {
         );
     }
 
-    /// A on a save in FROM BACKUP: the first press asks, the second puts it on the handheld.
+    /// A on a save in FROM BACKUP: it asks before the save goes on the handheld.
     fn restore_press(&mut self, i: u16) {
-        let restoring = &mut self.backup_ui.restoring;
-        let Some(from) = restoring.found.get(i as usize).cloned() else {
+        match self.backup_ui.restoring.found.get(i as usize) {
+            Some(_) => self.ask(crate::options::Ask::CopyFromNas(i)),
+            None => self.refuse(),
+        }
+    }
+
+    /// FROM BACKUP's save at `i` put on the handheld in place of its own, asked and answered
+    /// yes.
+    pub(crate) fn copy_from_nas(&mut self, i: u16) {
+        let Some(from) = self.backup_ui.restoring.found.get(i as usize).cloned() else {
             return self.refuse();
         };
-        if restoring.armed != Some(i) {
-            restoring.armed = Some(i);
-            return;
-        }
-        restoring.armed = None;
         let Some(root) = self.root.clone() else {
             return self.refuse();
         };
@@ -619,7 +642,7 @@ impl App {
             Ok(()) => {
                 self.backup_ui.restoring.found.remove(i as usize);
                 self.hud
-                    .toast(Toast::Backup("Save copied from the NAS"), self.now());
+                    .toast(Toast::Backup("Save restored from the NAS"), self.now());
             }
             Err(e) => {
                 crate::log!("sync from backup: {}: {e}", from.rel);
@@ -701,7 +724,13 @@ pub(crate) fn ago(at: u64) -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(at, |d| d.as_secs());
-    match now.saturating_sub(at) / 60 {
+    ago_between(at as i64, now as i64)
+}
+
+/// How long before `now` the moment `then` was, both in seconds on the same clock, as every
+/// panel of Saves says it: "just now", "5 minutes ago", "3 hours ago", "2 days ago".
+pub(crate) fn ago_between(then: i64, now: i64) -> String {
+    match now.saturating_sub(then).max(0) / 60 {
         0 => "just now".to_string(),
         1 => "a minute ago".to_string(),
         m if m < 60 => format!("{m} minutes ago"),

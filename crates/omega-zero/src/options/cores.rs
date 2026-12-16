@@ -85,12 +85,9 @@ impl App {
         }
         self.count_switched_games();
         let text = match stems.len() {
-            1 => "1 game on the default".to_string(),
-            n => format!("{n} games on the default"),
+            1 => "1 game back on the default",
+            _ => "Games back on the default",
         };
-        self.hud.toast(
-            Toast::Emulator(Box::leak(text.into_boxed_str())),
-            self.now(),
-        );
+        self.hud.toast(Toast::Emulator(text), self.now());
     }
 }

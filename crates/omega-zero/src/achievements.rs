@@ -194,7 +194,7 @@ impl App {
     /// missing.
     pub fn achievements_note(&self) -> String {
         if !self.state.cheevos {
-            return "Off. A on Account signs in and turns it on".into();
+            return "Off: A on Account signs in and turns it on".into();
         }
         match (&self.cheevos.signed_in, &self.cheevos.refused) {
             (Some(name), _) => format!("Signed in as {name}"),
@@ -397,7 +397,7 @@ impl App {
     /// menu's Game row, and its note: the title and number it was taken for, or why not.
     pub fn achievements_game(&self) -> (String, String) {
         let (value, note) = if !self.state.cheevos {
-            ("OFF", "Switch RetroAchievements on below".to_string())
+            ("OFF", "Switch Achievements on below".to_string())
         } else if self.cheevos.signed_in.is_none() {
             ("SIGNED OUT", self.achievements_note())
         } else if let Some(s) = self.achievements_found() {

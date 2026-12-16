@@ -11,61 +11,23 @@
 //! - **STATES**: the game's save states, the resume point written as it stops among them.
 //!
 //! A opens and backs up; on a save, a backup or a state, X deletes it and Y restores it (a
-//! backup put back as the save, a state made the one the game resumes from). Each asks first, in
-//! a panel over the rows with B NO and A YES on the bar; and restoring a backup or deleting the
-//! save keeps the save as it was as a backup of its own (`save_manager`). Settings opens only from the shelf, so no game
-//! these touch is in the slot.
+//! backup put back as the save, a state made the one the game resumes from), as the bar's hints
+//! say. Each asks first, in a panel over the rows with B NO and A YES on the bar (options/ask.rs);
+//! and restoring a backup or deleting the save keeps the save as it was as a backup of its own
+//! (`save_manager`). Settings opens only from the shelf, so no game these touch is in the slot.
 
-use omega_input::{Action, Btn};
+use omega_input::Btn;
 use omega_store::Platform;
-use omega_ui::{Draw, Toast};
+use omega_ui::kit::bar::Hint;
+use omega_ui::kit::pixel::text_width;
+use omega_ui::Toast;
 
 use crate::app::{App, Phase};
 use crate::favorites::ShelfKind;
 use crate::nav::Dir;
-use crate::options::{OptionRow, OptionsPage, OptionsScreen, Step};
+use crate::options::{Ask, OptionRow, OptionsPage, OptionsScreen, Step};
 use crate::save_manager::{self, Game, GameSaves, StateKind};
-use crate::screens::lone::Lone;
-
-/// The title over a question Saves asks.
-pub const QUESTION_TITLE: &str = "SAVES";
-
-/// What a question Saves asks does on A YES.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Answer {
-    RestoreBackup(u16),
-    DeleteBackup(u16),
-    DeleteState(u16),
-    ResumeFrom(u16),
-    DeleteSave,
-    DeleteAllStates,
-}
-
-impl Answer {
-    /// The question, in the panel.
-    pub fn question(self) -> &'static str {
-        match self {
-            Answer::RestoreBackup(_) => "Restore this backup?",
-            Answer::DeleteBackup(_) => "Delete this backup?",
-            Answer::DeleteState(_) => "Delete this state?",
-            Answer::ResumeFrom(_) => "Resume from this state?",
-            Answer::DeleteSave => "Delete this save?",
-            Answer::DeleteAllStates => "Delete every state?",
-        }
-    }
-
-    /// What it means, in the note under the rows while it is asked.
-    pub fn detail(self) -> &'static str {
-        match self {
-            Answer::RestoreBackup(_) => "The save now is kept as a backup first",
-            Answer::DeleteBackup(_) => "This copy cannot be brought back",
-            Answer::DeleteState(_) => "This state cannot be brought back",
-            Answer::ResumeFrom(_) => "The game picks up here when it goes in",
-            Answer::DeleteSave => "The game starts over; a backup is kept first",
-            Answer::DeleteAllStates => "Its resume point and saved states all go",
-        }
-    }
-}
+use crate::screens::lone::fitted;
 
 /// Which games GAMES lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -141,9 +103,6 @@ pub struct SavesUi {
     pub look: GameSaves,
     /// The backup the keyboard is naming, by its place in `look.backups`.
     pub renaming: Option<u16>,
-    /// The question up over the rows, and its panel.
-    pub asking: Option<Answer>,
-    pub panel: Option<Lone>,
 }
 
 impl App {
@@ -387,8 +346,11 @@ impl App {
     /// A row's name, where it is a system's, a game's, a backup's or a state's.
     pub(crate) fn saves_label(&self, row: OptionRow) -> Option<String> {
         let ui = &self.saves_ui;
-        let now = omega_store::format_stamp(self.wall_secs());
-        let when = |stamp: &str| omega_ui::Polaroids::relative_time(stamp, &now);
+        let now = self.wall_secs();
+        let when = |stamp: &str| match omega_store::parse_stamp(stamp) {
+            Some(then) => crate::backup_settings::ago_between(then, now),
+            None => stamp.to_string(),
+        };
         Some(match row {
             OptionRow::SavesSystem(p) => system(p).to_string(),
             OptionRow::SavesGame(i) => ui.games.get(*ui.shown.get(i as usize)?)?.1.clone(),
@@ -472,13 +434,10 @@ impl App {
         }
     }
 
-    /// A SAVES panel's row's note; while a question is up, what answering yes means.
+    /// A SAVES panel's row's note, where it says more than the row's own.
     pub(crate) fn saves_note(&self, row: OptionRow) -> Option<String> {
         let ui = &self.saves_ui;
         let look = &ui.look;
-        if let Some(answer) = ui.asking {
-            return Some(answer.detail().to_string());
-        }
         let name = || {
             ui.open
                 .and_then(|i| ui.games.get(i))
@@ -494,17 +453,18 @@ impl App {
                 Some((free, total)) => format!("{} free of {}", size(free), size(total)),
                 None => return None,
             },
-            OptionRow::GameStatesMenu if !look.states.is_empty() => {
-                format!("{}: X deletes every state", name()?)
-            }
             OptionRow::SavesNoMatch => match &ui.listed {
-                Listed::Search(text) => format!("No game's name holds \"{text}\""),
+                Listed::Search(text) => {
+                    let room = crate::pause_menu::note_room()
+                        .saturating_sub(text_width("No game's name holds \"\"") + 1);
+                    format!("No game's name holds \"{}\"", fitted(text, room))
+                }
                 _ => "No games here".to_string(),
             },
             OptionRow::GameSaveMenu | OptionRow::GameStatesMenu => {
                 match self.open_game().and_then(|game| self.played_note(game)) {
-                    Some(played) => format!("{}: {}", name()?, played.to_lowercase()),
-                    None => name()?,
+                    Some(played) => named(&name()?, &played.to_lowercase()),
+                    None => fitted(&name()?, crate::pause_menu::note_room()),
                 }
             }
             OptionRow::GameSave if look.save.is_empty() => "No save on the handheld".to_string(),
@@ -513,9 +473,9 @@ impl App {
                     let secs = at
                         .duration_since(std::time::UNIX_EPOCH)
                         .map_or(0, |d| d.as_secs());
-                    format!("Saved {}: X deletes it", crate::backup_settings::ago(secs))
+                    format!("Saved {}", crate::backup_settings::ago(secs))
                 }
-                None => "X deletes it".to_string(),
+                None => "The save the game has now".to_string(),
             },
             OptionRow::GameBackup(i) => {
                 let stamp = look.backups.get(i as usize)?;
@@ -525,22 +485,37 @@ impl App {
                     .and_then(|(game, root)| save_manager::backup_name(root, game, stamp));
                 match named {
                     // the name stands for the date on the row: the note keeps it
-                    Some(_) => format!(
-                        "{}: A renames, Y restores, X deletes",
-                        made_at(stamp, self.state.clock_24h)
-                    ),
-                    None => "A renames it, Y restores it, X deletes it".to_string(),
+                    Some(_) => format!("Made {}", made_at(stamp, self.state.clock_24h)),
+                    None => "A renames it".to_string(),
                 }
             }
             OptionRow::GameState(i) => match look.states.get(i as usize) {
                 Some(s) if s.kind == StateKind::Resume => {
-                    format!("Where it stopped, on {}: X deletes it", s.core.name())
+                    format!("Where it stopped, on {}", s.core.name())
                 }
-                Some(s) => format!("On {}: Y resumes from it, X deletes it", s.core.name()),
+                Some(s) => format!("Saved on {}", s.core.name()),
                 None => return None,
             },
             _ => return None,
         })
+    }
+
+    /// The keys a SAVES panel's row has beyond A, for the bar: X DELETE, Y RESTORE or Y RESUME,
+    /// and X DELETE ALL on a game's Save States.
+    pub(crate) fn saves_hints(&self, row: OptionRow) -> Vec<Hint<'static>> {
+        use crate::screens::bar::{DELETE, DELETE_ALL, RESTORE, RESUME};
+        let look = &self.saves_ui.look;
+        match row {
+            OptionRow::GameSave if !look.save.is_empty() => vec![DELETE],
+            OptionRow::GameBackup(_) => vec![RESTORE, DELETE],
+            OptionRow::GameState(i) => match look.states.get(i as usize) {
+                Some(s) if s.kind == StateKind::Resume => vec![DELETE],
+                Some(_) => vec![RESUME, DELETE],
+                None => Vec::new(),
+            },
+            OptionRow::GameStatesMenu if !look.states.is_empty() => vec![DELETE_ALL],
+            _ => Vec::new(),
+        }
     }
 
     /// A, X or Y on a SAVES panel's row: A opens and backs up, X deletes and Y restores.
@@ -548,13 +523,13 @@ impl App {
         let look = &self.saves_ui.look;
         match (btn, row) {
             (Btn::X, OptionRow::GameSave) if !look.save.is_empty() => {
-                return self.ask(Answer::DeleteSave)
+                return self.ask(Ask::DeleteSave)
             }
-            (Btn::X, OptionRow::GameBackup(i)) => return self.ask(Answer::DeleteBackup(i)),
-            (Btn::Y, OptionRow::GameBackup(i)) => return self.ask(Answer::RestoreBackup(i)),
-            (Btn::X, OptionRow::GameState(i)) => return self.ask(Answer::DeleteState(i)),
+            (Btn::X, OptionRow::GameBackup(i)) => return self.ask(Ask::DeleteBackup(i)),
+            (Btn::Y, OptionRow::GameBackup(i)) => return self.ask(Ask::RestoreBackup(i)),
+            (Btn::X, OptionRow::GameState(i)) => return self.ask(Ask::DeleteState(i)),
             (Btn::X, OptionRow::GameStatesMenu) if !look.states.is_empty() => {
-                return self.ask(Answer::DeleteAllStates)
+                return self.ask(Ask::DeleteAllStates)
             }
             // the resume point is already where the game picks up
             (Btn::Y, OptionRow::GameState(i))
@@ -563,7 +538,7 @@ impl App {
                     .get(i as usize)
                     .is_some_and(|s| s.kind != StateKind::Resume) =>
             {
-                return self.ask(Answer::ResumeFrom(i))
+                return self.ask(Ask::ResumeFrom(i))
             }
             (Btn::A, _) => {}
             _ => return self.refuse(),
@@ -584,42 +559,6 @@ impl App {
             OptionRow::GameBackUp => self.back_up_open_game(),
             OptionRow::GameBackup(i) => self.rename_backup(i),
             _ => self.refuse(),
-        }
-    }
-
-    /// Whether a question is up over the SAVES panels, and which.
-    pub fn saves_asking(&self) -> Option<Answer> {
-        self.saves_ui.asking
-    }
-
-    pub fn set_saves_question(&mut self, panel: Lone) {
-        self.saves_ui.panel = Some(panel);
-    }
-
-    fn ask(&mut self, answer: Answer) {
-        self.saves_ui.asking = Some(answer);
-    }
-
-    /// A press while a question is up: A does it, B lets it go, and the rest wait.
-    pub(crate) fn saves_answer(&mut self, action: Action) {
-        let Some(answer) = self.saves_ui.asking else {
-            return;
-        };
-        match action {
-            Action::GbaDown(Btn::A) => {
-                self.saves_ui.asking = None;
-                self.saves_act(answer);
-            }
-            Action::GbaDown(Btn::B) | Action::QuickMenu => self.saves_ui.asking = None,
-            _ => {}
-        }
-    }
-
-    /// The question over the rows, while it is up.
-    pub(crate) fn draw_saves_question(&self, out: &mut Vec<Draw>) {
-        if let (Some(_), Some(panel)) = (self.saves_ui.asking, &self.saves_ui.panel) {
-            crate::screens::question::dim_behind(out);
-            panel.draw(out);
         }
     }
 
@@ -685,8 +624,8 @@ impl App {
         self.look_again();
     }
 
-    /// What a question answered yes asked for.
-    fn saves_act(&mut self, answer: Answer) {
+    /// What a question over the SAVES panels, answered yes, asked for.
+    pub(crate) fn saves_act(&mut self, answer: Ask) {
         let (Some(root), Some(game)) = (self.root.clone(), self.open_game().cloned()) else {
             return self.refuse();
         };
@@ -694,44 +633,46 @@ impl App {
         let look = &self.saves_ui.look;
         let stamp = |i: u16| look.backups.get(i as usize).cloned();
         let (done, said) = match answer {
-            Answer::RestoreBackup(i) => match stamp(i) {
+            Ask::RestoreBackup(i) => match stamp(i) {
                 Some(s) => (
                     save_manager::restore(&root, &game, &s, &now),
                     "Backup restored",
                 ),
                 None => return self.refuse(),
             },
-            Answer::DeleteBackup(i) => match stamp(i) {
+            Ask::DeleteBackup(i) => match stamp(i) {
                 Some(s) => (
                     save_manager::delete_backup(&root, &game, &s),
                     "Backup deleted",
                 ),
                 None => return self.refuse(),
             },
-            Answer::DeleteState(i) => match look.states.get(i as usize) {
+            Ask::DeleteState(i) => match look.states.get(i as usize) {
                 Some(state) => (
                     save_manager::delete_state(&root, &game, state),
                     "State deleted",
                 ),
                 None => return self.refuse(),
             },
-            Answer::ResumeFrom(i) => match look.states.get(i as usize) {
+            Ask::ResumeFrom(i) => match look.states.get(i as usize) {
                 Some(state) => (
                     save_manager::resume_from(&root, &game, state, &now),
                     "The game resumes from it",
                 ),
                 None => return self.refuse(),
             },
-            Answer::DeleteSave => (
+            Ask::DeleteSave => (
                 save_manager::delete_save(&root, &game, &now),
                 "Save deleted",
             ),
-            Answer::DeleteAllStates => (
+            Ask::DeleteAllStates => (
                 look.states
                     .iter()
                     .try_for_each(|s| save_manager::delete_state(&root, &game, s)),
                 "Every state deleted",
             ),
+            // the questions of other panels: `App::act_on`
+            _ => return,
         };
         match done {
             Ok(()) => self.saves_toast(said),
@@ -769,8 +710,8 @@ fn system(p: Platform) -> &'static str {
     }
 }
 
-/// When a backup stamped `stamp` was made, as its row names it: `12 Nov 2026, 16:40`, or
-/// `4:40 PM` on a 12-hour clock.
+/// When a backup stamped `stamp` was made, as its row names it: `Nov 12, 2026, 4:40 PM`, or
+/// `Nov 12, 2026, 16:40` on a 24-hour clock.
 pub fn made_at(stamp: &str, clock_24h: bool) -> String {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -797,10 +738,10 @@ pub fn made_at(stamp: &str, clock_24h: bool) -> String {
             format!("{h}:{min:02} {half}")
         }
     };
-    format!("{day} {month} {year}, {time}")
+    format!("{month} {day}, {year}, {time}")
 }
 
-/// A size as the panel prints it: bytes, KB, MB or GB.
+/// A size as a panel prints it: bytes, KB, MB or GB, of 1024 each.
 pub fn size(bytes: u64) -> String {
     const MB: u64 = 1024 * 1024;
     const GB: u64 = 1024 * MB;
@@ -810,4 +751,11 @@ pub fn size(bytes: u64) -> String {
         b if b < GB => format!("{:.1} MB", b as f64 / MB as f64),
         b => format!("{:.1} GB", b as f64 / GB as f64),
     }
+}
+
+/// `name: rest` on a note's one line, the name cut short where it has to be so `rest` is whole.
+fn named(name: &str, rest: &str) -> String {
+    let tail = format!(": {rest}");
+    let room = crate::pause_menu::note_room().saturating_sub(text_width(&tail) + 1);
+    format!("{}{tail}", fitted(name, room))
 }

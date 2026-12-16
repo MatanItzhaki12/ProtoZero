@@ -76,18 +76,32 @@ impl App {
                 .is_some_and(|root| !crate::hint_ai::keyed(root, p).key.is_empty())
         });
         Some(match row {
-            OptionRow::HintKey if saved => "Key saved: A changes it, Y clears it".to_string(),
+            OptionRow::HintKey if saved => "Key saved: A changes it".to_string(),
             OptionRow::HintKey => match picked {
-                Some(Provider::Gemini) => "Free tier: a key from aistudio.google.com".to_string(),
-                Some(p) => format!("A key from {}; Y clears it", p.keys_at()),
+                Some(Provider::Gemini) => format!("Free key at {}", Provider::Gemini.keys_at()),
+                Some(p) => format!("Make a key at {}", p.keys_at()),
                 None => "Pick an AI above first".to_string(),
             },
             OptionRow::HintModel => match picked {
-                Some(_) => "A names another; Y goes back to this one".to_string(),
+                Some(_) => "A names another model".to_string(),
                 None => "Pick an AI above first".to_string(),
             },
             _ => return None,
         })
+    }
+
+    /// The keys a Game Hints row has beyond A, for the bar: Y CLEAR on a key saved, and Y
+    /// DEFAULT on a model named in place of the service's own.
+    pub(crate) fn hints_hints(&self, row: OptionRow) -> Vec<omega_ui::kit::bar::Hint<'static>> {
+        let kept = match (self.hint_ai_picked(), self.root.as_deref()) {
+            (Some(p), Some(root)) => crate::hint_ai::keyed(root, p),
+            _ => return Vec::new(),
+        };
+        match row {
+            OptionRow::HintKey if !kept.key.is_empty() => vec![crate::screens::bar::CLEAR],
+            OptionRow::HintModel if !kept.model.is_empty() => vec![crate::screens::bar::DEFAULT],
+            _ => Vec::new(),
+        }
     }
 
     /// Left or Right on a Game Hints row: the service or the chat app stepped on.

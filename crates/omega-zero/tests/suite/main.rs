@@ -61,6 +61,7 @@ mod menu_sounds;
 mod mgba_gb_link;
 mod mgba_link;
 mod nav;
+mod notes;
 mod opening;
 mod picker_systems;
 mod platform;

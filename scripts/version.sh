@@ -43,7 +43,7 @@ awk -v from="$current" -v to="$next" '
 ' Cargo.lock > Cargo.lock.new
 mv Cargo.lock.new Cargo.lock
 # the section named, and a fresh Unreleased one over it for what comes next
-sed "0,/^## Unreleased/s//## Unreleased\n\n## omega-zero $next/" CHANGELOG.md > CHANGELOG.md.new
+sed "0,/^## Unreleased/s//## Unreleased\n\n## Proto-Zero $next/" CHANGELOG.md > CHANGELOG.md.new
 mv CHANGELOG.md.new CHANGELOG.md
 
-echo "omega-zero $current -> $next: commit and push to main to release it"
+echo "Proto-Zero $current -> $next: commit and push to main to release it"

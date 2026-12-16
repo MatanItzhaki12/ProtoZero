@@ -432,7 +432,7 @@ fn offline_it_asks_for_a_network_first() {
     r.open_ssh();
     let view = r.panel();
     assert!(view.lines.is_empty(), "{view:?}");
-    assert_eq!(view.note, "Join a Wi-Fi network first.");
+    assert_eq!(view.note, "Join a Wi-Fi network first");
 }
 
 #[test]
@@ -442,7 +442,7 @@ fn with_ssh_off_it_asks_for_it_on_first() {
     r.open_ssh();
     let view = r.panel();
     assert!(view.lines.is_empty(), "{view:?}");
-    assert_eq!(view.note, "Turn SSH on first.");
+    assert_eq!(view.note, "Turn SSH on first");
 }
 
 #[test]
@@ -560,9 +560,9 @@ fn a_password_the_system_would_not_take_says_it_needs_a_restart() {
 fn every_note_fits_the_panel() {
     let notes = [
         "SFTP uses the same login",
-        "Join a Wi-Fi network first.",
+        "Join a Wi-Fi network first",
         "Waiting for an address…",
-        "Turn SSH on first.",
+        "Turn SSH on first",
         Trouble::NotSaved.note(),
         Trouble::NotApplied.note(),
     ];

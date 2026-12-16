@@ -40,7 +40,7 @@ impl App {
                 self.core_picker.as_ref().map(|p| (p.seat(), p.closing())),
                 self.delete_asked,
                 self.unfavorite_asked,
-                self.saves_ui.asking,
+                self.asking,
             ),
             state: self.state.clone(),
             shelf: self.shelf_at,

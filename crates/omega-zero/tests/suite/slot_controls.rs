@@ -558,7 +558,15 @@ fn account_signs_in_to_retroachievements_on_the_keyboard_and_y_signs_out() {
         "the sign-in was not tried again"
     );
 
+    // Y asks first: B keeps the account, and A signs out
     press(&mut a, Btn::Y);
+    assert_eq!(a.asking(), Some(&omega_zero::options::Ask::SignOut));
+    assert!(file.exists(), "Y signed out without asking");
+    press(&mut a, Btn::B);
+    assert!(a.asking().is_none(), "B left the question up");
+    assert!(file.exists(), "B signed out");
+    press(&mut a, Btn::Y);
+    press(&mut a, Btn::A);
     assert!(!file.exists(), "signing out kept the account");
     assert!(!a.achievements_account());
 }
@@ -701,7 +709,7 @@ fn the_in_game_achievements_page_says_whether_the_game_was_found() {
     );
     assert_eq!(view.lines[0].value.as_deref(), Some("OFF"));
     assert!(!view.lines[0].carets, "the Game row says, it does not step");
-    assert_eq!(view.note, "Switch RetroAchievements on below");
+    assert_eq!(view.note, "Switch Achievements on below");
     press(&mut a, Btn::B);
     assert_eq!(
         lit(&a),

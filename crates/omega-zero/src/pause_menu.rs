@@ -4,23 +4,27 @@
 //! row's description under its rows, with the kit's bar under it, B RETURN and A CONFIRM.
 //!
 //! - MENU: Resume; Undo Save and Undo Load, for 30 seconds after a save or a load; States, while
-//!   the game has any; Game Hint (hint_menu.rs); Settings; Restart, which starts the game over
-//!   from power on; and Exit Game, which saves a state and ejects the cart, but for a card with
-//!   one cart.
+//!   the game has any; Game Hint (hint_menu.rs); Settings; Headphones, while some are connected;
+//!   Restart, which starts the game over from power on; and Exit Game, which saves a state and
+//!   ejects the cart, but for a card with one cart.
 //! - GAME HINT: where the player is and the next goals, from RetroAchievements, and Ask on
 //!   Phone's QR code and Ask AI's answer, pages of their own.
-//! - SETTINGS: Display, Gameplay, Achievements, for a system RetroAchievements reads, and
-//!   Controls.
-//! - DISPLAY, for the system being played: Screen Filter, the Game Boy's Palette, Colour
-//!   Correction, Frame Blending, Brightness, Blue Light and a PSP game's Picture, as Settings'
-//!   own DISPLAY holds them. The game is not dimmed behind it and
-//!   the panel stands at the bottom, so every change shows on the game as it is made.
+//! - SETTINGS: Display, Gameplay, Achievements, for a system RetroAchievements reads, Controls,
+//!   and Wi-Fi and Bluetooth, where the handheld has them: A switches each, Y lists the networks
+//!   or the devices.
+//! - DISPLAY, for the system being played: Screen Filter, the Game Boy's Palette, Color
+//!   Correction, Frame Blending, Brightness, Blue Light, Borders and a PSP game's Picture, as
+//!   Settings' own DISPLAY holds them. The game is not dimmed behind it and the panel stands at
+//!   the bottom, so every change shows on the game as it is made.
 //! - GAMEPLAY: Fast Forward, Fast Forward Sound, Rewind, Turbo Buttons, Run-Ahead, Rumble, Load
 //!   State on Insert and Save State on Eject, as Settings' GAMEPLAY, and a PSP game's Stick.
 //! - ACHIEVEMENTS: whether RetroAchievements found the game, and the title it took it for; how
 //!   many of its achievements are unlocked; every one of them, in a list of its own; and
-//!   RetroAchievements and Hardcore switched on or off.
+//!   Achievements and Hardcore switched on or off.
 //! - CONTROLS: what each button does, as the shelf's CONTROLS shows it, for this system.
+//!
+//! A row Settings has too is the same setting there: it goes by the same name and the same note
+//! (`PauseRow::option`).
 //!
 //! B goes back a page, and from MENU back to the game, as MENU does from any page. The menu
 //! comes up a moment after the tap that opens it, so a second tap straight after goes to the save
@@ -252,7 +256,34 @@ pub enum PauseRow {
 }
 
 impl PauseRow {
+    /// The Settings row that is the same setting, which the row is named and described as.
+    pub fn option(self) -> Option<OptionRow> {
+        Some(match self {
+            PauseRow::ScreenFilter => OptionRow::ScreenFilter,
+            PauseRow::Palette => OptionRow::Palette,
+            PauseRow::ColourCorrection => OptionRow::ColourCorrection,
+            PauseRow::Blending => OptionRow::Blending,
+            PauseRow::Brightness => OptionRow::Brightness,
+            PauseRow::BlueLight => OptionRow::BlueLight,
+            PauseRow::Borders => OptionRow::Borders,
+            PauseRow::FastForward => OptionRow::FastForward,
+            PauseRow::FastForwardSound => OptionRow::FastForwardSound,
+            PauseRow::Rewind => OptionRow::Rewind,
+            PauseRow::Turbo => OptionRow::Turbo,
+            PauseRow::RunAhead => OptionRow::RunAhead,
+            PauseRow::Rumble => OptionRow::Rumble,
+            PauseRow::LoadOnInsert => OptionRow::LoadOnInsert,
+            PauseRow::SaveOnEject => OptionRow::SaveOnEject,
+            PauseRow::Cheevos => OptionRow::Cheevos,
+            PauseRow::Hardcore => OptionRow::Hardcore,
+            _ => return None,
+        })
+    }
+
     pub fn label(self) -> &'static str {
+        if let Some(option) = self.option() {
+            return option.label();
+        }
         match self {
             PauseRow::Resume => "Resume",
             PauseRow::UndoSave => "Undo Save",
@@ -263,18 +294,7 @@ impl PauseRow {
             PauseRow::Screen => "Display",
             PauseRow::Gameplay => "Gameplay",
             PauseRow::Controls => "Controls",
-            PauseRow::ScreenFilter => "Screen Filter",
-            PauseRow::Palette => "Game Boy Palette",
-            PauseRow::ColourCorrection => "Color Correction",
-            PauseRow::Blending => "Frame Blending",
-            PauseRow::Brightness => "Brightness",
-            PauseRow::BlueLight => "Blue Light Filter",
-            PauseRow::Borders => "Borders",
-            PauseRow::FastForward => "Fast Forward",
-            PauseRow::FastForwardSound => "Fast Forward Sound",
-            PauseRow::Rewind => "Rewind",
-            PauseRow::Turbo => "Turbo Buttons",
-            PauseRow::RunAhead => "Run-Ahead",
+            // a PSP game's own, which Settings has for every game
             PauseRow::Picture => "PSP Screen",
             PauseRow::Stick => "D-Pad as Stick",
             PauseRow::Headphones => "Headphones",
@@ -283,16 +303,11 @@ impl PauseRow {
             // named by the network's or the device's own name
             PauseRow::Network(_) | PauseRow::Device(_) => "",
             PauseRow::Hp(row) => row.label(),
-            PauseRow::Rumble => "Rumble",
-            PauseRow::LoadOnInsert => "Load State on Insert",
-            PauseRow::SaveOnEject => "Save State on Eject",
             PauseRow::Restart => "Restart",
             PauseRow::Achievements => "Achievements",
             PauseRow::Game => "Game",
             PauseRow::Progress => "Unlocked",
             PauseRow::List => "View All",
-            PauseRow::Cheevos => "RetroAchievements",
-            PauseRow::Hardcore => "Hardcore",
             // named by the achievement's own title
             PauseRow::Achievement(_) => "",
             PauseRow::Hint => "Game Hint",
@@ -300,57 +315,79 @@ impl PauseRow {
             PauseRow::HintPhone => "Ask on Phone",
             PauseRow::HintAi => "Ask AI",
             PauseRow::HintLast => "Last Answer",
+            // Settings' own: `PauseRow::option`
+            PauseRow::ScreenFilter
+            | PauseRow::Palette
+            | PauseRow::ColourCorrection
+            | PauseRow::Blending
+            | PauseRow::Brightness
+            | PauseRow::BlueLight
+            | PauseRow::Borders
+            | PauseRow::FastForward
+            | PauseRow::FastForwardSound
+            | PauseRow::Rewind
+            | PauseRow::Turbo
+            | PauseRow::RunAhead
+            | PauseRow::Rumble
+            | PauseRow::LoadOnInsert
+            | PauseRow::SaveOnEject
+            | PauseRow::Cheevos
+            | PauseRow::Hardcore => "",
         }
     }
 
     /// What the row does, in the line under the rows while it is lit.
     pub fn note(self) -> &'static str {
+        if let Some(option) = self.option() {
+            return option.note();
+        }
         match self {
             PauseRow::Resume => "Back to the game",
             PauseRow::UndoSave => "Take back the state just saved",
             PauseRow::UndoLoad => "Back to before the state loaded",
             PauseRow::States => "This game's save states",
-            PauseRow::Settings => "Screen, gameplay and controls",
+            PauseRow::Settings => "Display, gameplay, controls and more",
             PauseRow::ExitGame => "Save a state and eject the cart",
             PauseRow::Screen => "How this system's games look",
             PauseRow::Gameplay => "Fast forward, rewind and more",
             PauseRow::Controls => "What every button does",
-            PauseRow::ScreenFilter => "LCD, a grid between pixels or none",
-            PauseRow::Palette => "Original Game Boy games only",
-            PauseRow::ColourCorrection => "Colors as the old screens had",
-            PauseRow::Blending => "Smooths flicker; ghosting is mGBA's",
-            PauseRow::Brightness => "SELECT+Up and Down do this too",
-            PauseRow::BlueLight => "Warms the picture for the dark",
-            PauseRow::Borders => "A little console round a smaller picture",
-            PauseRow::FastForward => "The top speed while R2 is held",
-            PauseRow::FastForwardSound => "Sound while fast-forwarding",
-            PauseRow::Rewind => "Hold L2 to go back",
-            PauseRow::Turbo => "Hold X and Y for turbo A and B",
-            PauseRow::RunAhead => "A frame sooner on gpSP",
             PauseRow::Picture => "For this game: Fit fills the width",
-            PauseRow::Stick => "For this game: L2 makes the D-pad the stick",
+            PauseRow::Stick => "This game: L2 makes the D-pad a stick",
             PauseRow::Headphones => "Noise control and battery",
             PauseRow::Wifi => "A switches it, Y lists networks",
             PauseRow::Bluetooth => "A switches it, Y lists devices",
-            PauseRow::Network(_) => "A joins it; a new one with a password, in Settings",
-            PauseRow::Device(_) => "A pairs, connects or disconnects it; X looks again",
+            PauseRow::Network(_) => "A joins it; type passwords in Settings",
+            PauseRow::Device(_) => "A pairs, connects or disconnects; X scans",
             PauseRow::Hp(row) => row.note(),
-            PauseRow::Rumble => "For games with a rumble pak",
-            PauseRow::LoadOnInsert => "A picks up where you left off",
-            PauseRow::SaveOnEject => "Ejecting saves where you were",
             PauseRow::Restart => "Start the game over from power on",
             PauseRow::Achievements => "This game on RetroAchievements",
             PauseRow::List => "Every achievement in this game",
-            PauseRow::Cheevos => "Switched on, it starts with the next game",
-            PauseRow::Hardcore => "Switching it on restarts the game",
-            PauseRow::Hint => "An AI looks at your screen and says what to do next",
-            // said in the game's own words: see pause_note and `App::hint_note`
+            PauseRow::Hint => "Ask an AI what to do next",
+            // said in the game's own words: see pause_note and `App::hint_note`; and Settings'
+            // own, `PauseRow::option`
             PauseRow::Game
             | PauseRow::Progress
             | PauseRow::Achievement(_)
             | PauseRow::HintPhone
             | PauseRow::HintAi
-            | PauseRow::HintLast => "",
+            | PauseRow::HintLast
+            | PauseRow::ScreenFilter
+            | PauseRow::Palette
+            | PauseRow::ColourCorrection
+            | PauseRow::Blending
+            | PauseRow::Brightness
+            | PauseRow::BlueLight
+            | PauseRow::Borders
+            | PauseRow::FastForward
+            | PauseRow::FastForwardSound
+            | PauseRow::Rewind
+            | PauseRow::Turbo
+            | PauseRow::RunAhead
+            | PauseRow::Rumble
+            | PauseRow::LoadOnInsert
+            | PauseRow::SaveOnEject
+            | PauseRow::Cheevos
+            | PauseRow::Hardcore => "",
         }
     }
 
@@ -677,23 +714,14 @@ impl App {
 
     /// What `row` is set to, for a row with a value.
     fn pause_value(&self, row: PauseRow) -> Option<String> {
-        let s = &self.state;
+        if let Some(option) = row.option() {
+            // a speed the card holds that the row has no word for shows no value
+            if row == PauseRow::FastForward {
+                QuickValue::speed(self.state.ff_speed)?;
+            }
+            return Some(self.option_text(option));
+        }
         Some(match row {
-            PauseRow::ScreenFilter => QuickValue::filter(s.screen_filter).text().to_string(),
-            PauseRow::ColourCorrection => QuickValue::flag(s.colour_correction).text().to_string(),
-            PauseRow::Palette => self.option_text(OptionRow::Palette),
-            PauseRow::Blending => self.option_text(OptionRow::Blending),
-            PauseRow::Brightness => s.brightness.to_string(),
-            PauseRow::BlueLight => match s.blue_light {
-                0 => "OFF".to_string(),
-                n => n.to_string(),
-            },
-            PauseRow::FastForward => QuickValue::speed(s.ff_speed)?.text().to_string(),
-            PauseRow::FastForwardSound => self.option_text(OptionRow::FastForwardSound),
-            PauseRow::Rewind => self.option_text(OptionRow::Rewind),
-            PauseRow::Turbo => self.option_text(OptionRow::Turbo),
-            PauseRow::RunAhead => self.option_text(OptionRow::RunAhead),
-            PauseRow::Borders => self.option_text(OptionRow::Borders),
             PauseRow::Picture => self.video_mode.word().to_string(),
             PauseRow::Stick => match self.stick_now() {
                 crate::input::Stick::HoldL2 => "HOLD L2",
@@ -706,8 +734,9 @@ impl App {
             PauseRow::Bluetooth => on_off(self.bluetooth.enabled()),
             PauseRow::Network(i) => {
                 use crate::wifi_screen::EntryState;
+                // as the Network screen says it
                 match self.wifi.entries().get(usize::from(i))?.state {
-                    EntryState::Joined => "JOINED",
+                    EntryState::Joined => "CONNECTED",
                     EntryState::Joining => "JOINING",
                     EntryState::Saved => "SAVED",
                     EntryState::New => "",
@@ -725,15 +754,10 @@ impl App {
                 }
                 .to_string()
             }
-            PauseRow::Rumble => self.option_text(OptionRow::Rumble),
-            PauseRow::LoadOnInsert => self.option_text(OptionRow::LoadOnInsert),
-            PauseRow::SaveOnEject => self.option_text(OptionRow::SaveOnEject),
-            PauseRow::Cheevos => self.option_text(OptionRow::Cheevos),
-            PauseRow::Hardcore => self.option_text(OptionRow::Hardcore),
             PauseRow::Game => self.achievements_game().0,
             PauseRow::Progress => {
                 let s = self.achievements_found()?;
-                format!("{}/{}", s.unlocked, s.total)
+                format!("{} / {}", s.unlocked, s.total)
             }
             PauseRow::Achievement(i) => {
                 let a = self.cheevos.list.get(i)?;
@@ -916,36 +940,17 @@ impl App {
     }
 
     fn change_pause_row(&mut self, row: PauseRow, right: bool) {
+        if let Some(option) = row.option() {
+            return self.change_option(option, right);
+        }
         match row {
-            PauseRow::ScreenFilter => self.step_filter(right),
-            PauseRow::ColourCorrection => self.toggle_colour_correction(),
-            PauseRow::FastForward => self.step_ff_speed(right),
             PauseRow::Picture => self.step_picture(right),
             PauseRow::Stick => self.step_stick(right),
             PauseRow::Hp(row) => self.change_headphones(row, right),
             PauseRow::Wifi => self.toggle_wifi(),
             PauseRow::Bluetooth => self.toggle_bluetooth(),
             PauseRow::HintPhone | PauseRow::HintAi => self.change_hint_row(row, right),
-            PauseRow::Brightness => self.step_light(false, right),
-            PauseRow::BlueLight => self.step_light(true, right),
-            _ => {
-                let option = match row {
-                    PauseRow::Palette => OptionRow::Palette,
-                    PauseRow::Blending => OptionRow::Blending,
-                    PauseRow::FastForwardSound => OptionRow::FastForwardSound,
-                    PauseRow::Rewind => OptionRow::Rewind,
-                    PauseRow::Turbo => OptionRow::Turbo,
-                    PauseRow::RunAhead => OptionRow::RunAhead,
-                    PauseRow::Borders => OptionRow::Borders,
-                    PauseRow::Rumble => OptionRow::Rumble,
-                    PauseRow::LoadOnInsert => OptionRow::LoadOnInsert,
-                    PauseRow::SaveOnEject => OptionRow::SaveOnEject,
-                    PauseRow::Cheevos => OptionRow::Cheevos,
-                    PauseRow::Hardcore => OptionRow::Hardcore,
-                    _ => return,
-                };
-                self.change_option(option, right);
-            }
+            _ => {}
         }
     }
 

@@ -95,6 +95,13 @@
   over. The online update removes the melonDS core and its source from `System/` where an
   online update put them there; a card copied from the 2.8 zip keeps
   `System/melonds_libretro.so` until it is deleted by hand.
+- **Settings say things one way.** Every note fits its line whole; a setting has one name and
+  one note in Settings and the in-game menu (Achievements, Wi-Fi, Shelf Order, Saves Order);
+  restoring from the NAS, forgetting a network or a device, signing out of RetroAchievements and
+  taking a game off Recents each ask YES or NO first; the bar names what X and Y do on Saves,
+  Game Hints, Update and Account, and START HEADPHONES on Bluetooth; a row a press is refused on
+  is dim and says what comes first; CONTROLS lists L2 and R2 on the shelf, X on Recents and a
+  PSP game's own stick setting; numbers stop at their ends, dates read Nov 12, 2026.
 
 ## omega-zero 2.8.0
 

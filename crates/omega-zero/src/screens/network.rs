@@ -35,6 +35,7 @@ impl App {
             WifiOutcome::Info(topic) => self.open_info(topic),
             WifiOutcome::SwitchSsh(on) => self.set_ssh(on),
             WifiOutcome::Offline => self.setup_offline(),
+            WifiOutcome::Forget(id) => self.ask(crate::options::Ask::ForgetNetwork(id)),
             WifiOutcome::Stay => {}
         }
         if self.state.wifi != self.wifi.enabled() {

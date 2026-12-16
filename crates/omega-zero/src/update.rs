@@ -264,29 +264,6 @@ impl Update {
         }
     }
 
-    /// The row's note: what A does now.
-    pub fn note(&self) -> String {
-        match self {
-            Update::Idle | Update::Latest | Update::Failed(_) => {
-                format!("A checks for a newer Proto-Zero than v{}", running())
-            }
-            Update::Checking => "Asking GitHub for the latest release".to_string(),
-            Update::Available {
-                release,
-                system: Some((_, bytes)),
-            } => format!(
-                "A installs v{} ({}), X puts it off",
-                release.version,
-                size_text(*bytes)
-            ),
-            Update::Available { release, .. } => {
-                format!("A installs v{}, X puts it off", release.version)
-            }
-            Update::Downloading(version) => format!("Downloading v{version}: X stops it"),
-            Update::Installed(version) => format!("A restarts onto v{version}"),
-        }
-    }
-
     pub fn busy(&self) -> bool {
         matches!(self, Update::Checking | Update::Downloading(_))
     }
@@ -565,15 +542,6 @@ pub struct Release {
     pub sum: String,
     /// Its System manifest, files data and patches data, for a release that has them.
     pub system: Option<[String; 3]>,
-}
-
-/// `bytes` as the note says it: in KB under a megabyte, else in MB to a tenth.
-pub fn size_text(bytes: u64) -> String {
-    if bytes < 1_000_000 {
-        format!("{} KB", bytes.div_ceil(1000).max(1))
-    } else {
-        format!("{:.1} MB", bytes as f64 / 1_000_000.0)
-    }
 }
 
 /// The latest release, from GitHub's answer for it: none where it has no omega-zero for the
@@ -1221,13 +1189,6 @@ mod tests {
             assert_eq!(u.state(), kept);
         }
         assert_eq!(Update::Idle.text(), format!("V{VERSION}"));
-    }
-
-    #[test]
-    fn the_note_says_how_much_an_update_downloads() {
-        assert_eq!(size_text(1), "1 KB");
-        assert_eq!(size_text(412_300), "413 KB");
-        assert_eq!(size_text(6_595_088), "6.6 MB");
     }
 
     #[test]

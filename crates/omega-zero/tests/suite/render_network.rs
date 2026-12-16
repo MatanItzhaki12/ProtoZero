@@ -372,7 +372,7 @@ fn network_before_a_scan_holds_the_network_joined_and_says_to_press_x() {
         let art = network_art(
             &settings,
             &[home_unscanned()],
-            &["IP 192.168.1.20", "Press X to look for networks."],
+            &["IP 192.168.1.20", "Press X to look for networks"],
             palette(colour),
         );
         let [x, y, _, _] = modal_rect();
@@ -503,7 +503,7 @@ fn network_with_wifi_off_holds_only_wifi_and_says_so() {
         let art = network_art(
             &[setting("WI-FI", "OFF", true)],
             &[],
-            &["Wi-Fi is off."],
+            &["Wi-Fi is off"],
             pal,
         );
         let [x, y, _, _] = modal_rect();
@@ -580,7 +580,7 @@ fn the_lit_network_is_banded_and_its_panel_active() {
     let mut art = network_art(
         &settings,
         &networks,
-        &["Not connected. Pick a network to join."],
+        &["Not connected: pick a network to join"],
         pal,
     );
     // network_art lights NETWORK's title; here it is the list's
@@ -646,14 +646,14 @@ fn ssh_draws_flows_lone_panel_joined_offline_and_switched_off() {
                 Online::Unjoined,
                 true,
                 &[][..],
-                "Join a Wi-Fi network first.",
+                "Join a Wi-Fi network first",
             ),
             (
                 "ssh-switched-off",
                 Online::Joined,
                 false,
                 &[][..],
-                "Turn SSH on first.",
+                "Turn SSH on first",
             ),
         ] {
             let mut r = Rig::new(colour, online);
@@ -824,7 +824,7 @@ fn the_modal_before_during_and_after_a_scan_is_flows_screenshot_of_it() {
         (
             "none",
             &unscanned[..],
-            &["IP 192.168.1.20", "Press X to look for networks."][..],
+            &["IP 192.168.1.20", "Press X to look for networks"][..],
         ),
         ("running", &unscanned[..], &["Looking for networks…"][..]),
         ("done", &flows_networks(true)[..], &["IP 192.168.1.20"][..]),

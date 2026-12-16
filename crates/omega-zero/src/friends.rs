@@ -494,6 +494,7 @@ impl App {
             below: first + crate::options::VIEW_ROWS < rows.len(),
             qr: None,
             web: None,
+            dim: Vec::new(),
             note: menu.said.clone().unwrap_or_else(|| self.friends_note(row)),
         })
     }
@@ -552,7 +553,9 @@ impl App {
         match row {
             OptionRow::FriendAdd => match (self.friend_code(), self.friends.list.connected) {
                 (None, _) => "Friends is off in Settings".to_string(),
-                (Some(_), false) if !self.online() => "Join Wi-Fi to reach friends".to_string(),
+                (Some(_), false) if !self.online() => {
+                    "Join a Wi-Fi network to reach friends".to_string()
+                }
                 (Some(code), _) => format!("Your code: {code}"),
             },
             OptionRow::FriendRequest(_) => "A accepts, X declines".to_string(),
@@ -935,6 +938,6 @@ fn add_fail_text(fail: omega_friends::AddFail) -> &'static str {
         AddFail::NotFound => "No one has that code",
         AddFail::Yourself => "That code is your own",
         AddFail::Already => "Already friends",
-        AddFail::Offline => "Join Wi-Fi to add friends",
+        AddFail::Offline => "Join a Wi-Fi network to add friends",
     }
 }
