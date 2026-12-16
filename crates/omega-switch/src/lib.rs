@@ -174,6 +174,48 @@ fn random<const N: usize>() -> [u8; N] {
     b
 }
 
+/// A joined Switch is sent the room's address from this long after its join, once a second
+/// for a while in case a request is lost: until it has the address it sends nothing.
+const PROBE_AFTER_MS: u64 = 200;
+const PROBE_EVERY_MS: u64 = 1000;
+const PROBE_FOR_MS: u64 = 12_000;
+/// After that, once a minute for as long as it stays: a Switch forgets the address 20 minutes
+/// after it learned it, and its own request for it never reaches the room, so without this it
+/// goes quiet 20 minutes into the link.
+const PROBE_KEEP_MS: u64 = 60_000;
+
+/// When each joined Switch is next sent the room's address.
+#[derive(Default)]
+struct Probes(Vec<(ldn::Member, u64, u64)>);
+
+impl Probes {
+    fn add(&mut self, m: ldn::Member, now: u64) {
+        self.remove(m.mac);
+        self.0.push((m, now + PROBE_FOR_MS, now + PROBE_AFTER_MS));
+    }
+
+    fn remove(&mut self, mac: [u8; 6]) {
+        self.0.retain(|(m, _, _)| m.mac != mac);
+    }
+
+    /// The Switches to send the address to now.
+    fn due(&mut self, now: u64) -> Vec<ldn::Member> {
+        let mut due = Vec::new();
+        for (m, fast_until, next) in &mut self.0 {
+            if now >= *next {
+                due.push(m.clone());
+                *next = now
+                    + if now < *fast_until {
+                        PROBE_EVERY_MS
+                    } else {
+                        PROBE_KEEP_MS
+                    };
+            }
+        }
+        due
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn serve(
     config: Config,
@@ -192,11 +234,6 @@ fn serve(
     const ADVERTISE_MS: u64 = 100;
     /// Who is associated: often enough to see a Switch leave.
     const POLL_MS: u64 = 500;
-    /// A joined Switch is asked for its address from this long after its join, once a second
-    /// for a while in case a request is lost: until it has the room's address it sends nothing.
-    const PROBE_AFTER_MS: u64 = 200;
-    const PROBE_EVERY_MS: u64 = 1000;
-    const PROBE_FOR_MS: u64 = 12_000;
     // Fields drop in order: the access point goes down before home Wi-Fi comes back.
     struct Up<'a> {
         // first to go: no advertisement once the access point is down
@@ -206,9 +243,8 @@ fn serve(
         host: Host,
         nonce: u32,
         advert: Vec<u8>,
-        /// Stations still being asked for their address, and until when.
-        probing: Vec<(ldn::Member, u64)>,
-        next_probe: u64,
+        /// When each Switch is next sent the room's address.
+        probes: Probes,
         _home: Option<HomePaused<'a>>,
         log: &'a Log,
     }
@@ -333,8 +369,7 @@ fn serve(
                     host,
                     nonce,
                     advert,
-                    probing: Vec::new(),
-                    next_probe: 0,
+                    probes: Probes::default(),
                     _home: paused,
                     log,
                 });
@@ -360,6 +395,7 @@ fn serve(
                 let (_, went) = u.radio.stations();
                 trace.slowest(&mut |t| &mut t.stations_ms, at);
                 for mac in went {
+                    u.probes.remove(mac);
                     if let Some(m) = u.room.remove(mac) {
                         if let Some(station) = u.host.station_id(m.ip) {
                             bridge.station_left(station);
@@ -379,8 +415,7 @@ fn serve(
                         u.radio.send_ldn(src, &reply);
                         if let Some(m) = u.room.add(src, &joiner.name) {
                             u.radio.neighbor(m.ip, &m.mac);
-                            u.probing.push((m.clone(), now + PROBE_FOR_MS));
-                            u.next_probe = now + PROBE_AFTER_MS;
+                            u.probes.add(m.clone(), now);
                             u.host.add_station(m.ip, m.mac, now, random());
                             log(&format!("switch: {} joined the room", joiner.name));
                             if let Ok(mut p) = shared.peer.lock() {
@@ -392,13 +427,8 @@ fn serve(
                     Err(e) => log(&format!("switch: a join refused: {e}")),
                 }
             }
-            if !u.probing.is_empty() && now >= u.next_probe {
-                u.next_probe = now + PROBE_EVERY_MS;
-                u.probing.retain(|(_, until)| now < *until);
-                let ours = u.room.host_ip();
-                for (m, _) in &u.probing {
-                    u.radio.arp_probe(ours, m.ip, m.mac);
-                }
+            for m in u.probes.due(now) {
+                u.radio.arp_probe(u.room.host_ip(), m.ip, m.mac);
             }
             while let Ok((n, from)) = u.radio.udp.recv_from(&mut buf) {
                 let std::net::IpAddr::V4(ip) = from.ip() else {
@@ -592,6 +622,68 @@ fn home_note(home: Option<u8>, channel: u8, paused: bool) -> String {
         Some(c) if c == channel => format!("home Wi-Fi shares channel {c}"),
         Some(c) if paused => format!("home Wi-Fi on channel {c}, paused while the room is open"),
         Some(c) => format!("home Wi-Fi on channel {c}, which the room cannot share"),
+    }
+}
+
+#[cfg(test)]
+mod probe_tests {
+    use super::{Probes, PROBE_KEEP_MS};
+
+    fn member(last: u8) -> crate::ldn::Member {
+        crate::ldn::Member {
+            mac: [2, 0, 0, 0, 0, last],
+            ip: [169, 254, 1, last],
+            index: last,
+            name: b"Koto".to_vec(),
+        }
+    }
+
+    /// The times a Switch that joined at 0 is sent the room's address, up to `until`.
+    fn sent(p: &mut Probes, until: u64) -> Vec<u64> {
+        (0..=until).filter(|&t| !p.due(t).is_empty()).collect()
+    }
+
+    #[test]
+    fn a_switch_is_sent_the_address_quickly_after_it_joins() {
+        let mut p = Probes::default();
+        p.add(member(2), 0);
+        let first: Vec<u64> = sent(&mut p, 12_000);
+        assert_eq!(first[0], 200, "a moment after the join");
+        assert_eq!(first.len(), 12, "once a second for the first 12 s");
+    }
+
+    #[test]
+    fn a_switch_keeps_being_sent_the_address_while_it_stays() {
+        let mut p = Probes::default();
+        p.add(member(2), 0);
+        let times = sent(&mut p, 25 * 60_000);
+        let later: Vec<&u64> = times.iter().filter(|&&t| t > 12_000).collect();
+        assert!(later.windows(2).all(|w| w[1] - w[0] == PROBE_KEEP_MS));
+        assert!(
+            later.len() >= 24,
+            "well past the 20 minutes a Switch keeps it"
+        );
+    }
+
+    #[test]
+    fn a_switch_that_left_is_sent_nothing() {
+        let mut p = Probes::default();
+        p.add(member(2), 0);
+        p.add(member(3), 0);
+        p.remove(member(2).mac);
+        let due = p.due(200);
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].mac, member(3).mac);
+    }
+
+    #[test]
+    fn a_switch_joining_again_starts_over() {
+        let mut p = Probes::default();
+        p.add(member(2), 0);
+        p.add(member(2), 30_000);
+        assert_eq!(p.0.len(), 1);
+        assert!(p.due(30_000).is_empty());
+        assert_eq!(p.due(30_200).len(), 1);
     }
 }
 

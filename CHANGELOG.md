@@ -62,10 +62,14 @@
   kernel lets no access point send, so `System/ldnadv.ko`, a small kernel module of
   Proto-Zero's own (source in `crates/omega-switch/kmod/`, and with the release under
   `System/licenses/`), sends them and loads when WITH › Switch starts.
-  A link no longer stalls after some minutes when home Wi-Fi is paused for the room: Save
-  Backup's tries to rejoin home Wi-Fi every 30 s started it again, and its scans took the one
-  radio off the room's channel. A paused home Wi-Fi now stays off until the room closes, or
-  until Proto-Zero stops, if it stops without closing it.
+  A link no longer goes quiet 20 minutes in. A Switch forgets the handheld's address 20
+  minutes after it learned it, and its request for it never reaches the handheld, so the
+  handheld now sends it its address once a minute for as long as it stays, not only after it
+  joins.
+  Home Wi-Fi paused for the room now stays off until the room closes: Save Backup's tries to
+  rejoin it every 30 s started it again, and its scans took the one radio off the room's
+  channel. If Proto-Zero stops without closing the room, the next start of home Wi-Fi brings
+  it back.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying

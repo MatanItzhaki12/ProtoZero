@@ -460,11 +460,14 @@ Nintendo Switch nearby, through the game's wireless adapter.
   on any other channel, a 5 GHz network above all, is **paused while the room is open** (home
   Wi-Fi left on beside it pulls the radio away, and the Switch's join times out) and comes back
   once the link ends. Nothing turns it back on before then, Save Backup's tries to join
-  included, as a scan would take the radio off the room's channel and stall the link; if
+  included, as a scan would take the one radio off the room's channel; if
   Proto-Zero stops without closing the room, the next start of home Wi-Fi brings it back. On a
   2.4 GHz network on 1, 6 or 11 home Wi-Fi stays connected. The log line
   `switch: room … open on channel …` says which it was, and `switch: room closed` when it
   closes.
+- A Switch forgets the handheld's address 20 minutes after it learned it, and the handheld
+  never hears it ask again, so the handheld sends a Switch its address once a minute for as
+  long as it is in the room.
 - A Switch only sees a room whose adverts go out to every BSSID, which the handheld's kernel
   does not let an access point send. `System/ldnadv.ko`, a small kernel module built from
   `crates/omega-switch/kmod/` for the handheld's own kernel (its source ships in
