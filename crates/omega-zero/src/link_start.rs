@@ -357,6 +357,16 @@ fn online_fail(e: &NetplayFail) -> LinkFail {
 /// The keys a Switch Local room is made with: the player's own, dumped from their Switch.
 pub const SWITCH_KEYS: &str = "prod.keys";
 
+/// Whether the room logs a trace each second: `OMEGA_SWITCH_TRACE=1`, or a `Config/switch-trace`
+/// file on the card (the card's root being BIOS/'s parent), for a console with no shell
+/// environment to set.
+pub fn switch_trace(bios: &std::path::Path) -> bool {
+    std::env::var_os("OMEGA_SWITCH_TRACE").is_some_and(|v| v == "1")
+        || bios
+            .parent()
+            .is_some_and(|root| root.join("Config/switch-trace").exists())
+}
+
 /// A Switch Local room: the core's wireless-adapter packets through the room's thread.
 struct SwitchChannel(omega_switch::SwitchLink);
 
@@ -413,6 +423,7 @@ impl LinkStarter {
                 home_if: "wlan0".into(),
                 home_wifi,
                 home_freq,
+                trace: switch_trace(&bios),
             };
             let link =
                 omega_switch::SwitchLink::start(config, Box::new(|line| crate::log!("{line}")));

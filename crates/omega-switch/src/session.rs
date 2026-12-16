@@ -702,6 +702,28 @@ impl Host {
         }
     }
 
+    /// Each station's stream, for the room's trace: its slot, our frames unacknowledged and the
+    /// next one's sequence, what waits to go, and its frames held out of order.
+    pub fn trace(&self) -> String {
+        self.stations
+            .iter()
+            .map(|s| {
+                format!(
+                    "{:04x} slot {:?} up {} unacked {} next {:04x} waiting {} recv {:04x} held {}",
+                    s.id,
+                    s.slot,
+                    s.up,
+                    s.pending.len(),
+                    s.next_seq,
+                    s.waiting.len(),
+                    s.receive_next,
+                    s.held.len()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
     /// One clock tick, once a GBA frame: timers, and a frame of the stream to each station.
     pub fn tick(&mut self, now: u64) -> Out {
         self.tick += 1;

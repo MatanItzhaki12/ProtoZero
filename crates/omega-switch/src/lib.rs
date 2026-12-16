@@ -41,6 +41,8 @@ pub struct Config {
     /// Home Wi-Fi's frequency when nl80211 does not say it: the RG35XX's Realtek driver leaves
     /// it out of the interface's details.
     pub home_freq: Option<HomeFreq>,
+    /// Once a second, log what passed each way and each station's stream.
+    pub trace: bool,
 }
 
 #[cfg(target_os = "linux")]
@@ -205,6 +207,9 @@ fn serve(
         }
     }
 
+    let tracing = config.trace;
+    let mut trace = Trace::default();
+    let mut next_trace = 0;
     let started = Instant::now();
     let ms = || started.elapsed().as_millis() as u64;
     let mut bridge = Bridge::new();
@@ -237,6 +242,7 @@ fn serve(
     while !shared.stop.load(Ordering::Acquire) {
         let now = ms();
         while let Ok(p) = from_core.try_recv() {
+            trace.core_in(&p);
             bridge.from_core(&p, up.as_mut().map(|u| &mut u.host), now);
         }
 
@@ -361,7 +367,9 @@ fn serve(
                 let std::net::IpAddr::V4(ip) = from.ip() else {
                     continue;
                 };
+                trace.datagrams_in += 1;
                 let (out, events) = u.host.receive(ip.octets(), &buf[..n], now);
+                trace.datagrams_out += out.len();
                 send(&u.radio, out);
                 for e in &events {
                     if let Event::Note(n) = e {
@@ -373,11 +381,18 @@ fn serve(
             if now >= next_tick {
                 next_tick = now + TICK_MS;
                 let out = u.host.tick(now);
+                trace.datagrams_out += out.len();
                 send(&u.radio, out);
             }
         }
         bridge.tick(now);
+        if tracing && now >= next_trace {
+            next_trace = now + 1000;
+            let stations = up.as_ref().map(|u| u.host.trace()).unwrap_or_default();
+            log(&format!("switch: trace {} | {stations}", trace.take()));
+        }
         while let Some(p) = bridge.to_core() {
+            trace.core_out(&p);
             if to_core.send(p).is_err() {
                 return;
             }
@@ -391,6 +406,42 @@ fn serve(
                 .udp
                 .send_to(&d, std::net::SocketAddr::from((ip, pia::PORT)));
         }
+    }
+}
+
+/// What passed through the room in the last second, for [`Config::trace`].
+#[cfg(target_os = "linux")]
+#[derive(Default)]
+struct Trace {
+    core_in: [usize; bridge::KINDS],
+    core_out: [usize; bridge::KINDS],
+    datagrams_in: usize,
+    datagrams_out: usize,
+}
+
+#[cfg(target_os = "linux")]
+impl Trace {
+    fn core_in(&mut self, p: &[u8]) {
+        if let Some(k) = bridge::kind_of(p) {
+            self.core_in[k] += 1;
+        }
+    }
+
+    fn core_out(&mut self, p: &[u8]) {
+        if let Some(k) = bridge::kind_of(p) {
+            self.core_out[k] += 1;
+        }
+    }
+
+    /// The counts as one line, cleared: adapter packets by kind (broadcast, connect, ack, nack,
+    /// disconnect, host data, client data, keep-alive, other) from and to the game, then
+    /// datagrams from and to the stations.
+    fn take(&mut self) -> String {
+        let t = std::mem::take(self);
+        format!(
+            "game sent {:?} got {:?} datagrams in {} out {}",
+            t.core_in, t.core_out, t.datagrams_in, t.datagrams_out
+        )
     }
 }
 

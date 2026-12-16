@@ -605,3 +605,17 @@ fn a_room_on_the_network_turns_away_a_wrong_password_and_stays_open() {
     assert!(matches!(drain(&mut right), LinkProgress::Ready(_)));
     assert!(matches!(drain(&mut host), LinkProgress::Ready(_)));
 }
+
+/// Switch Local's room logs a trace when the card has `Config/switch-trace`: the console has no
+/// shell environment to set `OMEGA_SWITCH_TRACE` in.
+#[test]
+fn a_switch_trace_file_on_the_card_turns_the_rooms_trace_on() {
+    let card = tempfile::tempdir().unwrap();
+    let bios = card.path().join("BIOS");
+    std::fs::create_dir_all(card.path().join("Config")).unwrap();
+    if std::env::var_os("OMEGA_SWITCH_TRACE").is_none() {
+        assert!(!omega_zero::link_start::switch_trace(&bios));
+    }
+    std::fs::write(card.path().join("Config/switch-trace"), "").unwrap();
+    assert!(omega_zero::link_start::switch_trace(&bios));
+}

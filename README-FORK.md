@@ -462,6 +462,10 @@ Nintendo Switch nearby, through the game's wireless adapter.
   once the link ends. On a 2.4 GHz network on 1, 6 or 11 home Wi-Fi stays connected. The log
   line `switch: room … open on channel …` says which it was, and `switch: room closed` when it
   closes.
+- For a report on a link that stalls: an empty `Config/switch-trace` file on the card (or
+  `OMEGA_SWITCH_TRACE=1`) makes the room log, once a second, the adapter packets each way by
+  kind, the datagrams each way and each Switch's stream (`switch: trace …` in the log). Delete
+  the file to stop it.
 - Ruby and Sapphire have no wireless adapter, so they have no Switch to pick.
 
 ## Saves and Save Backup

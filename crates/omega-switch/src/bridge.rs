@@ -21,6 +21,14 @@ const CLIENT_ACK_MS: u64 = 500;
 /// The adapter id the Switch is given for the group.
 const ADAPTER_ID: u16 = 1;
 
+/// A wireless-adapter packet's kind, for the room's trace: `None` for anything else.
+pub fn kind_of(p: &[u8]) -> Option<usize> {
+    (p.len() >= 12 && p[..4] == MAGIC).then(|| (be32(&p[4..]) as usize).min(KINDS - 1))
+}
+
+/// The kinds a trace counts, the last for any unknown one.
+pub const KINDS: usize = 9;
+
 fn be32(b: &[u8]) -> u32 {
     u32::from_be_bytes([b[0], b[1], b[2], b[3]])
 }
@@ -203,6 +211,14 @@ mod tests {
             data.extend_from_slice(&w.to_be_bytes());
         }
         packet(BROADCAST, devid as u32, &data, 36)
+    }
+
+    #[test]
+    fn a_trace_counts_adapter_packets_by_kind() {
+        assert_eq!(kind_of(&packet(HOST_SEND, 0, &[], 16)), Some(5));
+        assert_eq!(kind_of(&packet(99, 0, &[], 16)), Some(KINDS - 1));
+        assert_eq!(kind_of(b"RFU1"), None, "too short");
+        assert_eq!(kind_of(&[0; 16]), None, "not the adapter's");
     }
 
     #[test]
