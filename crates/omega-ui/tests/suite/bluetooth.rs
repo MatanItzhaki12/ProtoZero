@@ -51,20 +51,17 @@ fn states() -> [(&'static str, Shown<'static>); 6] {
         note,
     };
     [
-        (
-            "on",
-            on(&DEVICES[..2], Some("Press X to look for devices.")),
-        ),
+        ("on", on(&DEVICES[..2], Some("Press X to look for devices"))),
         (
             "off",
             Shown {
                 radio: "OFF",
                 devices: Vec::new(),
                 lit: 0,
-                note: Some("Bluetooth is off."),
+                note: Some("Bluetooth is off"),
             },
         ),
-        ("empty", on(&[], Some("Press X to look for devices."))),
+        ("empty", on(&[], Some("Press X to look for devices"))),
         ("looking", on(&DEVICES[..3], Some("Looking for devices…"))),
         ("found", on(&DEVICES, None)),
         (

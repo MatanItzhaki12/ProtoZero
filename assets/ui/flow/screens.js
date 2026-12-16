@@ -511,10 +511,10 @@ window.FlowScreens = (() => {
   const FINDS_MS = [1500, 3500];
   // What the note under the devices says of the look, while the radio is on.
   const LOOK_NOTE = {
-    never: 'Press X to look for devices.',
+    never: 'Press X to look for devices',
     looking: 'Looking for devices…',
     found: '',
-    nothing: 'No devices found.',
+    nothing: 'No devices found',
   };
 
   // What a device's row says it is to the handheld; nothing for one only found.
@@ -578,7 +578,7 @@ window.FlowScreens = (() => {
       });
       for (const row of kept.values()) row.remove();
       if (rows.some((row, i) => this.list.children[i] !== row)) this.note.before(...rows);
-      note(this.note, model.bluetooth ? LOOK_NOTE[model.look] : 'Bluetooth is off.');
+      note(this.note, model.bluetooth ? LOOK_NOTE[model.look] : 'Bluetooth is off');
       this.rows = [this.radio, ...(model.bluetooth ? rows : [])];
       const at = this.rows.indexOf(lit);
       this.cursor = at >= 0 ? at : Math.min(this.cursor, this.rows.length - 1);

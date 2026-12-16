@@ -11,9 +11,9 @@
 # the radio's row is lit in each but pairing:
 #   on        the screen as it opens, before any look: the radio on and the two paired devices,
 #             8BitDo SN30 Pro CONNECTED (gamepad) and WH-1000XM4 PAIRED (audio), then the note
-#             "Press X to look for devices."
-#   off       the radio off, and the note "Bluetooth is off."
-#   empty     the radio on, nothing paired, before any look: "Press X to look for devices." alone
+#             "Press X to look for devices"
+#   off       the radio off, and the note "Bluetooth is off"
+#   empty     the radio on, nothing paired, before any look: "Press X to look for devices" alone
 #   looking   a look under way: the paired devices, Keychron K3 (keyboard) found so far, and the
 #             note "Looking for devices…"
 #   found     after the look: the paired devices, then Keychron K3 and Mi Smart Band 4 (other),
