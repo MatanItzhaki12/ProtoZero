@@ -206,6 +206,7 @@ names (the `omega-*` crates, `System/omega-zero`, `Config/omega-zero.state`), as
 - Type is [Pixel Code](https://github.com/qwerasd205/PixelCode) by Qwerasd (SIL OFL 1.1). Every
   icon is drawn as pixel art. The LCD mask is derived from GigaHerz's LCD3x.
 - Cart labels come from [ScreenScraper](https://www.screenscraper.fr), with your own account.
+- The Proto-Zero logo is Matan's, made with Gemini.
 - The menu sounds and the shelf's tune are synthesized by Proto-Zero as they play. No recording
   ships.
 

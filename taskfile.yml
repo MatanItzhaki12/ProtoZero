@@ -275,17 +275,17 @@ tasks:
   bootlogos:
     desc: >-
       Render the boot images in card/System, one per panel: an old PC's BIOS screen after
-      Award's, in the opening's letters, with the logo assets/logo/bioslogo.sh made (run it again
-      after the logo changes; it needs ImageMagick)
+      Award's, in the opening's letters, with the logo assets/logo/logos.py made (run `task
+      logos` again after the logo changes)
     cmds:
       - cargo run -q -p omega-zero --example bootscreens -- card/System
 
   bootlogos:logo:
     desc: >-
       Render the boot images in card/System as they were before the BIOS screen: the logo from
-      assets/logo/proto-zero-logo.html over the shelf's grid, one per panel so the grid stays
-      whole. STYLE=smooth for the drawn-straight version instead of pixel art (needs Google
-      Chrome and ImageMagick)
+      branding/proto-zero-logo.png over the shelf's grid, one per panel so the grid stays
+      whole. STYLE=smooth for the drawn-straight version instead of pixel art (needs python3
+      with Pillow)
     vars:
       STYLE: '{{.STYLE | default "pixel"}}'
       LOGO_WIDTH: 414
@@ -293,8 +293,16 @@ tasks:
       - |
         set -euo pipefail
         for size in 640x480 720x480 720x720; do
-          assets/logo/bootlogo.sh {{.STYLE}} "${size%x*}" "${size#*x}" "card/System/bootlogo-$size.bmp" {{.LOGO_WIDTH}}
+          python3 assets/logo/logos.py boot {{.STYLE}} "${size%x*}" "${size#*x}" "card/System/bootlogo-$size.bmp" {{.LOGO_WIDTH}}
         done
+
+  logos:
+    desc: >-
+      Make every logo in assets/logo (the README's, the site's, its icon, the BIOS screen's and
+      the boot previews) from the one master, branding/proto-zero-logo.png; then `task bootlogos`
+      for the boot images (needs python3 with Pillow)
+    cmds:
+      - python3 assets/logo/logos.py
 
   sdcard:
     desc: Create an empty content root, ROOT defaults to ./sdcard

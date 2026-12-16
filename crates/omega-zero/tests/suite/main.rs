@@ -56,6 +56,7 @@ mod link_screen;
 mod link_session;
 mod link_start;
 mod link_ui;
+mod logo;
 mod lone;
 mod menu_sounds;
 mod mgba_gb_link;

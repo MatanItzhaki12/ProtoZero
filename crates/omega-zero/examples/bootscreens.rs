@@ -4,7 +4,7 @@
 //! its Energy Star.
 //!
 //! `bootscreens OUT_DIR` writes OUT_DIR/bootlogo-<w>x<h>.bmp for each panel omega-zero runs on,
-//! with the logo `assets/logo/bioslogo.sh` made.
+//! with the logo `assets/logo/logos.py` made.
 
 use std::path::{Path, PathBuf};
 
@@ -45,8 +45,7 @@ fn main() {
     };
     let logo_path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logo/proto-zero-logo-bios.png");
-    let logo =
-        read_png(&logo_path).expect("read the BIOS logo; make it with assets/logo/bioslogo.sh");
+    let logo = read_png(&logo_path).expect("read the BIOS logo; make it with assets/logo/logos.py");
     let faces: Vec<(u32, UndoFace)> = lines()
         .into_iter()
         .map(|(row, text)| (row, opening_line(&text)))

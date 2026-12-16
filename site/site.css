@@ -106,9 +106,9 @@ omega-modal > omega-panel { flex: none; }
   text-align: center;
 }
 .logo { margin: 0 0 calc(4 * var(--u)); line-height: 0; }
-/* the boot logo's own pixels, 2x2 as on the panel: as big as on the boot screen, or a smaller
-   drawing of it on a phone (index.html picks which) */
-.logo img { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+/* the logo, drawn smooth: 420 wide, or a smaller one on a phone, each with a 2x one for sharp
+   screens (index.html picks which) */
+.logo img { display: block; max-width: 100%; height: auto; }
 .tagline { max-width: calc(300 * var(--u)); }
 .buttons {
   display: flex;
