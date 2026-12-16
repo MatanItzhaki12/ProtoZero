@@ -188,8 +188,8 @@ fn serve(
     use session::{Event, Host};
 
     const ADVERTISE_MS: u64 = 100;
-    const POLL_MS: u64 = 100;
-    const TICK_MS: u64 = 16;
+    /// Who is associated: often enough to see a Switch leave.
+    const POLL_MS: u64 = 500;
     // Fields drop in order: the access point goes down before home Wi-Fi comes back.
     struct Up<'a> {
         room: Room,
@@ -214,7 +214,8 @@ fn serve(
     let ms = || started.elapsed().as_millis() as u64;
     let mut bridge = Bridge::new();
     let mut up: Option<Up> = None;
-    let (mut next_advert, mut next_poll, mut next_tick) = (0, 0, 0);
+    let (mut next_advert, mut next_poll) = (0, 0);
+    let mut ticks = Ticks::default();
     let mut buf = vec![0u8; 2048];
 
     /// The room's name and application data, from the game's broadcast.
@@ -325,13 +326,18 @@ fn serve(
             }
             if now >= next_advert {
                 next_advert = now + ADVERTISE_MS;
-                if let Err(e) = u.radio.advertise(&u.advert) {
+                let at = Instant::now();
+                let sent = u.radio.advertise(&u.advert);
+                trace.slowest(&mut |t| &mut t.advertise_ms, at);
+                if let Err(e) = sent {
                     log(&format!("switch: advertisement: {e}"));
                 }
             }
             if now >= next_poll {
                 next_poll = now + POLL_MS;
+                let at = Instant::now();
                 let (_, went) = u.radio.stations();
+                trace.slowest(&mut |t| &mut t.stations_ms, at);
                 for mac in went {
                     if let Some(m) = u.room.remove(mac) {
                         if let Some(station) = u.host.station_id(m.ip) {
@@ -378,8 +384,8 @@ fn serve(
                 }
                 bridge.from_session(events);
             }
-            if now >= next_tick {
-                next_tick = now + TICK_MS;
+            for _ in 0..ticks.due(started.elapsed()) {
+                trace.ticks += 1;
                 let out = u.host.tick(now);
                 trace.datagrams_out += out.len();
                 send(&u.radio, out);
@@ -417,10 +423,50 @@ struct Trace {
     core_out: [usize; bridge::KINDS],
     datagrams_in: usize,
     datagrams_out: usize,
+    ticks: usize,
+    advertise_ms: u128,
+    stations_ms: u128,
+}
+
+/// The room's clock: a tick every GBA frame (59.73 Hz), counted from the room's start, so a
+/// slow pass of its loop (a radio call that blocks) is made up rather than slowing the stream.
+#[derive(Default)]
+pub struct Ticks {
+    done: u64,
+}
+
+impl Ticks {
+    /// A GBA frame, in microseconds.
+    pub const FRAME_US: u64 = 16_742;
+    /// At most this many ticks at once after a stall; past it the clock skips ahead.
+    pub const CATCH_UP: u64 = 4;
+
+    /// How many ticks are due at `elapsed`.
+    pub fn due(&mut self, elapsed: std::time::Duration) -> u64 {
+        let target = elapsed.as_micros() as u64 / Self::FRAME_US;
+        let due = target.saturating_sub(self.done);
+        if due > Self::CATCH_UP {
+            self.done = target;
+            return Self::CATCH_UP;
+        }
+        self.done += due;
+        due
+    }
 }
 
 #[cfg(target_os = "linux")]
 impl Trace {
+    /// Keeps the longest a radio call has taken this second.
+    fn slowest(
+        &mut self,
+        field: &mut dyn FnMut(&mut Trace) -> &mut u128,
+        since: std::time::Instant,
+    ) {
+        let ms = since.elapsed().as_millis();
+        let f = field(self);
+        *f = (*f).max(ms);
+    }
+
     fn core_in(&mut self, p: &[u8]) {
         if let Some(k) = bridge::kind_of(p) {
             self.core_in[k] += 1;
@@ -439,8 +485,14 @@ impl Trace {
     fn take(&mut self) -> String {
         let t = std::mem::take(self);
         format!(
-            "game sent {:?} got {:?} datagrams in {} out {}",
-            t.core_in, t.core_out, t.datagrams_in, t.datagrams_out
+            "game sent {:?} got {:?} datagrams in {} out {} ticks {} slowest advert {} ms stations {} ms",
+            t.core_in,
+            t.core_out,
+            t.datagrams_in,
+            t.datagrams_out,
+            t.ticks,
+            t.advertise_ms,
+            t.stations_ms
         )
     }
 }
@@ -454,6 +506,35 @@ fn home_note(home: Option<u8>, channel: u8, paused: bool) -> String {
         Some(c) if c == channel => format!("home Wi-Fi shares channel {c}"),
         Some(c) if paused => format!("home Wi-Fi on channel {c}, paused while the room is open"),
         Some(c) => format!("home Wi-Fi on channel {c}, which the room cannot share"),
+    }
+}
+
+#[cfg(test)]
+mod tick_tests {
+    use super::Ticks;
+    use std::time::Duration;
+
+    fn at_ms(ms: u64) -> Duration {
+        Duration::from_millis(ms)
+    }
+
+    /// A tick each GBA frame; a pass of the loop that came late makes up what it missed, a
+    /// few at a time, and a long stall skips ahead rather than flooding the Switch.
+    #[test]
+    fn ticks_keep_to_the_gba_frame_and_make_up_a_short_stall() {
+        let mut t = Ticks::default();
+        assert_eq!(t.due(at_ms(10)), 0);
+        assert_eq!(t.due(at_ms(17)), 1);
+        assert_eq!(t.due(at_ms(18)), 0);
+        assert_eq!(t.due(at_ms(17 + 50)), 3, "three frames in 50 ms");
+        assert_eq!(t.due(at_ms(1000)), Ticks::CATCH_UP, "a long stall");
+        assert_eq!(t.due(at_ms(1000)), 0, "and then the clock is caught up");
+        let mut total = 0;
+        let mut t = Ticks::default();
+        for ms in (0..=1000).step_by(2) {
+            total += t.due(at_ms(ms));
+        }
+        assert_eq!(total, 59, "59.73 frames a second");
     }
 }
 
