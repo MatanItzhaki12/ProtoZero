@@ -7,14 +7,14 @@ use std::collections::VecDeque;
 
 use crate::session::{Event, Host};
 
-const MAGIC: [u8; 4] = *b"RFU1";
+pub(crate) const MAGIC: [u8; 4] = *b"RFU1";
 const BROADCAST: u32 = 0;
 const CONNECT_REQ: u32 = 1;
 const CONNECT_ACK: u32 = 2;
 const CONNECT_NACK: u32 = 3;
 const DISCONNECT: u32 = 4;
-const HOST_SEND: u32 = 5;
-const CLIENT_SEND: u32 = 6;
+pub(crate) const HOST_SEND: u32 = 5;
+pub(crate) const CLIENT_SEND: u32 = 6;
 const CLIENT_ACK: u32 = 7;
 /// gpSP drops a client it has not heard from in 4 s.
 const CLIENT_ACK_MS: u64 = 500;

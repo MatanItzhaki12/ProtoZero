@@ -434,6 +434,13 @@ struct Trace {
     ticks: usize,
     advertise_ms: u128,
     stations_ms: u128,
+    /// Frames from the game the same as the frame before: a child's adapter passes a repeat
+    /// over, so a run of them is a run of silence to the child.
+    host_repeats: usize,
+    /// The game's latest frame, kept across seconds so a repeat is counted at a boundary too.
+    last_host: Vec<u8>,
+    /// The latest frame of a station's given to the game, kept across seconds.
+    last_client: Vec<u8>,
 }
 
 /// The room's clock: a tick every GBA frame (59.73 Hz), counted from the room's start, so a
@@ -478,12 +485,21 @@ impl Trace {
     fn core_in(&mut self, p: &[u8]) {
         if let Some(k) = bridge::kind_of(p) {
             self.core_in[k] += 1;
+            if k == bridge::HOST_SEND as usize {
+                if p == self.last_host {
+                    self.host_repeats += 1;
+                }
+                self.last_host = p.to_vec();
+            }
         }
     }
 
     fn core_out(&mut self, p: &[u8]) {
         if let Some(k) = bridge::kind_of(p) {
             self.core_out[k] += 1;
+            if k == bridge::CLIENT_SEND as usize {
+                self.last_client = p.to_vec();
+            }
         }
     }
 
@@ -491,10 +507,22 @@ impl Trace {
     /// disconnect, host data, client data, keep-alive, other) from and to the game, then
     /// datagrams from and to the stations.
     fn take(&mut self) -> String {
-        let t = std::mem::take(self);
+        let mut t = std::mem::take(self);
+        self.last_host = std::mem::take(&mut t.last_host);
+        self.last_client = std::mem::take(&mut t.last_client);
+        let hex = |p: &[u8]| {
+            let mut h = String::new();
+            for b in p.iter().skip(12).take(16) {
+                let _ = std::fmt::Write::write_fmt(&mut h, format_args!("{b:02x}"));
+            }
+            h
+        };
+        let latest = hex(&self.last_host);
+        let client = hex(&self.last_client);
         format!(
-            "game sent {:?} got {:?} datagrams in {} out {} ticks {} slowest advert {} ms stations {} ms",
+            "game sent {:?} ({} repeats, latest {latest}) got {:?} (latest {client}) datagrams in {} out {} ticks {} slowest advert {} ms stations {} ms",
             t.core_in,
+            t.host_repeats,
             t.core_out,
             t.datagrams_in,
             t.datagrams_out,
@@ -602,5 +630,34 @@ mod home_tests {
             assert!(pauses_home(Some(c)), "{c}");
         }
         assert!(!pauses_home(None), "nothing to pause with home Wi-Fi off");
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod trace_tests {
+    use super::*;
+
+    /// A frame from the game the same as the one before it counts as a repeat, across the
+    /// second's boundary too, and the latest frames each way are shown.
+    #[test]
+    fn a_trace_counts_the_games_repeated_frames() {
+        let frame = |b: u8| {
+            let mut p = bridge::MAGIC.to_vec();
+            p.extend_from_slice(&bridge::HOST_SEND.to_be_bytes());
+            p.extend_from_slice(&[0, 0, 0, 3, b, 0, 0]);
+            p
+        };
+        let mut t = Trace::default();
+        t.core_in(&frame(1));
+        t.core_in(&frame(1));
+        t.core_in(&frame(2));
+        assert!(t.take().contains("(1 repeats, latest 020000)"));
+        t.core_in(&frame(2));
+        assert!(t.take().contains("(1 repeats, latest 020000)"));
+        let mut client = bridge::MAGIC.to_vec();
+        client.extend_from_slice(&bridge::CLIENT_SEND.to_be_bytes());
+        client.extend_from_slice(&[0, 0, 0, 3, 0x21, 0x2f, 0x00]);
+        t.core_out(&client);
+        assert!(t.take().contains("(latest 212f00)"), "the child's frame to the game");
     }
 }

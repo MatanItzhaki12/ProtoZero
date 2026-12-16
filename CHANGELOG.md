@@ -42,6 +42,10 @@
   thread of its own, since each one held the stream up for 70 ms, and with frames backed up a
   frame that only repeats the game's state gives way to one with a command, which carries the
   trade's block fragments.
+  A Switch is sent the game's frames only as fast as it sends its own, as a Switch hosting
+  does: sent every one, its wireless adapter's queue overflowed and it dropped the link as the
+  players walked into the Trade Center. The trace also counts the game's repeated frames and
+  shows the latest frame each way.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying

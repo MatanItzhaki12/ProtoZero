@@ -28,6 +28,14 @@ const IN_FLIGHT: usize = 12;
 const WAITING: usize = 12;
 /// With nothing to send, a frame still goes this often, in ticks, so the child keeps running.
 const IDLE_TICKS: u64 = 16;
+/// Data frames a station may be sent ahead of its own: each of its frames gives one back. A
+/// child's adapter holds only so many of the leader's frames, and past them drops what comes,
+/// losing the leader's echoes of the child's commands; a Switch as host sends at the child's
+/// pace, about half the leader's frames.
+const CREDITS: u32 = 6;
+/// Ticks without a frame from a station after which it is sent to again without credit, so a
+/// station that has gone quiet is not left waiting on a frame from us (250 ms).
+const CREDIT_TICKS: u64 = 15;
 /// A per-console value in the host's record, the same in every captured session.
 const HOST_BLOB: [u8; 11] = [
     0x38, 0xf9, 0x50, 0x7e, 0x55, 0xd0, 0x40, 0x19, 0x13, 0xc5, 0x89,
@@ -95,6 +103,9 @@ struct Station {
     wg_owed: Option<u32>,
     uni_sent: bool,
     last_wt_tick: u64,
+    // Data frames it may be sent before one of its own, and the tick its last one came.
+    credits: u32,
+    heard_tick: Option<u64>,
     property_acked: bool,
     next_property_ms: u64,
 }
@@ -249,6 +260,8 @@ impl Host {
             wg_owed: None,
             uni_sent: false,
             last_wt_tick: 0,
+            credits: CREDITS,
+            heard_tick: None,
             property_acked: false,
             next_property_ms: now,
         });
@@ -606,6 +619,7 @@ impl Host {
         if f.len() < 4 || f[0] != b'W' || u16::from_le_bytes([f[2], f[3]]) as usize + 4 != f.len() {
             return;
         }
+        let tick = self.tick;
         let s = &mut self.stations[i];
         match f[1] {
             b'C' if f.len() >= 6 && !s.refused => {
@@ -617,6 +631,8 @@ impl Host {
             }
             b'T' if f.len() >= 12 => {
                 let Some(slot) = s.slot else { return };
+                s.heard_tick = Some(tick);
+                s.credits = (s.credits + 1).min(CREDITS);
                 let mut n = ((le32(&f[8..]) >> (8 + 5 * slot as u32)) & 0x1f) as usize;
                 if n == 0 {
                     n = (f[8] & 0x7f) as usize;
@@ -871,6 +887,11 @@ impl Host {
             None => return m,
         };
         let data = frame[1] == b'T';
+        // A station heard from lately is sent data at its own pace.
+        let pacing = s.heard_tick.is_some_and(|h| tick - h < CREDIT_TICKS);
+        if data && pacing && s.credits == 0 {
+            return m;
+        }
         if let Some(w) = Host::stream_frame(s, frame, now) {
             m.push(Message::new(RELIABLE, w));
             if queued {
@@ -878,6 +899,7 @@ impl Host {
             }
             if data {
                 s.last_wt_tick = tick;
+                s.credits = s.credits.saturating_sub(1);
                 if !s.wt_sent {
                     s.wt_sent = true;
                     s.wg_owed = Some(0);
@@ -1188,5 +1210,43 @@ mod tests {
             &command(0).to_vec(),
             "no command lost"
         );
+    }
+
+    /// A child heard from lately is sent the leader's frames only as fast as it sends its own:
+    /// past its credits nothing goes, each of its frames lets one more go, and once it has been
+    /// quiet 250 ms frames go again regardless.
+    #[test]
+    fn a_busy_child_is_sent_frames_at_its_own_pace() {
+        let (keys, mut host) = joined();
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &w_frame(b'C', &[0x15, 0xe5]))]),
+            10,
+        );
+        host.accept(STATION, 0, 1, 20);
+        let wts = |host: &mut Host, from: u64, ticks: u64| {
+            (from..from + ticks)
+                .flat_map(|t| opened(&keys, &host.tick(t)))
+                .filter(|m| m.protocol == RELIABLE && m.flags == 0)
+                .filter(|m| &m.payload[8..10] == b"WT")
+                .count()
+        };
+        // the child's first frame starts the pacing
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ + 1, &wt(&[0x10, 0x20], 1))]),
+            25,
+        );
+        for n in 0..10u8 {
+            host.parent_frame(&[0x00, 0x00, 0x01, 0x88, 0x00, n]);
+        }
+        assert_eq!(wts(&mut host, 30, 10), CREDITS as usize, "the credits, then nothing");
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ + 2, &wt(&[0x10, 0x21], 2))]),
+            45,
+        );
+        assert_eq!(wts(&mut host, 46, 3), 1, "one of its frames, one of ours");
+        assert!(wts(&mut host, 49, 20) > 0, "a quiet child is sent to again");
     }
 }
