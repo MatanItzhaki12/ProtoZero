@@ -85,6 +85,8 @@ impl App {
             Phase::Playing { cart } | Phase::Polaroids { cart } => Some(std::mem::take(cart)),
             _ => None,
         };
+        // a step of the setup is woken back on, the setup's page and a file on its way with it
+        self.setup.dozed_on = (cart.is_none() && self.setup_shown()).then(|| self.phase.clone());
         self.polaroids = None;
         self.phase = Phase::Doze { cart };
         self.dozed_at = self.now();
@@ -100,7 +102,7 @@ impl App {
         };
         self.phase = match cart.take() {
             Some(cart) => Phase::Playing { cart },
-            None => Phase::Shelf,
+            None => self.setup.dozed_on.take().unwrap_or(Phase::Shelf),
         };
         if let Some(power) = &mut self.power {
             power.on_open();
@@ -191,8 +193,10 @@ impl App {
         self.begin_power_off();
     }
 
+    /// The shut lid has slept long enough to power off: never while a link is up, nor while a
+    /// file is on its way from the setup's page.
     pub(super) fn doze_expired(&self) -> bool {
-        if self.link_active() {
+        if self.link_active() || self.setup_uploading() {
             return false;
         }
         let (Phase::Doze { .. }, Some(power)) = (&self.phase, &self.power) else {

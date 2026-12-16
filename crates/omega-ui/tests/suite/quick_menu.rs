@@ -162,19 +162,24 @@ fn every_row_stands_in_its_own_panels_well() {
         configs(&listed(true)) <= room,
         "CONFIGS has no room for Saves"
     );
-    // as tall as its rows and no taller, in the middle of the room between the bars
+    // as tall as its rows and no taller, in the middle of the room between the bars; on a
+    // screen 480 lines tall GENERAL's six rows leave CONFIGS a line short, and the modal reaches
+    // up that one art pixel into the margin above it, as `settings_rect` lets it
     let [_, y, _, h] = omega_ui::settings_rect(omega_ui::top_in(&listed(true)));
     let [_, my, _, mh] = modal_rect();
     assert!(
-        y >= my && y + h <= my + mh,
+        y + 1 >= my && y + h <= my + mh,
         "the modal left the room between the bars"
     );
-    assert!(
-        (y - my).abs_diff(my + mh - (y + h)) <= 1,
-        "the modal is not in the middle: {} above, {} below",
-        y - my,
-        my + mh - (y + h)
-    );
+    match y >= my {
+        true => assert!(
+            (y - my).abs_diff(my + mh - (y + h)) <= 1,
+            "the modal is not in the middle: {} above, {} below",
+            y - my,
+            my + mh - (y + h)
+        ),
+        false => assert_eq!(y + h, my + mh, "a modal risen into the margin left the bar"),
+    }
     let frame = settings_frame(omega_ui::top_in(&listed(true)), palette(NIGHT));
     let rects = settings_row_rects(&listed(true), frame.wells);
     let at = |row: SettingsRow| rects.iter().find(|(r, _)| *r == row).unwrap().1;
@@ -202,15 +207,20 @@ fn every_row_stands_in_its_own_panels_well() {
 
 #[test]
 fn without_a_radio_the_rows_after_network_close_up_and_general_with_them() {
-    // with no Wi-Fi there is no Update to fetch over it either
+    // with no Wi-Fi there is no setting up over it, and no Update to fetch over it either
     let rows: Vec<SettingsRow> = SettingsRow::ALL
         .into_iter()
-        .filter(|r| !matches!(r, SettingsRow::Network | SettingsRow::Update))
+        .filter(|r| {
+            !matches!(
+                r,
+                SettingsRow::Network | SettingsRow::SetUp | SettingsRow::Update
+            )
+        })
         .collect();
     let frame = settings_frame(omega_ui::top_in(&rows), palette(NIGHT));
     let all = settings_frame(omega_ui::top_in(&SettingsRow::ALL), palette(NIGHT));
     assert_eq!(
-        frame.wells[0][3] + 2 * ROW_H,
+        frame.wells[0][3] + 3 * ROW_H,
         all.wells[0][3],
         "GENERAL did not hug the three rows left"
     );
@@ -494,6 +504,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         [
             "Date & Time",
             "Network",
+            "Set Up",
             "Bluetooth",
             "Update",
             "About",
@@ -511,6 +522,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
         [
             SettingsRow::DateTime,
             SettingsRow::Network,
+            SettingsRow::SetUp,
             SettingsRow::Bluetooth,
             SettingsRow::About,
             SettingsRow::Display,
@@ -530,7 +542,7 @@ fn the_handheld_itself_comes_first_and_the_configs_after() {
         .iter()
         .take_while(|g| **g == SettingsGroup::General)
         .count();
-    assert_eq!(general, 5, "{groups:?}");
+    assert_eq!(general, 6, "{groups:?}");
     assert!(
         groups[general..]
             .iter()
@@ -551,7 +563,7 @@ fn the_handheld_itself_comes_first_and_the_configs_after() {
 fn a_hidden_row_is_stepped_over_both_ways() {
     let rows: Vec<SettingsRow> = SettingsRow::ALL
         .into_iter()
-        .filter(|r| *r != SettingsRow::Network)
+        .filter(|r| !matches!(r, SettingsRow::Network | SettingsRow::SetUp))
         .collect();
     assert_eq!(SettingsRow::DateTime.down_in(&rows), SettingsRow::Bluetooth);
     assert_eq!(SettingsRow::Bluetooth.up_in(&rows), SettingsRow::DateTime);

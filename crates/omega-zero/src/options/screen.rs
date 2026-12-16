@@ -19,6 +19,7 @@ impl App {
             .saturating_sub(VIEW_ROWS - 1)
             .min(rows.len().saturating_sub(VIEW_ROWS));
         let row = rows.get(lit).copied().unwrap_or(screen.row);
+        let setup_note = self.setup_note(screen.page, row);
         Some(OptionsView {
             title: screen.page.title(),
             lines: rows
@@ -32,16 +33,19 @@ impl App {
             below: first + VIEW_ROWS < rows.len(),
             qr: match screen.page {
                 OptionsPage::HintKey => self.hint_key_qr().cloned(),
+                OptionsPage::SetupPhone => self.setup_qr().cloned(),
                 _ => None,
             },
             web: match screen.page {
                 OptionsPage::HintKey => self
                     .key_page_url()
                     .map(|url| crate::pause_menu::web_line(crate::hint_phone::typed(url))),
+                OptionsPage::SetupPhone => self.setup_typed().map(crate::pause_menu::web_line),
                 _ => None,
             },
             note: match row {
                 _ if screen.page == OptionsPage::HintKey => self.hint_key_note(),
+                _ if setup_note.is_some() => setup_note.unwrap_or_default(),
                 OptionRow::Cheevos | OptionRow::Account => self.achievements_note(),
                 OptionRow::SetupSignIn => match &self.cheevos.refused {
                     Some(why) => why.clone(),
@@ -75,7 +79,7 @@ impl App {
         let rows: Vec<OptionRow> = self
             .page_rows(page)
             .into_iter()
-            .filter(|r| !r.heading())
+            .filter(|r| !r.heading() && !r.shown_only())
             .collect();
         let Phase::Options(screen) = &mut self.phase else {
             return;

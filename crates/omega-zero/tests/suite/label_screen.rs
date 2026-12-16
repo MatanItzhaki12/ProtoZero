@@ -153,6 +153,7 @@ impl Rig {
             hostname: "rg35xxsp".into(),
             ntp: true,
             ntp_synced: true,
+            key_mgmt: None,
         }));
         self.tick(16);
         assert!(self.a.wifi().status().joined(), "Wi-Fi did not join");

@@ -39,6 +39,8 @@ pub struct Status {
     pub hostname: String,
     pub ntp: bool,
     pub ntp_synced: bool,
+    /// How the network joined is secured, as wpa_supplicant says: `NONE` for an open one.
+    pub key_mgmt: Option<String>,
 }
 
 impl Status {
@@ -201,6 +203,7 @@ pub fn parse_status(text: &str) -> Status {
             "hostname" => s.hostname = value.to_string(),
             "ntp" => s.ntp = value == "yes",
             "ntp_synced" => s.ntp_synced = value == "yes",
+            "key_mgmt" => s.key_mgmt = some(),
             _ => {}
         }
     }
@@ -496,6 +499,7 @@ impl SimWifi {
             hostname: "rg35xxsp".into(),
             ntp: self.ntp,
             ntp_synced: self.ntp && joined.is_some(),
+            key_mgmt: None,
         }
     }
 

@@ -123,6 +123,17 @@ impl App {
                 self.slide_from(before, Dir::Back);
                 self.hint_typed(step, &typed);
             }
+            Step::ScraperUser => {
+                t.step = Step::ScraperPassword;
+                t.user = typed;
+                t.keys = Keyboard::default();
+            }
+            Step::ScraperPassword => {
+                let user = std::mem::take(&mut t.user);
+                screen.typing = None;
+                self.slide_from(before, Dir::Back);
+                self.check_scraper(user, typed);
+            }
             // from the user name to the password the keyboard stays where it is
             Step::User => {
                 t.step = Step::Password;

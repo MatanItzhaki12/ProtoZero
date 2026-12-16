@@ -171,7 +171,7 @@ pub fn actions_on(phase: &Phase) -> Option<Actions> {
         } => Some(Actions::Confirm),
         // first boot's steps have no going back
         Phase::Network(screen) if screen.setup => Some(Actions::Confirm),
-        Phase::Options(screen) if screen.page.is_setup() => Some(Actions::Confirm),
+        Phase::Options(screen) if screen.page.is_setup() && !screen.back => Some(Actions::Confirm),
         Phase::Settings { .. }
         | Phase::Controls
         | Phase::Network(_)

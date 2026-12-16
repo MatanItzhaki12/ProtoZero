@@ -135,6 +135,7 @@ fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
     for want in [
         SettingsRow::DateTime,
         SettingsRow::Network,
+        SettingsRow::SetUp,
         SettingsRow::Bluetooth,
         SettingsRow::Update,
         SettingsRow::About,
@@ -602,6 +603,8 @@ fn the_rows_say_what_is_set_in_flows_capitals() {
         [
             clock_text,
             text("OFF"),
+            // Set Up opens HOW TO CONTINUE
+            None,
             text("OFF"),
             text(&format!("V{}", env!("CARGO_PKG_VERSION"))),
             // About, Display, Gameplay, Shelf, RetroAchievements, Friends and Saves open panels

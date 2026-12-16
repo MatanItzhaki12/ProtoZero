@@ -150,6 +150,7 @@ impl Rig {
                 hostname: "rg35xxsp".into(),
                 ntp: true,
                 ntp_synced: true,
+                key_mgmt: None,
             }));
         }
         Rig {
