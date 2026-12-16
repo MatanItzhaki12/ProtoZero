@@ -163,7 +163,14 @@ fn x_on_recents_takes_the_game_off_it_and_keeps_it_on_its_shelf() {
     let mut a = booted_with(&d, |s| s.show_recents = true);
     assert_eq!(a.pill_text().as_deref(), Some("RECENTS"));
     assert_eq!(a.selected_stem(), Some("Zero"));
+    // X asks first: B keeps it, and A takes it off
     a.apply(Action::GbaDown(Btn::X));
+    assert_eq!(a.asking(), Some(&omega_zero::options::Ask::RemoveRecent));
+    a.apply(Action::GbaDown(Btn::B));
+    assert!(a.asking().is_none(), "B left the question up");
+    assert_eq!(a.toast(), None, "B took it off");
+    a.apply(Action::GbaDown(Btn::X));
+    a.apply(Action::GbaDown(Btn::A));
     assert_eq!(a.toast(), Some(omega_ui::Toast::RecentRemoved));
     assert!(
         a.core_picker().is_none(),
@@ -173,6 +180,7 @@ fn x_on_recents_takes_the_game_off_it_and_keeps_it_on_its_shelf() {
     let file = std::fs::read_to_string(d.path().join("Config/recents.txt")).unwrap();
     assert_eq!(file, "gba/Fusion\n");
     a.apply(Action::GbaDown(Btn::X));
+    a.apply(Action::GbaDown(Btn::A));
     assert_ne!(
         a.pill_text().as_deref(),
         Some("RECENTS"),

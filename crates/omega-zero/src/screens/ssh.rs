@@ -21,10 +21,10 @@ impl SshScreen {
     pub fn view(&self, status: &Status) -> InfoView {
         const TITLE: &str = "SSH";
         if !self.on {
-            return InfoView::note(TITLE, "Turn SSH on first.");
+            return InfoView::note(TITLE, "Turn SSH on first");
         }
         if !status.joined() {
-            return InfoView::note(TITLE, "Join a Wi-Fi network first.");
+            return InfoView::note(TITLE, "Join a Wi-Fi network first");
         }
         let Some(ip) = &status.ip else {
             return InfoView::note(TITLE, "Waiting for an address…");

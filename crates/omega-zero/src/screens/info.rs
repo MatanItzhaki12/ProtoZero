@@ -84,13 +84,13 @@ pub fn wifi_view(wifi: &Wifi) -> InfoView {
     const TITLE: &str = "WI-FI";
     let status = wifi.status();
     if !wifi.present() {
-        return InfoView::note(TITLE, "This handheld has no Wi-Fi.");
+        return InfoView::note(TITLE, "This handheld has no Wi-Fi");
     }
     if !wifi.enabled() {
-        return InfoView::note(TITLE, "Turn Wi-Fi on first.");
+        return InfoView::note(TITLE, "Turn Wi-Fi on first");
     }
     let Some(ssid) = status.ssid.as_ref().filter(|_| status.joined()) else {
-        return InfoView::note(TITLE, "Not connected to a network.");
+        return InfoView::note(TITLE, "Not connected to a network");
     };
     let Some(ip) = &status.ip else {
         return InfoView::note(TITLE, "Waiting for an address…");
@@ -117,7 +117,7 @@ pub fn time_view(wifi: &Wifi, wall: i64, offset_min: i16) -> InfoView {
     const TITLE: &str = "NETWORK TIME";
     let status = wifi.status();
     if !status.ntp {
-        return InfoView::note(TITLE, "Turn Network Time on first.");
+        return InfoView::note(TITLE, "Turn Network Time on first");
     }
     let (year, month, day) = civil_from_days(wall.div_euclid(86_400));
     let synced = status.ntp_synced;
@@ -135,7 +135,7 @@ pub fn time_view(wifi: &Wifi, wall: i64, offset_min: i16) -> InfoView {
     } else if wifi.enabled() && status.joined() {
         "Waiting for a time server…"
     } else {
-        "Join a Wi-Fi network first."
+        "Join a Wi-Fi network first"
     };
     InfoView {
         title: TITLE,

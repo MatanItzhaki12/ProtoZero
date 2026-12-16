@@ -83,6 +83,7 @@ impl App {
                 )),
                 Dir::Deeper,
             ),
+            Outcome::Forget(mac) => self.ask(crate::options::Ask::ForgetDevice(mac)),
             Outcome::Stay => {}
         }
         if self.state.bluetooth != self.bluetooth.enabled() {
@@ -124,16 +125,14 @@ impl App {
     }
 
     /// The keys the Bluetooth screen `screen` has beyond the bar's actions: X SCAN while
-    /// Bluetooth is on, and beside it Y FORGET on a device the handheld has paired.
+    /// Bluetooth is on, and beside it Y FORGET on a device the handheld has paired; on
+    /// headphones connected, START HEADPHONES alone.
     pub(crate) fn bluetooth_hints(&self, screen: &BluetoothScreen) -> Vec<Hint<'static>> {
         let scan = screen.scans(&self.bluetooth).then_some(SCAN);
         let forget = screen.forgets(&self.bluetooth).then_some(FORGET);
-        // two hints are all the bar has room for: on headphones, their menu takes SCAN's place
+        // START HEADPHONES is all the bar has room for beside its actions at 640
         if screen.headphones(&self.bluetooth) {
-            return forget
-                .into_iter()
-                .chain([crate::screens::bar::HEADPHONES])
-                .collect();
+            return vec![crate::screens::bar::HEADPHONES];
         }
         scan.into_iter().chain(forget).collect()
     }

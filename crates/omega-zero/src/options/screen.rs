@@ -19,7 +19,9 @@ impl App {
             .saturating_sub(VIEW_ROWS - 1)
             .min(rows.len().saturating_sub(VIEW_ROWS));
         let row = rows.get(lit).copied().unwrap_or(screen.row);
+        let shown = rows.iter().skip(first).take(VIEW_ROWS);
         Some(OptionsView {
+            dim: shown.filter(|r| self.backup_dim(**r)).copied().collect(),
             title: screen.page.title(),
             lines: rows
                 .iter()
@@ -41,8 +43,12 @@ impl App {
                 _ => None,
             },
             note: match row {
+                // a question up says what answering yes means
+                _ if self.asking().is_some() => {
+                    self.asking().map_or("", |ask| ask.detail()).to_string()
+                }
                 _ if screen.page == OptionsPage::HintKey => self.hint_key_note(),
-                OptionRow::Cheevos | OptionRow::Account => self.achievements_note(),
+                OptionRow::Account => self.achievements_note(),
                 OptionRow::SetupSignIn => match &self.cheevos.refused {
                     Some(why) => why.clone(),
                     None => row.note().to_string(),
@@ -63,13 +69,6 @@ impl App {
         if screen.typing.is_some() {
             return self.sign_in_input(action);
         }
-        // a question up over Saves' rows takes every press
-        if self.saves_asking().is_some() {
-            return self.saves_answer(action);
-        }
-        let Phase::Options(screen) = &mut self.phase else {
-            return;
-        };
         let page = screen.page;
         // a heading is passed over: the cursor stands only on rows that do something
         let rows: Vec<OptionRow> = self
@@ -160,7 +159,9 @@ impl App {
                 OptionRow::Switched(platform) => self.unswitch_games(platform),
                 row => self.change_option(row, true),
             },
-            Action::GbaDown(Btn::Y) if row == OptionRow::Account => self.sign_out_achievements(),
+            Action::GbaDown(Btn::Y) if row == OptionRow::Account && self.achievements_account() => {
+                self.ask(Ask::SignOut);
+            }
             Action::GbaDown(Btn::Left) => self.change_option(row, false),
             Action::GbaDown(Btn::Right) => self.change_option(row, true),
             // back to Bluetooth, on the headphones
@@ -187,6 +188,20 @@ impl App {
                 ),
             },
             _ => {}
+        }
+    }
+
+    /// The keys the panel's lit row has beyond A, for the bar: Y SIGN OUT on Account once
+    /// signed in, X and Y on a save, a backup or a state in Saves, Y on Game Hints' key and
+    /// model.
+    pub(crate) fn options_hints(&self, screen: &OptionsScreen) -> Vec<Hint<'static>> {
+        match screen.row {
+            OptionRow::Account if self.achievements_account() => {
+                vec![crate::screens::bar::SIGN_OUT]
+            }
+            row if screen.page.is_saves() => self.saves_hints(row),
+            row if screen.page == OptionsPage::Hints => self.hints_hints(row),
+            _ => Vec::new(),
         }
     }
 

@@ -443,6 +443,10 @@ pub struct App {
     /// The shelf asking whether to take the picked game's star off, and its panel.
     pub(crate) unfavorite_asked: bool,
     pub(crate) unfavorite_panel: Option<Lone>,
+    /// A screen of Settings, or RECENTS, asking before it deletes, replaces or forgets, and the
+    /// question's panel (options/ask.rs).
+    pub(crate) asking: Option<crate::options::Ask>,
+    pub(crate) ask_panel: Option<Lone>,
     pub(crate) delete_hint: Option<Lone>,
     pub(crate) clock_panel: Option<Lone>,
     pub(crate) settings_faces: Option<SettingsFaces>,
@@ -713,6 +717,8 @@ impl App {
             delete_panel: None,
             unfavorite_asked: false,
             unfavorite_panel: None,
+            asking: None,
+            ask_panel: None,
             delete_hint: None,
             clock_panel: None,
             settings_faces: None,

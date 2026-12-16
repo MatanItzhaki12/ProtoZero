@@ -252,8 +252,18 @@ fn the_save_backup_panel_is_set_up_on_the_keyboard() {
     a.finish_slide();
     assert_eq!(value(&a, OptionRow::BackupPassword), "SET");
 
-    // no NAS yet: there is no folder to pick, nor anything to copy
+    // no NAS yet: there is no folder to pick, nor anything to copy, and those rows are dim and
+    // say what comes first
+    let dim = a.options_view().unwrap().dim;
+    for row in [
+        OptionRow::BackupFolder,
+        OptionRow::BackupNow,
+        OptionRow::BackupRestore,
+    ] {
+        assert!(dim.contains(&row), "{row:?} is not dim with no NAS");
+    }
     down_to(&mut a, OptionRow::BackupFolder);
+    assert_eq!(a.options_view().unwrap().note, "Pick a NAS first");
     press(&mut a, Btn::A);
     assert!(a.refusal_active(a.now()), "Folder opened with no NAS");
     assert_eq!(a.options_view().unwrap().title, "SAVE BACKUP");
@@ -446,10 +456,16 @@ fn a_folder_is_picked_on_the_nas_and_the_saves_go_there() {
         b"emerald",
         "one press replaced the handheld's save"
     );
+    // a question first: B keeps the handheld's, and A replaces it
+    assert_eq!(a.asking(), Some(&omega_zero::options::Ask::CopyFromNas(0)));
+    press(&mut a, Btn::B);
+    assert!(a.asking().is_none(), "B left the question up");
     assert_eq!(
-        a.options_view().unwrap().note,
-        "A again replaces the handheld's"
+        std::fs::read(saves.join("Emerald.sav")).unwrap(),
+        b"emerald",
+        "B replaced the handheld's save"
     );
+    press(&mut a, Btn::A);
     press(&mut a, Btn::A);
     assert_eq!(
         std::fs::read(saves.join("Emerald.sav")).unwrap(),
@@ -507,7 +523,7 @@ fn a_failed_backup_is_told_of_once_until_saves_copy_again() {
     failed_twice(&mut a, 1);
     assert_eq!(
         a.toast(),
-        Some(Toast::Backup("Save backup failed: NAS away, will retry"))
+        Some(Toast::Backup("Not backed up: NAS away, will retry"))
     );
     // the toast goes, and the next try fails too: no toast again
     a.update(10.0);

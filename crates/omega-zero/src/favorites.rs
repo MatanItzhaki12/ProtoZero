@@ -488,8 +488,15 @@ impl App {
             .is_some_and(|(k, _)| *k == ShelfKind::Recents)
     }
 
-    /// X on RECENTS, as on Slot: takes the game picked off it, and says so. The game stays on
-    /// its own shelf; only its place in the list of the last ones played goes.
+    /// X on RECENTS, as on Slot: it asks whether to take the game picked off it.
+    pub(crate) fn ask_remove_recent(&mut self) {
+        if self.shelf().carts.get(self.shelf().index).is_some() {
+            self.ask(crate::options::Ask::RemoveRecent);
+        }
+    }
+
+    /// RECENTS' question answered yes: takes the game picked off it, and says so. The game
+    /// stays on its own shelf; only its place in the list of the last ones played goes.
     pub(crate) fn remove_recent(&mut self, now: Millis) {
         let Some(cart) = self.shelf().carts.get(self.shelf().index).cloned() else {
             return;

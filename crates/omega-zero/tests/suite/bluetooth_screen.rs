@@ -490,7 +490,7 @@ fn opening_the_screen_never_looks_and_lists_only_the_paired_devices() {
     r.radio.say(status(&flows()));
     r.tick(16);
     assert_eq!(r.names(), ["8BitDo SN30 Pro", "WH-1000XM4"]);
-    assert_eq!(r.notes(), ["Press X to look for devices."]);
+    assert_eq!(r.notes(), ["Press X to look for devices"]);
     r.radio.forget_asked();
     r.tick(REFRESH_MS);
     assert_eq!(
@@ -512,7 +512,7 @@ fn with_no_device_paired_the_note_on_x_stands_alone() {
     r.opened_with(&[]);
     let view = r.view();
     assert!(view.devices.is_empty(), "{:?}", view.devices);
-    assert_eq!(view.notes, ["Press X to look for devices."]);
+    assert_eq!(view.notes, ["Press X to look for devices"]);
 }
 
 #[test]
@@ -614,7 +614,7 @@ fn leaving_stops_a_look_and_asks_nothing_more() {
     r.radio.say(status(&flows()));
     r.tick(16);
     assert_eq!(r.names(), ["8BitDo SN30 Pro", "WH-1000XM4"]);
-    assert_eq!(r.notes(), ["Press X to look for devices."]);
+    assert_eq!(r.notes(), ["Press X to look for devices"]);
     assert_eq!(r.scans(), [false]);
 
     // leaving once the look is over asks nothing about discovery
@@ -645,7 +645,7 @@ fn switching_off_mid_look_ends_it_and_what_it_found() {
     r.radio.say(status(&flows()));
     r.tick(16);
     assert_eq!(r.names(), ["8BitDo SN30 Pro", "WH-1000XM4"]);
-    assert_eq!(r.notes(), ["Press X to look for devices."]);
+    assert_eq!(r.notes(), ["Press X to look for devices"]);
 }
 
 #[test]
@@ -685,7 +685,7 @@ fn a_look_that_finds_nothing_says_so() {
     r.press(Btn::X);
     r.answering(&paired(), LOOK_MS);
     assert!(!r.a.bluetooth().looking());
-    assert_eq!(r.notes(), ["No devices found."]);
+    assert_eq!(r.notes(), ["No devices found"]);
     assert_eq!(r.names(), ["8BitDo SN30 Pro", "WH-1000XM4"]);
 }
 
@@ -782,7 +782,7 @@ fn with_bluetooth_off_the_screen_looks_for_nothing_and_says_so() {
     let view = r.view();
     assert_eq!(view.switch.value, Some("OFF"));
     assert!(view.devices.is_empty(), "devices with Bluetooth off");
-    assert_eq!(view.notes, ["Bluetooth is off."]);
+    assert_eq!(view.notes, ["Bluetooth is off"]);
     assert_eq!(view.lit, Lit::Switch);
 }
 
@@ -793,12 +793,12 @@ fn a_radio_that_never_comes_up_says_so_until_switched_again() {
     r.press(Btn::A);
     r.radio.say(BluetoothNews::Started(false));
     r.tick(16);
-    assert_eq!(r.notes(), ["The Bluetooth radio did not start."]);
+    assert_eq!(r.notes(), ["The Bluetooth radio did not start"]);
     r.tick(NOTE_MS * 4);
-    assert_eq!(r.notes(), ["The Bluetooth radio did not start."]);
+    assert_eq!(r.notes(), ["The Bluetooth radio did not start"]);
     r.press(Btn::A);
     r.press(Btn::A);
-    assert_eq!(r.notes(), ["Press X to look for devices."]);
+    assert_eq!(r.notes(), ["Press X to look for devices"]);
 }
 
 #[test]
@@ -957,7 +957,22 @@ fn y_forgets_a_paired_device_and_nothing_else() {
         r.go_to(name);
         assert!(r.a.bluetooth_forgets(), "no Y FORGET on {name}");
         assert_eq!(r.a.bar_hints(r.a.phase()), [SCAN, FORGET]);
+        // Y asks first: B keeps it, A forgets it
         r.press(Btn::Y);
+        assert_eq!(r.radio.asked(), [], "Y forgot {name} without asking");
+        assert_eq!(
+            r.a.asking(),
+            Some(&omega_zero::options::Ask::ForgetDevice(mac.into()))
+        );
+        assert!(
+            r.a.bar_hints(r.a.phase()).is_empty(),
+            "hints beside YES and NO"
+        );
+        r.press(Btn::B);
+        assert!(r.a.asking().is_none(), "B left the question up");
+        assert_eq!(r.radio.asked(), [], "B forgot {name}");
+        r.press(Btn::Y);
+        r.press(Btn::A);
         assert_eq!(r.radio.asked(), [BluetoothJob::Forget(mac.into())]);
         assert!(
             !r.names().contains(&name.to_string()),
@@ -988,6 +1003,7 @@ fn y_on_a_device_connecting_forgets_it_once_the_connection_is_done() {
     r.go_to("WH-1000XM4");
     r.press(Btn::A);
     r.press(Btn::Y);
+    r.press(Btn::A);
     assert_eq!(
         r.radio.asked(),
         [
@@ -1015,7 +1031,7 @@ fn a_pairing_that_fails_says_so_for_a_moment() {
     r.press(Btn::A);
     r.radio.say(done(pair(KEYS), Err(Fail::Pair)));
     r.tick(16);
-    assert_eq!(r.notes(), ["Could not pair with Keychron K3."]);
+    assert_eq!(r.notes(), ["Could not pair with Keychron K3"]);
     assert_eq!(r.value_of("Keychron K3"), None, "still pairing");
     r.tick(NOTE_MS);
     assert!(r.notes().is_empty(), "the note stayed: {:?}", r.notes());
@@ -1024,7 +1040,7 @@ fn a_pairing_that_fails_says_so_for_a_moment() {
     r.press(Btn::A);
     r.radio.say(done(pair(KEYS), Err(Fail::Connect)));
     r.tick(16);
-    assert_eq!(r.notes(), ["Could not connect to Keychron K3."]);
+    assert_eq!(r.notes(), ["Could not connect to Keychron K3"]);
 }
 
 #[test]
@@ -1035,7 +1051,7 @@ fn a_connection_that_fails_says_so_for_a_moment() {
     r.press(Btn::A);
     r.radio.say(done(connect(CANS), Err(Fail::Connect)));
     r.tick(16);
-    assert_eq!(r.notes(), ["Could not connect to WH-1000XM4."]);
+    assert_eq!(r.notes(), ["Could not connect to WH-1000XM4"]);
     assert_eq!(r.value_of("WH-1000XM4"), Some("PAIRED"));
     // a new attempt takes the note away
     r.press(Btn::A);
@@ -1053,7 +1069,7 @@ fn a_paired_device_without_a_name_is_named_by_its_address_in_a_note() {
     assert_eq!(r.radio.asked(), [BluetoothJob::Connect(ODD.into())]);
     r.radio.say(done(connect(ODD), Err(Fail::Connect)));
     r.tick(16);
-    assert_eq!(r.notes(), [format!("Could not connect to {ODD}.")]);
+    assert_eq!(r.notes(), [format!("Could not connect to {ODD}")]);
 }
 
 #[test]
@@ -1068,7 +1084,7 @@ fn a_long_name_is_cut_short_in_a_note() {
     let notes = r.notes();
     assert_eq!(notes.len(), 1);
     assert!(
-        notes[0].starts_with("Could not connect to The wireless") && notes[0].ends_with("…."),
+        notes[0].starts_with("Could not connect to The wireless") && notes[0].ends_with("…"),
         "{:?}",
         notes[0]
     );
@@ -1089,7 +1105,7 @@ fn a_job_that_never_answers_gives_up() {
     r.tick(DOING_MS / 2);
     assert_eq!(r.value_of("Keychron K3"), Some("PAIRING"));
     r.tick(DOING_MS);
-    assert_eq!(r.notes(), ["Could not pair with Keychron K3."]);
+    assert_eq!(r.notes(), ["Could not pair with Keychron K3"]);
     assert_eq!(r.value_of("Keychron K3"), None);
 }
 
@@ -1109,7 +1125,7 @@ fn switching_off_drops_the_list_and_whatever_was_under_way() {
     assert_eq!(r.radio.asked().last(), Some(&BluetoothJob::Down));
     assert!(r.a.bluetooth().doing().is_none());
     assert!(r.names().is_empty());
-    assert_eq!(r.notes(), ["Bluetooth is off."]);
+    assert_eq!(r.notes(), ["Bluetooth is off"]);
     // a status the radio sent before it went down changes nothing
     r.radio.say(status(&flows()));
     r.tick(16);

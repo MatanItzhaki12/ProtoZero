@@ -2,8 +2,8 @@
 //! to an AI service with the player's own API key, and its answer shown in the menu.
 //!
 //! The services are the major ones, each in its own request shape: Gemini (whose API has a free
-//! tier, a key from aistudio.google.com), Claude, and those that take OpenAI's chat completions:
-//! ChatGPT, Grok, Mistral, DeepSeek and OpenRouter. Settings › Gameplay › Game Hints picks one,
+//! tier, a key from aistudio.google.com/apikey), Claude, and those that take OpenAI's chat
+//! completions: ChatGPT, Grok, Mistral, DeepSeek and OpenRouter. Settings › Gameplay › Game Hints picks one,
 //! and its key and model are kept in `Config/ai_keys.ini`, which can be typed on the keyboard or
 //! written on a computer, as `gemini_key = ...` and `gemini_model = ...`.
 //!

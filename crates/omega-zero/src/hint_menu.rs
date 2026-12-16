@@ -178,7 +178,8 @@ impl App {
     pub(crate) fn hint_note(&self, row: PauseRow) -> Option<String> {
         Some(match row {
             PauseRow::HintPhone if !self.phone_reachable() => {
-                "Join Wi-Fi first: your phone gets the screenshot from the handheld".to_string()
+                "Join a Wi-Fi network first: your phone gets the screenshot from the handheld"
+                    .to_string()
             }
             PauseRow::HintPhone => "A QR code opens a page on your phone with the screenshot, the \
                                     question and the AI apps to ask"

@@ -218,8 +218,8 @@ impl Trouble {
     /// The SSH panel's note, in place of the one about SFTP.
     pub fn note(self) -> &'static str {
         match self {
-            Trouble::NotSaved => "Could not save a new password.",
-            Trouble::NotApplied => "Restart to use this password.",
+            Trouble::NotSaved => "Could not save a new password",
+            Trouble::NotApplied => "Restart to use this password",
         }
     }
 }

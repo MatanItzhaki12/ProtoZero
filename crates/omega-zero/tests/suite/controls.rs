@@ -98,7 +98,7 @@ fn a_select_tap_in_a_game_opens_nothing() {
 }
 
 /// The shelf's lines for a system with a core to pick, the GBA's and the SNES's.
-const SHELF_WITH_CORES: [(&str, &str); 9] = [
+const SHELF_WITH_CORES: [(&str, &str); 11] = [
     ("A", "PLAY"),
     ("HOLD A", "CLEAN START"),
     ("START", "CORE"),
@@ -108,6 +108,8 @@ const SHELF_WITH_CORES: [(&str, &str); 9] = [
     ("◀▶", "BROWSE"),
     ("▲▼", "LETTER"),
     ("L1 R1", "SHELF"),
+    ("L2", "FIRST CART"),
+    ("R2", "RANDOM CART"),
 ];
 
 /// What each button does on a GBA game's shelf and in one, as `App::apply` and the gestures do
@@ -224,6 +226,37 @@ fn every_systems_controls_are_in_letters_the_label_font_has() {
             );
         }
     }
+}
+
+/// A PSP game's D-pad is its stick as the game's own setting has it: on a held L2, on each press
+/// of L2, or never, when CONTROLS says nothing of it.
+#[test]
+fn a_psp_games_stick_line_follows_its_setting() {
+    use omega_zero::input::Stick;
+    let stick = |s| {
+        ControlsView::of(Platform::Psp, s, false).groups[1]
+            .lines
+            .iter()
+            .find(|(_, does)| *does == "D-PAD AS STICK")
+            .map(|(keys, _)| *keys)
+    };
+    assert_eq!(stick(Stick::HoldL2), Some("HOLD L2"));
+    assert_eq!(stick(Stick::ToggleL2), Some("L2"));
+    assert_eq!(stick(Stick::Off), None);
+    assert_eq!(
+        ControlsView::new(Platform::Psp),
+        ControlsView::of(Platform::Psp, Stick::HoldL2, false)
+    );
+}
+
+/// On RECENTS X takes the game picked off it, and CONTROLS says so there alone.
+#[test]
+fn recents_has_x_remove() {
+    let on = ControlsView::of(Platform::Gba, omega_zero::input::Stick::HoldL2, true);
+    assert!(on.groups[0].lines.contains(&("X", "REMOVE")));
+    assert!(!ControlsView::new(Platform::Gba).groups[0]
+        .lines
+        .contains(&("X", "REMOVE")));
 }
 
 #[test]

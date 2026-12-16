@@ -407,24 +407,24 @@ impl Wifi {
     /// a scan, what to press for one.
     pub fn notes(&self) -> Vec<String> {
         if !self.present() {
-            return vec!["This handheld has no Wi-Fi.".into()];
+            return vec!["This handheld has no Wi-Fi".into()];
         }
         if !self.enabled {
-            return vec!["Wi-Fi is off.".into()];
+            return vec!["Wi-Fi is off".into()];
         }
         // X was the last thing asked: its scan says it is under way over anything else
         if self.scanning {
             return vec!["Looking for networks…".into()];
         }
         match &self.note {
-            Some(Note::NoRadio) => return vec!["The Wi-Fi radio did not start.".into()],
+            Some(Note::NoRadio) => return vec!["The Wi-Fi radio did not start".into()],
             Some(Note::WrongPassphrase(s)) => {
                 return vec![
-                    format!("Could not join {}.", noted(s)),
-                    "Wrong passphrase?".into(),
+                    format!("Could not join {}", noted(s)),
+                    "Wrong password?".into(),
                 ]
             }
-            Some(Note::NoJoin(s)) => return vec![format!("Could not join {}.", noted(s))],
+            Some(Note::NoJoin(s)) => return vec![format!("Could not join {}", noted(s))],
             None => {}
         }
         if let Some(ssid) = self.joining_ssid() {
@@ -444,16 +444,16 @@ impl Wifi {
         if self.seen.is_none() {
             return address
                 .into_iter()
-                .chain(["Press X to look for networks.".to_string()])
+                .chain(["Press X to look for networks".to_string()])
                 .collect();
         }
         if joined {
             return address.into_iter().collect();
         }
         vec![if self.entries().is_empty() {
-            "No networks found. Press X to look again.".into()
+            "No networks found: X looks again".into()
         } else {
-            "Not connected. Pick a network to join.".into()
+            "Not connected: pick a network to join".into()
         }]
     }
 }
@@ -557,6 +557,8 @@ pub enum Outcome {
     SwitchSsh(bool),
     /// First boot goes on without a network.
     Offline,
+    /// Y on a saved network: ask whether to forget it, by its id.
+    Forget(u32),
 }
 
 /// A row of the NETWORK panel, as a kit row shows it.
@@ -678,12 +680,12 @@ impl WifiScreen {
                 outcome = Outcome::SwitchSsh(!ssh_on);
             }
             Action::GbaDown(Btn::A) => self.pick(wifi, now),
-            // on NETWORK's rows Y opens the row's panel, on a saved network it forgets it
+            // on NETWORK's rows Y opens the row's panel, on a saved network it asks to forget it
             Action::GbaDown(Btn::Y) => match Topic::of(&self.sel).filter(|_| !self.setup) {
                 Some(topic) => return Outcome::Info(topic),
                 None => {
                     if let Some(id) = self.entry(wifi).and_then(|e| e.saved) {
-                        wifi.forget(id);
+                        outcome = Outcome::Forget(id);
                     }
                 }
             },

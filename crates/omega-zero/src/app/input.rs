@@ -96,6 +96,8 @@ impl App {
         }
         let now = self.now();
         match self.phase {
+            // a question up takes every press until it is answered
+            _ if self.asking.is_some() => self.ask_input(action),
             Phase::Shelf if self.unfavorite_asked => self.unfavorite_input(action),
             // the cart editor over the shelf has every press while it is up
             Phase::Shelf if self.cart_editor.is_some() => self.cart_editor_input(action),
@@ -107,7 +109,7 @@ impl App {
                 // did, but on RECENTS, where X takes the game off it), MENU opens Settings and
                 // Y stars the cart
                 Action::GbaDown(Btn::X) if self.core_picker.is_none() && self.on_recents() => {
-                    self.remove_recent(now);
+                    self.ask_remove_recent();
                 }
                 Action::GbaDown(Btn::Start) if self.core_picker.is_none() => {
                     self.shelf_start = true;

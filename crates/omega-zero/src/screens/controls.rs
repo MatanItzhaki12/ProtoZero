@@ -3,7 +3,8 @@
 //! omega-input do it. A PlayStation game has L2 and R2 of its own, so it fast-forwards on
 //! SELECT+R2, has nothing to rewind it and swaps discs on SELECT+MENU; only the GBA and the Game
 //! Boys link and have a colour correction; only the GBA and the SNES have a core to pick; only
-//! the Game Boys leave L1 and R1 to the picture's size.
+//! the Game Boys leave L1 and R1 to the picture's size. A PSP game's D-pad is its stick as the
+//! game's own setting says, held L2, pressed L2 or never; and on RECENTS X takes a game off it.
 //!
 //! It is a lone panel, as flow.html's `#screen=controls`: SHELF and IN GAME side by side, each a
 //! heading and then a line a button, the buttons in the frame's bright colour and what they do
@@ -19,6 +20,7 @@ use omega_ui::kit::text::text_face;
 use omega_ui::{Draw, UndoFace};
 
 use crate::app::{App, Phase};
+use crate::input::Stick;
 use crate::nav::Dir;
 use crate::screens::lone::{over, Lone};
 
@@ -37,19 +39,31 @@ pub struct ControlsView {
 }
 
 impl ControlsView {
-    /// What the buttons do on the shelf of `platform`'s games, and in one of them.
+    /// What the buttons do on the shelf of `platform`'s games, and in one of them, its D-pad
+    /// the stick on a held L2 as a PSP game's is unless set otherwise.
     pub fn new(platform: Platform) -> Self {
+        ControlsView::of(platform, Stick::HoldL2, false)
+    }
+
+    /// As [`ControlsView::new`], a PSP game's D-pad the stick as `stick` says, and with X's
+    /// REMOVE where the shelf is RECENTS.
+    pub fn of(platform: Platform, stick: Stick, recents: bool) -> Self {
         let mut shelf = vec![("A", "PLAY"), ("HOLD A", "CLEAN START")];
         if Core::for_platform(platform).len() > 1 {
             shelf.push(("START", "CORE"));
         }
+        shelf.push(("Y", "FAVORITE"));
+        if recents {
+            shelf.push(("X", "REMOVE"));
+        }
         shelf.extend([
-            ("Y", "FAVORITE"),
             ("MENU", "SETTINGS"),
             ("SELECT", "CONTROLS"),
             ("◀▶", "BROWSE"),
             ("▲▼", "LETTER"),
             ("L1 R1", "SHELF"),
+            ("L2", "FIRST CART"),
+            ("R2", "RANDOM CART"),
         ]);
 
         let mut game = Vec::new();
@@ -74,7 +88,11 @@ impl ControlsView {
         match platform {
             Platform::Gba | Platform::Gb | Platform::Gbc => game.push(("SELECT+MENU", "LINK")),
             Platform::Ps1 => game.push(("SELECT+MENU", "DISC")),
-            Platform::Psp => game.push(("HOLD L2", "D-PAD AS STICK")),
+            Platform::Psp => match stick {
+                Stick::HoldL2 => game.push(("HOLD L2", "D-PAD AS STICK")),
+                Stick::ToggleL2 => game.push(("L2", "D-PAD AS STICK")),
+                Stick::Off => {}
+            },
             Platform::Snes => {}
         }
         game.extend([
@@ -214,9 +232,17 @@ impl App {
             .unwrap_or_default();
         if self.pause_page() == Some(crate::pause_menu::PausePage::Controls) {
             // CONTROLS under the in-game menu's Settings: the game in play's
-            return Some(ControlsView::new(self.platform()));
+            return Some(ControlsView::of(self.platform(), self.stick_now(), false));
         }
-        matches!(self.phase, Phase::Controls).then(|| ControlsView::new(platform))
+        // the stick as the game picked has it set
+        let stick = match (&self.root, self.shelf().carts.get(self.shelf().index)) {
+            (Some(root), Some(cart)) if cart.platform == platform => {
+                crate::input::stick_for(root, &cart.stem, platform)
+            }
+            _ => Stick::HoldL2,
+        };
+        let recents = self.on_recents();
+        matches!(self.phase, Phase::Controls).then(|| ControlsView::of(platform, stick, recents))
     }
 
     pub fn set_controls_panel(&mut self, panel: Lone) {

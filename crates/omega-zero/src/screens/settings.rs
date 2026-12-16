@@ -5,8 +5,6 @@ use omega_input::{Action, Btn};
 use omega_store::FF_SPEEDS;
 use omega_ui::{date_time_text_in, Draw, QuickValue, RowShown, SettingsFaces, SettingsMenu, Toast};
 
-use crate::options::OptionRow;
-
 pub use omega_ui::{SettingsGroup, SettingsRow};
 
 use crate::app::{App, Phase};
@@ -25,26 +23,9 @@ impl App {
         }
     }
 
-    /// What a config row is set to; a row that opens a screen shows none of these.
-    pub fn settings_value(&self, row: SettingsRow) -> Option<QuickValue> {
-        match row {
-            SettingsRow::Display
-            | SettingsRow::Gameplay
-            | SettingsRow::Shelf
-            | SettingsRow::Achievements
-            | SettingsRow::Friends
-            | SettingsRow::Backup
-            | SettingsRow::DateTime
-            | SettingsRow::Network
-            | SettingsRow::Bluetooth
-            | SettingsRow::Update
-            | SettingsRow::About => None,
-        }
-    }
-
-    /// What a row says on its right: a config's value, the date and time, the network joined
-    /// or the Bluetooth device connected (in capitals, as flow.html prints them), else ON, or
-    /// OFF with the radio off.
+    /// What a row says on its right: the date and time, the network joined or the Bluetooth
+    /// device connected (in capitals, as flow.html prints them), else ON, or OFF with the radio
+    /// off, and where Update stands. The rows that open a panel say nothing.
     pub fn settings_text(&self, row: SettingsRow) -> Option<String> {
         match row {
             SettingsRow::DateTime => {
@@ -61,7 +42,7 @@ impl App {
                 BluetoothSummary::Connected(name) => name.to_uppercase(),
             }),
             SettingsRow::Update => Some(self.update_text()),
-            _ => self.settings_value(row).map(|v| v.text().to_string()),
+            _ => None,
         }
     }
 
@@ -167,7 +148,7 @@ impl App {
     }
 
     /// Colour correction on or off: the core takes it as the game plays. DISPLAY and the game's
-    /// menu both step it, and SELECT+R.
+    /// menu both step it, and SELECT+Y.
     pub(crate) fn toggle_colour_correction(&mut self) {
         let s = &mut self.state;
         s.colour_correction = !s.colour_correction;
@@ -211,6 +192,21 @@ impl App {
             Update::Idle if switched => format!("TEST {}", state.text()),
             _ => state.text(),
         }
+    }
+
+    /// What the bar offers on Update beyond A: X LATER to put off an update offered or X STOP one
+    /// downloading, and ◀▶ to the other channel, while nothing is under way.
+    pub(crate) fn update_hints(&self) -> Vec<omega_ui::kit::bar::Hint<'static>> {
+        use crate::screens::bar::{CHANNEL, LATER, STOP};
+        use crate::update::Update;
+        let state = self.updater.state();
+        let x = match state {
+            Update::Available { .. } => Some(LATER),
+            Update::Downloading(_) => Some(STOP),
+            _ => None,
+        };
+        let channel = (!state.busy()).then_some(CHANNEL);
+        x.into_iter().chain(channel).collect()
     }
 
     /// Left or right on Update: the other channel, the releases or the test builds. What the one
@@ -274,11 +270,6 @@ impl App {
             Update::Installed(_) => self.begin_restart(),
             Update::Checking | Update::Downloading(_) => self.refuse(),
         }
-    }
-
-    /// Steps Fast Forward's speed, which GAMEPLAY and the in-game menu both hold.
-    pub(crate) fn step_ff_speed(&mut self, right: bool) {
-        self.change_option(OptionRow::FastForward, right);
     }
 
     /// The modal with `row` lit, over the backdrop, which shows round it.

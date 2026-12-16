@@ -382,7 +382,7 @@ fn opening_network_never_scans() {
     assert!(refreshes > 10, "the status was not kept fresh: {refreshes}");
     assert_eq!(
         r.status(),
-        ["IP 192.168.1.20", "Press X to look for networks."]
+        ["IP 192.168.1.20", "Press X to look for networks"]
     );
 }
 
@@ -398,7 +398,7 @@ fn x_scans_once_and_only_x_scans_again() {
         .say(heard(&[("Home", -48, true), ("Café", -60, false)]));
     r.tick(16);
     assert_eq!(r.names(), ["Home", "Café"]);
-    assert_eq!(r.status(), ["Not connected. Pick a network to join."]);
+    assert_eq!(r.status(), ["Not connected: pick a network to join"]);
     // a minute on, its status kept fresh, it has not looked again
     for _ in 0..60 {
         r.radio.say(WifiNews::Saved(Vec::new()));
@@ -428,7 +428,7 @@ fn x_does_nothing_while_a_scan_runs_or_with_wifi_off() {
     r.open_wifi();
     r.press(Btn::X);
     assert_eq!(r.radio.asked(), [], "X scanned with Wi-Fi off");
-    assert_eq!(r.status(), ["Wi-Fi is off."]);
+    assert_eq!(r.status(), ["Wi-Fi is off"]);
     r.press(Btn::A);
     r.radio.forget_asked();
     r.press(Btn::X);
@@ -530,7 +530,7 @@ fn before_a_scan_the_list_holds_the_network_joined_and_the_saved_ones() {
     );
     assert_eq!(
         r.status(),
-        ["IP 192.168.1.20", "Press X to look for networks."]
+        ["IP 192.168.1.20", "Press X to look for networks"]
     );
     assert_eq!(scans(&r.radio), 0);
 }
@@ -548,7 +548,7 @@ fn the_network_the_status_names_is_listed_though_nothing_saved_names_it() {
     r.tick(16);
     assert_eq!(
         r.status(),
-        ["IP 192.168.1.20", "Press X to look for networks."]
+        ["IP 192.168.1.20", "Press X to look for networks"]
     );
 }
 
@@ -581,7 +581,7 @@ fn leaving_the_screen_scans_no_more_and_coming_back_starts_without_what_it_found
     assert!(matches!(r.a.phase(), Phase::Network(_)));
     assert_eq!(r.names(), ["Home"], "came back to what an old scan found");
     assert_eq!(r.view().networks[0].signal, None);
-    assert_eq!(r.status(), ["Press X to look for networks."]);
+    assert_eq!(r.status(), ["Press X to look for networks"]);
     for _ in 0..60 {
         r.radio.say(home());
         r.tick(1_000);
@@ -620,7 +620,7 @@ fn wifi_switched_off_mid_scan_drops_what_it_finds() {
     r.press(Btn::Right);
     r.tick(16);
     assert!(r.names().is_empty(), "{:?}", r.names());
-    assert_eq!(r.status(), ["Press X to look for networks."]);
+    assert_eq!(r.status(), ["Press X to look for networks"]);
 }
 
 #[test]
@@ -628,7 +628,7 @@ fn a_scan_that_hears_nothing_says_so() {
     let mut r = Rig::new();
     r.on_with(&[], &[]);
     assert!(r.names().is_empty());
-    assert_eq!(r.status(), ["No networks found. Press X to look again."]);
+    assert_eq!(r.status(), ["No networks found: X looks again"]);
 }
 
 /// Every note the Network screen says fits the list's panel at the narrowest canvas, with its
@@ -636,15 +636,15 @@ fn a_scan_that_hears_nothing_says_so() {
 #[test]
 fn every_note_fits_the_list() {
     let notes = [
-        "This handheld has no Wi-Fi.",
-        "Wi-Fi is off.",
-        "The Wi-Fi radio did not start.",
+        "This handheld has no Wi-Fi",
+        "Wi-Fi is off",
+        "The Wi-Fi radio did not start",
         "Looking for networks…",
-        "Press X to look for networks.",
-        "No networks found. Press X to look again.",
-        "Not connected. Pick a network to join.",
+        "Press X to look for networks",
+        "No networks found: X looks again",
+        "Not connected: pick a network to join",
         "Waiting for an address…",
-        "Wrong passphrase?",
+        "Wrong password?",
     ];
     let pal = palette(0);
     let well = network_chrome(3, pal).wells[1];
@@ -777,7 +777,17 @@ fn a_saved_network_is_joined_by_its_id_and_y_forgets_it() {
     r.press(Btn::A);
     assert_eq!(r.typing(), None, "a saved network asked for its passphrase");
     assert_eq!(r.radio.asked(), [WifiJob::Select(3)]);
+    // Y asks first: B keeps it, A forgets it
     r.press(Btn::Y);
+    assert_eq!(
+        r.a.asking(),
+        Some(&omega_zero::options::Ask::ForgetNetwork(3))
+    );
+    r.press(Btn::B);
+    assert!(r.a.asking().is_none(), "B left the question up");
+    assert_eq!(r.radio.asked(), [WifiJob::Select(3)], "B forgot it");
+    r.press(Btn::Y);
+    r.press(Btn::A);
     assert_eq!(r.radio.asked(), [WifiJob::Select(3), WifiJob::Forget(3)]);
 }
 
@@ -800,6 +810,7 @@ fn a_saved_network_out_of_reach_is_still_listed_to_be_forgotten() {
     r.go_to("Cabin");
     assert!(r.a.network_forgets(), "the bar would not offer Y FORGET");
     r.press(Btn::Y);
+    r.press(Btn::A);
     assert_eq!(r.radio.asked(), [WifiJob::Forget(5)]);
 }
 
@@ -818,7 +829,7 @@ fn network_holds_wifi_and_only_with_it_on_network_time_and_ssh() {
         }
     );
     assert!(r.names().is_empty(), "networks listed with Wi-Fi off");
-    assert_eq!(r.status(), ["Wi-Fi is off."]);
+    assert_eq!(r.status(), ["Wi-Fi is off"]);
     assert_eq!(r.view().lit, Lit::Setting(0));
 
     let mut r = Rig::new();
@@ -936,14 +947,14 @@ fn before_a_scan_it_says_to_press_x_and_while_it_scans_that_it_is_looking() {
     let mut r = Rig::new();
     r.on_saved(&[]);
     assert!(r.names().is_empty());
-    assert_eq!(r.status(), ["Press X to look for networks."]);
+    assert_eq!(r.status(), ["Press X to look for networks"]);
     r.press(Btn::X);
     assert_eq!(r.status(), ["Looking for networks…"]);
     r.tick(5_000);
     assert_eq!(r.status(), ["Looking for networks…"]);
     r.radio.say(heard(&[("Home", -50, true)]));
     r.tick(16);
-    assert_eq!(r.status(), ["Not connected. Pick a network to join."]);
+    assert_eq!(r.status(), ["Not connected: pick a network to join"]);
 }
 
 #[test]
@@ -956,7 +967,7 @@ fn a_long_name_is_cut_short_in_a_note() {
     r.tick(JOIN_TIMEOUT_MS * 2);
     let notes = r.status();
     assert_eq!(notes.len(), 1);
-    assert!(notes[0].starts_with("Could not join The network with") && notes[0].ends_with("…."));
+    assert!(notes[0].starts_with("Could not join The network with") && notes[0].ends_with("…"));
     assert!(
         notes[0].chars().count() <= 43,
         "{:?} is wider than the list's panel at 640x480",
@@ -982,7 +993,7 @@ fn a_passphrase_turned_away_says_so_and_is_asked_for_again() {
         refused: true,
     }]));
     r.tick(16);
-    assert_eq!(r.status(), ["Could not join Home.", "Wrong passphrase?"]);
+    assert_eq!(r.status(), ["Could not join Home", "Wrong password?"]);
     r.radio.forget_asked();
     r.press(Btn::A);
     assert_eq!(
@@ -1003,7 +1014,7 @@ fn a_join_that_never_finishes_gives_up() {
     r.tick(JOIN_TIMEOUT_MS / 2);
     assert_eq!(r.status(), ["Joining Café…"]);
     r.tick(JOIN_TIMEOUT_MS);
-    assert_eq!(r.status(), ["Could not join Café."]);
+    assert_eq!(r.status(), ["Could not join Café"]);
 }
 
 #[test]
@@ -1099,7 +1110,7 @@ fn a_radio_that_never_appears_says_so() {
     r.press(Btn::A);
     r.radio.say(WifiNews::Started(false));
     r.tick(16);
-    assert_eq!(r.status(), ["The Wi-Fi radio did not start."]);
+    assert_eq!(r.status(), ["The Wi-Fi radio did not start"]);
 }
 
 #[test]
@@ -1263,13 +1274,13 @@ fn wifi_says_what_comes_first_until_the_handheld_has_an_address() {
     assert_eq!(
         notes,
         [
-            "Turn Wi-Fi on first.",
-            "Not connected to a network.",
+            "Turn Wi-Fi on first",
+            "Not connected to a network",
             "Waiting for an address…",
         ]
     );
     let none = Wifi::new(Box::new(Radio::absent()));
-    assert_eq!(wifi_view(&none).note, "This handheld has no Wi-Fi.");
+    assert_eq!(wifi_view(&none).note, "This handheld has no Wi-Fi");
 }
 
 #[test]
@@ -1333,28 +1344,28 @@ fn network_time_says_whether_a_server_set_the_clock_and_what_it_shows() {
     r.tick(16);
     let view = info(&r);
     assert_eq!(view.lines[0], line("STATUS", "WAITING"));
-    assert_eq!(view.note, "Join a Wi-Fi network first.");
+    assert_eq!(view.note, "Join a Wi-Fi network first");
     r.press(Btn::B);
     r.press(Btn::Left);
     assert!(!r.a.wifi().ntp(), "Left did not switch network time off");
     r.press(Btn::Y);
     let view = info(&r);
     assert!(view.lines.is_empty(), "{view:?}");
-    assert_eq!(view.note, "Turn Network Time on first.");
+    assert_eq!(view.note, "Turn Network Time on first");
 }
 
 #[test]
 fn every_note_of_wifis_and_network_times_panels_fits() {
     let notes = [
-        "This handheld has no Wi-Fi.",
-        "Turn Wi-Fi on first.",
-        "Not connected to a network.",
+        "This handheld has no Wi-Fi",
+        "Turn Wi-Fi on first",
+        "Not connected to a network",
         "Waiting for an address…",
         "Networks: Config/wifi.conf",
-        "Turn Network Time on first.",
+        "Turn Network Time on first",
         "Set the zone in Date & Time",
         "Waiting for a time server…",
-        "Join a Wi-Fi network first.",
+        "Join a Wi-Fi network first",
     ];
     let pal = palette(0);
     for lines in [0, 4, 5] {

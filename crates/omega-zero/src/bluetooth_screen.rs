@@ -483,13 +483,13 @@ impl Bluetooth {
     /// looked for, that X looks for them while the screen has not, or that a look found none.
     pub fn notes(&self) -> Vec<String> {
         if !self.present() {
-            return vec!["This handheld has no Bluetooth.".into()];
+            return vec!["This handheld has no Bluetooth".into()];
         }
         if !self.enabled {
-            return vec!["Bluetooth is off.".into()];
+            return vec!["Bluetooth is off".into()];
         }
         match self.note() {
-            Some(Note::NoRadio) => return vec!["The Bluetooth radio did not start.".into()],
+            Some(Note::NoRadio) => return vec!["The Bluetooth radio did not start".into()],
             Some(Note::NoPair(name)) => return vec![said("Could not pair with ", name)],
             Some(Note::NoConnect(name)) => return vec![said("Could not connect to ", name)],
             None => {}
@@ -498,10 +498,10 @@ impl Bluetooth {
             return vec!["Looking for devices…".into()];
         }
         if !self.looked {
-            return vec!["Press X to look for devices.".into()];
+            return vec!["Press X to look for devices".into()];
         }
         if self.found.is_empty() {
-            return vec!["No devices found.".into()];
+            return vec!["No devices found".into()];
         }
         Vec::new()
     }
@@ -510,15 +510,15 @@ impl Bluetooth {
 /// The most letters a note has: the list's panel at 640x480 holds 43.
 const NOTE_LETTERS: usize = 43;
 
-/// `lead`, then a device's name, then a full stop, the name cut short with an ellipsis so that
-/// the note fits the list's panel.
+/// `lead`, then a device's name, cut short with an ellipsis so that the note fits the list's
+/// panel.
 fn said(lead: &str, name: &str) -> String {
-    let room = NOTE_LETTERS - lead.chars().count() - 1;
+    let room = NOTE_LETTERS - lead.chars().count();
     if name.chars().count() <= room {
-        return format!("{lead}{name}.");
+        return format!("{lead}{name}");
     }
     let cut: String = name.chars().take(room - 1).collect();
-    format!("{lead}{}….", cut.trim_end())
+    format!("{lead}{}…", cut.trim_end())
 }
 
 /// A row of the Bluetooth screen, held by what it is rather than where it is, so a device found
@@ -548,12 +548,14 @@ impl Default for BluetoothScreen {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Stay,
     Close,
     /// START on headphones connected: their HEADPHONES menu.
     Headphones,
+    /// Y on a paired device: ask whether to forget it, by its address.
+    Forget(String),
 }
 
 /// A device in the DEVICES list, as a kit list row shows it.
@@ -639,7 +641,7 @@ impl BluetoothScreen {
             }
             Action::GbaDown(Btn::Y) if self.forgets(bt) => {
                 if let Some(e) = self.entry(bt) {
-                    bt.forget(&e.mac, now);
+                    return Outcome::Forget(e.mac);
                 }
             }
             Action::GbaDown(Btn::X) => bt.look(now),

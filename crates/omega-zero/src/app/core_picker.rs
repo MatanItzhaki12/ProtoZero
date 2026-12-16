@@ -200,7 +200,7 @@ impl App {
     }
 
     /// Opens the core picker over the cart the shelf is on, with a socket for each core that runs
-    /// its system; a system with one core has nothing to pick, and X does nothing.
+    /// its system; a system with one core has nothing to pick, and START does nothing.
     pub(super) fn open_core_picker(&mut self) {
         let Some(root) = self.root.clone() else {
             return;
