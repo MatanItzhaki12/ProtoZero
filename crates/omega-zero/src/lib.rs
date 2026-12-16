@@ -85,5 +85,6 @@ pub mod time_zone;
 pub mod update;
 pub mod video_mode;
 pub mod wallpaper;
+pub mod web_server;
 pub mod wifi;
 pub mod wifi_screen;
