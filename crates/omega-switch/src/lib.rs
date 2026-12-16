@@ -242,7 +242,8 @@ fn serve(
                 let nonce = u32::from_le_bytes(random());
                 let advert = room.advertisement(nonce.to_be_bytes());
                 log(&format!(
-                    "switch: room \"{name}\" open on channel {channel} (home Wi-Fi on {home:?})"
+                    "switch: room \"{name}\" open on channel {channel} ({})",
+                    home_note(home, channel)
                 ));
                 shared.open.store(true, Ordering::Release);
                 up = Some(Up {
@@ -333,5 +334,30 @@ fn serve(
                 .udp
                 .send_to(&d, std::net::SocketAddr::from((ip, pia::PORT)));
         }
+    }
+}
+
+/// What the room's log line says about home Wi-Fi: the handheld has one radio, so a home network
+/// on another channel (any 5 GHz one) leaves it hopping between the two.
+fn home_note(home: Option<u8>, channel: u8) -> String {
+    match home {
+        None => "home Wi-Fi not connected".into(),
+        Some(c) if c == channel => format!("home Wi-Fi shares channel {c}"),
+        Some(c) => format!("home Wi-Fi on channel {c}, which the room cannot share"),
+    }
+}
+
+#[cfg(test)]
+mod home_tests {
+    use super::home_note;
+
+    #[test]
+    fn the_room_log_says_whether_home_wi_fi_shares_its_channel() {
+        assert_eq!(home_note(None, 6), "home Wi-Fi not connected");
+        assert_eq!(home_note(Some(6), 6), "home Wi-Fi shares channel 6");
+        assert_eq!(
+            home_note(Some(36), 6),
+            "home Wi-Fi on channel 36, which the room cannot share"
+        );
     }
 }

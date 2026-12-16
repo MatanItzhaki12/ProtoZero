@@ -411,7 +411,7 @@ it on the keyboard).
 | Row | Shows |
 |---|---|
 | PLAY | Local or Online: for a GBA game on gpSP over the cable |
-| WITH | Local: Proto-Zero (another handheld) or RetroArch (on this Wi-Fi) |
+| WITH | Local: Proto-Zero (another handheld), RetroArch (on this Wi-Fi) or Switch (FireRed, LeafGreen and Emerald on gpSP) |
 | ROLE | Host or Join |
 | MODE | Cable or Wireless, for a game that has both, linking with Proto-Zero |
 | NAME | Your name in rooms: your RetroAchievements name, or RG SP, until one is typed |
@@ -439,6 +439,28 @@ it on the keyboard).
   wireless adapter for Emerald, FireRed and LeafGreen. During netplay RetroArch reads saves from
   `saves/gpSP/.netplay/`.
 - Settings › Gameplay › Online Play holds the same Name and Relay.
+
+### Switch Local (to try)
+
+WITH › **Switch** links FireRed, LeafGreen or Emerald on gpSP with FireRed or LeafGreen on a
+Nintendo Switch nearby, through the game's wireless adapter.
+
+1. Put `prod.keys`, dumped from your own Switch, in `BIOS/`. Without it A on the link screen
+   says so.
+2. In the game, SELECT + MENU, WITH › Switch, A.
+3. Upstairs in a Pokémon Center, at the Direct Corner, pick the Trade Center or the Colosseum
+   and **become the leader**. On the Switch, pick the same and JOIN GROUP: the handheld shows up
+   after a few seconds.
+
+- The handheld always leads. Its Wi-Fi driver does not pass a Switch's room adverts on, so it
+  cannot join a Switch's room; the Switch joins its room instead.
+- The room is hosted on the handheld's second Wi-Fi interface, on channel 1, 6 or 11: home
+  Wi-Fi's channel when it is one of those, otherwise 6. The handheld has one radio, so with home
+  Wi-Fi on any other channel, such as a 5 GHz network, it hops between the two and the Switch's
+  join can time out. The log line `switch: room … open on channel …` says which it is.
+- While the room is open home Wi-Fi cannot join a network on another channel; it comes back once
+  the link ends.
+- Ruby and Sapphire have no wireless adapter, so they have no Switch to pick.
 
 ## Saves and Save Backup
 

@@ -43,7 +43,17 @@ fn freq(channel: u8) -> u32 {
     2407 + 5 * channel as u32
 }
 
-/// The 2.4 GHz channel an interface is on, if it is on one at all.
+/// The channel a frequency in MHz is, on 2.4 GHz or 5 GHz.
+pub fn channel_for(freq: u32) -> Option<u8> {
+    match freq {
+        2412..=2472 => Some(((freq - 2407) / 5) as u8),
+        2484 => Some(14),
+        5000..=5895 => Some(((freq - 5000) / 5) as u8),
+        _ => None,
+    }
+}
+
+/// The channel an interface is on, 2.4 GHz or 5 GHz, if it is on one at all.
 pub fn channel_of(nl: &mut Nl, ifname: &str) -> Option<u8> {
     let replies = nl
         .request(
@@ -57,7 +67,7 @@ pub fn channel_of(nl: &mut Nl, ifname: &str) -> Option<u8> {
         .flat_map(|r| nl::attrs(r))
         .find_map(|(k, v)| {
             let f = u32::from_ne_bytes(v.get(..4)?.try_into().ok()?);
-            (k == nl::ATTR_WIPHY_FREQ && (2412..=2472).contains(&f)).then(|| ((f - 2407) / 5) as u8)
+            (k == nl::ATTR_WIPHY_FREQ).then(|| channel_for(f)).flatten()
         })
 }
 
@@ -324,4 +334,22 @@ fn packet_socket(ifindex: u32, proto: u16) -> i32 {
         return -1;
     }
     fd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::channel_for;
+
+    #[test]
+    fn a_frequency_names_its_channel_on_either_band() {
+        assert_eq!(channel_for(2412), Some(1));
+        assert_eq!(channel_for(2437), Some(6));
+        assert_eq!(channel_for(2462), Some(11));
+        assert_eq!(channel_for(2484), Some(14));
+        // home Wi-Fi on 5 GHz is a channel the room cannot share, not no channel at all
+        assert_eq!(channel_for(5180), Some(36));
+        assert_eq!(channel_for(5745), Some(149));
+        assert_eq!(channel_for(0), None);
+        assert_eq!(channel_for(60480), None);
+    }
 }
