@@ -124,8 +124,11 @@ cover the same handhelds.
      BIOS such as `scph5501.bin` is used from `BIOS/` when it is there.
    - A PSP game is an `.iso`, `.cso`, `.chd` or eboot `.pbp`. Its saves are kept in
      `Saves/PSP/SAVEDATA`, as on a memory stick.
-4. Boot. The first boot asks for Wi-Fi (or CONTINUE OFFLINE), sets the date and time, offers
-   to sign in to RetroAchievements and asks for the handheld's name. On the shelf, MENU opens
+4. Boot. The first boot asks for Wi-Fi (or CONTINUE OFFLINE) and sets the date and time. Online,
+   it then offers to go on **on a phone or computer**: scan the QR code, or type the address it
+   shows, and send games, BIOS files and `prod.keys` and sign in from the page that opens,
+   with no cable and no card reader. Or sign in on the handheld itself, or skip. Last it asks
+   for the handheld's name. Settings › Set Up offers the same later. On the shelf, MENU opens
    Settings, and a tap of SELECT shows what every button does.
 
 Later versions install themselves from Settings › Update.

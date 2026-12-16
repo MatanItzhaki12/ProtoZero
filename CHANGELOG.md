@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Set up from a phone or a computer.** Online, first boot's new HOW TO CONTINUE offers On a
+  Phone or Computer: scan the QR code or type the address shown, and the page the handheld serves
+  on the Wi-Fi sends games, BIOS files and `prod.keys` straight to the right folders, a piece at
+  a time and going on after a dropped Wi-Fi, and signs in to RetroAchievements and ScreenScraper
+  and keeps Game Hint's AI key, each sign-in checked before it is kept. On This Handheld signs in
+  on the keyboard, now ScreenScraper too, and Skip skips. Settings' new Set Up row offers it all
+  again later, and a lid shut mid-setup wakes on the same step.
 - **omega-zero-matan is now Proto-Zero.** The About screen, the boot terminal, the link screen's
   WITH, the link adapter's label, the README, the site and the release zip carry the new name;
   the credits to Omega Zero by @oauramos and Slot by Brandon T. Kowalski stay as they were. A
