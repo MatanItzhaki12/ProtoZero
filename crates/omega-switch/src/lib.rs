@@ -27,6 +27,9 @@ pub type Log = Box<dyn Fn(&str) + Send>;
 /// Pauses home Wi-Fi (`true`) or brings it back (`false`).
 pub type HomeWifi = Box<dyn Fn(bool) + Send>;
 
+/// The frequency home Wi-Fi is joined on, in MHz, as the system's own Wi-Fi tools say.
+pub type HomeFreq = Box<dyn Fn() -> Option<u32> + Send>;
+
 pub struct Config {
     pub keys: Keys,
     /// The interface the room is hosted from.
@@ -35,6 +38,16 @@ pub struct Config {
     pub home_if: String,
     /// Pauses home Wi-Fi while a room is open, when it is on a channel the room cannot share.
     pub home_wifi: Option<HomeWifi>,
+    /// Home Wi-Fi's frequency when nl80211 does not say it: the RG35XX's Realtek driver leaves
+    /// it out of the interface's details.
+    pub home_freq: Option<HomeFreq>,
+}
+
+#[cfg(target_os = "linux")]
+/// Home Wi-Fi's channel: nl80211's, else the one its frequency from the system's Wi-Fi tools
+/// names.
+pub fn home_channel(nl80211: Option<u8>, freq: Option<u32>) -> Option<u8> {
+    nl80211.or_else(|| freq.and_then(radio::channel_for))
 }
 
 /// The channels a Switch looks for rooms on.
@@ -235,7 +248,10 @@ fn serve(
                     Ok(nl) => nl,
                     Err(e) => return log(&format!("switch: no nl80211: {e}")),
                 };
-                let home = radio::channel_of(&mut nl, &config.home_if);
+                let home = home_channel(
+                    radio::channel_of(&mut nl, &config.home_if),
+                    config.home_freq.as_ref().and_then(|f| f()),
+                );
                 drop(nl);
                 let channel = home.filter(|c| CHANNELS.contains(c)).unwrap_or(6);
                 let mac = radio::mac_of(&config.room_if).unwrap_or_default();
@@ -393,6 +409,18 @@ fn home_note(home: Option<u8>, channel: u8, paused: bool) -> String {
 #[cfg(test)]
 mod home_tests {
     use super::{home_note, pauses_home, HomePaused, HomeWifi};
+
+    /// On the RG35XX nl80211 names no frequency for home Wi-Fi, so wpa_supplicant's is used:
+    /// without it a 5 GHz network read as not connected and was never paused.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn home_wi_fi_channel_falls_back_to_the_frequency_the_system_reports() {
+        use super::home_channel;
+        assert_eq!(home_channel(Some(6), Some(5180)), Some(6));
+        assert_eq!(home_channel(None, Some(5180)), Some(36));
+        assert_eq!(home_channel(None, Some(2437)), Some(6));
+        assert_eq!(home_channel(None, None), None);
+    }
     use std::sync::{Arc, Mutex};
 
     /// Whatever ends the room, a closed link or a radio that would not start, brings paused home

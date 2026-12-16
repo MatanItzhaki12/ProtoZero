@@ -241,6 +241,7 @@ fn status(hostname: &str) -> Status {
         ntp: true,
         ntp_synced: true,
         key_mgmt: None,
+        freq: None,
     }
 }
 

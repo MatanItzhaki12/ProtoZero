@@ -74,6 +74,7 @@ impl Handheld {
             ntp: true,
             ntp_synced: true,
             key_mgmt: None,
+            freq: None,
         }));
         a.use_friends_relay(relay.clone());
         let mut h = Handheld { d, a, now: 1_000 };

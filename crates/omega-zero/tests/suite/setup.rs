@@ -124,6 +124,7 @@ impl Rig {
             ntp: true,
             ntp_synced: false,
             key_mgmt: None,
+            freq: None,
         }));
         self.tick(16);
     }

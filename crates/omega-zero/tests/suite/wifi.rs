@@ -134,6 +134,7 @@ fn status_reads_the_network_joined_its_address_and_network_time() {
     let s = parse_status(
         "enabled=yes
 bssid=02:00:00:00:00:01
+freq=5180
 ssid=Caf\\xc3\\xa9
 wpa_state=COMPLETED
 ip_address=192.168.1.20
@@ -152,13 +153,19 @@ ntp_synced=no
     assert_eq!(s.mac.as_deref(), Some("e4:5f:01:2a:9c:33"));
     assert_eq!(s.hostname, "rg35xxsp");
     assert!(s.ntp && !s.ntp_synced);
+    assert_eq!(
+        s.freq,
+        Some(5180),
+        "the joined network's frequency, which says its band"
+    );
 }
 
 #[test]
 fn an_address_left_from_before_counts_only_while_joined() {
-    let s = parse_status("enabled=yes\nwpa_state=SCANNING\nip_address=192.168.1.20\n");
+    let s = parse_status("enabled=yes\nwpa_state=SCANNING\nip_address=192.168.1.20\nfreq=2437\n");
     assert!(!s.joined());
     assert_eq!(s.ip, None);
+    assert_eq!(s.freq, None, "a frequency counts only while joined");
     let off = parse_status("enabled=no\nhostname=rg35xxsp\nntp=\nntp_synced=\n");
     assert!(!off.enabled && !off.ntp);
     assert_eq!(off.state, "");

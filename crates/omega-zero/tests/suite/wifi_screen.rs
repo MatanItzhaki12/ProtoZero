@@ -257,6 +257,7 @@ fn joined(ssid: &str, ip: Option<&str>) -> WifiNews {
         ntp: true,
         ntp_synced: true,
         key_mgmt: None,
+        freq: None,
     })
 }
 
@@ -1191,6 +1192,7 @@ fn timed(joined: bool, synced: bool) -> WifiNews {
         ntp: true,
         ntp_synced: synced,
         key_mgmt: None,
+        freq: None,
     })
 }
 

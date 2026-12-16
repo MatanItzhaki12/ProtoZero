@@ -41,6 +41,8 @@ pub struct Status {
     pub ntp_synced: bool,
     /// How the network joined is secured, as wpa_supplicant says: `NONE` for an open one.
     pub key_mgmt: Option<String>,
+    /// The joined network's frequency in MHz, which says its channel and band.
+    pub freq: Option<u32>,
 }
 
 impl Status {
@@ -204,11 +206,13 @@ pub fn parse_status(text: &str) -> Status {
             "ntp" => s.ntp = value == "yes",
             "ntp_synced" => s.ntp_synced = value == "yes",
             "key_mgmt" => s.key_mgmt = some(),
+            "freq" => s.freq = value.parse().ok(),
             _ => {}
         }
     }
     if !s.joined() {
         s.ip = None;
+        s.freq = None;
     }
     s
 }
@@ -370,6 +374,13 @@ pub fn pause_home(root: &Path, pause: bool) {
     crate::log!("switch: home Wi-Fi {verb}d");
 }
 
+/// The frequency home Wi-Fi is joined on, from `wifi.sh status`; `None` when it has joined
+/// nothing. Some drivers leave it out of what nl80211 says about the interface.
+#[cfg(feature = "device")]
+pub fn home_freq(root: &Path) -> Option<u32> {
+    parse_status(&output(root, &["status"])?).freq
+}
+
 #[cfg(feature = "device")]
 fn output(root: &Path, args: &[&str]) -> Option<String> {
     let out = script(root, args)
@@ -513,6 +524,7 @@ impl SimWifi {
             ntp: self.ntp,
             ntp_synced: self.ntp && joined.is_some(),
             key_mgmt: None,
+            freq: joined.map(|_| 2437),
         }
     }
 

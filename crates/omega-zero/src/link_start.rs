@@ -400,13 +400,19 @@ impl LinkStarter {
                     Box::new(move |pause| crate::wifi::pause_home(&root, pause))
                         as omega_switch::HomeWifi
                 });
+            #[cfg(feature = "device")]
+            let home_freq: Option<omega_switch::HomeFreq> =
+                bios.parent().map(std::path::Path::to_path_buf).map(|root| {
+                    Box::new(move || crate::wifi::home_freq(&root)) as omega_switch::HomeFreq
+                });
             #[cfg(not(feature = "device"))]
-            let home_wifi = None;
+            let (home_wifi, home_freq) = (None, None);
             let config = omega_switch::Config {
                 keys,
                 room_if: "wlan1".into(),
                 home_if: "wlan0".into(),
                 home_wifi,
+                home_freq,
             };
             let link =
                 omega_switch::SwitchLink::start(config, Box::new(|line| crate::log!("{line}")));

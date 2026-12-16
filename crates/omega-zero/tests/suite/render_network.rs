@@ -151,6 +151,7 @@ impl Rig {
                 ntp: true,
                 ntp_synced: true,
                 key_mgmt: None,
+                freq: None,
             }));
         }
         Rig {

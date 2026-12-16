@@ -68,6 +68,7 @@ impl WifiJobs for Air {
                 ntp: true,
                 ntp_synced: joined,
                 key_mgmt: None,
+                freq: None,
             })
         };
         let saved = || {
