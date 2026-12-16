@@ -113,6 +113,9 @@ pub struct Host {
     property_seq: u32,
     tick: u64,
     stations: Vec<Station>,
+    /// The leader's last command-free frame: what an idle tick sends, so the child's game
+    /// keeps hearing its leader while the leader's game sends nothing new.
+    idle: Option<Vec<u8>>,
 }
 
 /// Datagrams to send: destination address and bytes.
@@ -161,6 +164,19 @@ fn is_uni(p: &[u8]) -> bool {
     p.len() >= 3 && ((le32(&[p[0], p[1], p[2], 0]) >> 14) & 0xf) == 4
 }
 
+/// A leader frame that only says the game's state, which may be sent again in place of a newer
+/// one: a unicast frame whose command words (the two bytes at 3, then every 14 bytes) are all
+/// zero, or any other frame that is all zero.
+fn command_free(p: &[u8]) -> bool {
+    if is_uni(p) {
+        (3..p.len())
+            .step_by(14)
+            .all(|i| p[i] == 0 && p.get(i + 1).is_none_or(|&b| b == 0))
+    } else {
+        p.iter().all(|&b| b == 0)
+    }
+}
+
 impl Host {
     pub fn new(keys: Keys, ip: [u8; 4], mac: [u8; 6], id: u16, name: &[u8], nonce: u64) -> Host {
         Host {
@@ -177,6 +193,7 @@ impl Host {
             property_seq: 0,
             tick: 0,
             stations: Vec::new(),
+            idle: None,
         }
     }
 
@@ -619,8 +636,16 @@ impl Host {
     /// The leader's game took the station into its group as client `slot`.
     pub fn accept(&mut self, station: u16, slot: u8, adapter_id: u16, now: u64) {
         let Some(i) = self.at(station) else { return };
+        let running = self
+            .stations
+            .iter()
+            .any(|s| s.slot.is_some() && s.id != station);
         let s = &mut self.stations[i];
         let Some(connect) = s.connect_id else { return };
+        // joining a group already under way, it hears the leader from here on
+        if running {
+            s.waiting.retain(|w| matches!(w, Item::Control(_)));
+        }
         s.slot = Some(slot);
         s.last_wt_tick = self.tick;
         let mut rest = adapter_id.to_le_bytes().to_vec();
@@ -634,6 +659,7 @@ impl Host {
     pub fn refuse(&mut self, station: u16) {
         let Some(i) = self.at(station) else { return };
         let s = &mut self.stations[i];
+        s.waiting.retain(|w| matches!(w, Item::Control(_)));
         if let Some(connect) = s.connect_id {
             s.waiting.push_back(Item::Control(w_frame(b'D', &connect)));
         }
@@ -641,11 +667,26 @@ impl Host {
         s.slot = None;
     }
 
-    /// A frame the leader's game sent its group: to every station in it.
+    /// A frame the leader's game sent its group: to every station in it, or, until a group is
+    /// running, to every station in the room, kept for when it is taken in. A command-free
+    /// frame takes the place of one still waiting behind the others.
     pub fn parent_frame(&mut self, payload: &[u8]) {
+        let free = command_free(payload);
+        if free && !self.stations.is_empty() {
+            self.idle = Some(payload.to_vec());
+        }
+        let running = self.stations.iter().any(|s| s.slot.is_some());
         for s in &mut self.stations {
-            if s.slot.is_none() {
+            if s.slot.is_none() && (running || s.refused) {
                 continue;
+            }
+            if free {
+                if let Some(Item::Game(back)) = s.waiting.back_mut() {
+                    if command_free(back) {
+                        *back = payload.to_vec();
+                        continue;
+                    }
+                }
             }
             if s.waiting.len() >= WAITING {
                 if let Some(at) = s.waiting.iter().position(|w| matches!(w, Item::Game(_))) {
@@ -778,6 +819,7 @@ impl Host {
     /// Resends first, then a control frame or the next game frame, or the idle frame.
     fn stream_tick(&mut self, i: usize, stamp: u32, now: u64) -> Vec<Message> {
         let tick = self.tick;
+        let idle = self.idle.clone().unwrap_or_else(|| vec![0]);
         let s = &mut self.stations[i];
         let mut m = Vec::new();
         let low = s.pending.first().map_or(s.next_seq, |e| e.seq);
@@ -797,6 +839,10 @@ impl Host {
                 s.wg_owed = None;
             }
         }
+        // only the room's stations taken into the group hear the leader
+        if s.slot.is_none() && matches!(s.waiting.front(), Some(Item::Game(_))) {
+            return m;
+        }
         let (frame, queued) = match s.waiting.front() {
             Some(Item::Control(f)) => (f.clone(), true),
             Some(Item::Game(f)) if is_uni(f) && !s.uni_sent => {
@@ -808,7 +854,7 @@ impl Host {
             }
             Some(Item::Game(f)) => (wt(f, stamp), true),
             None if s.slot.is_some() && tick - s.last_wt_tick >= IDLE_TICKS => {
-                (wt(&[0], stamp), false)
+                (wt(&idle, stamp), false)
             }
             None => return m,
         };
@@ -1006,5 +1052,89 @@ mod tests {
                 payload: vec![7, 8, 9]
             }]
         );
+    }
+
+    /// The leader's frames from before it took the station in still reach it, after its WA:
+    /// the child's game hears what its leader said while asking whether to accept.
+    #[test]
+    fn frames_sent_before_the_accept_follow_it() {
+        let (keys, mut host) = joined();
+        let connect = w_frame(b'C', &[0x15, 0xe5]);
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &connect)]),
+            10,
+        );
+        host.parent_frame(&[1, 2, 3]);
+        let early: Vec<_> = opened(&keys, &host.tick(15))
+            .into_iter()
+            .filter(|m| m.protocol == RELIABLE && m.flags == 0)
+            .collect();
+        assert!(
+            early.iter().all(|m| &m.payload[8..10] != b"WT"),
+            "nothing before WA"
+        );
+        host.accept(STATION, 0, 1, 20);
+        let sent: Vec<Vec<u8>> = (0..3)
+            .flat_map(|t| opened(&keys, &host.tick(30 + t)))
+            .filter(|m| m.protocol == RELIABLE && m.flags == 0)
+            .map(|m| m.payload[8..].to_vec())
+            .collect();
+        assert_eq!(&sent[0][..2], b"WA");
+        assert_eq!(&sent[1][..2], b"WT");
+        assert_eq!(&sent[1][12..15], &[1, 2, 3]);
+    }
+
+    /// With nothing new from its game, the leader's last command-free frame goes again, not an
+    /// empty one: a child's adapter given only empty frames drops the link after 4 s.
+    #[test]
+    fn an_idle_tick_repeats_the_last_command_free_frame() {
+        let (keys, mut host) = joined();
+        let connect = w_frame(b'C', &[0x15, 0xe5]);
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &connect)]),
+            10,
+        );
+        host.accept(STATION, 0, 1, 20);
+        // a unicast frame (kind 4 in bits 14-17) whose command words are zero
+        let state = [0x00, 0x00, 0x01, 0, 0, 5, 6];
+        assert!(command_free(&state));
+        host.parent_frame(&state);
+        let wts: Vec<Vec<u8>> = (0..40)
+            .flat_map(|t| opened(&keys, &host.tick(30 + t)))
+            .filter(|m| m.protocol == RELIABLE && m.flags == 0)
+            .map(|m| m.payload[8..].to_vec())
+            .filter(|f| &f[..2] == b"WT")
+            .collect();
+        assert!(wts.len() >= 2, "the frame, then an idle repeat");
+        assert!(wts.iter().all(|f| f[12..19] == state), "{wts:?}");
+    }
+
+    #[test]
+    fn a_command_free_frame_replaces_one_still_waiting() {
+        let (keys, mut host) = joined();
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &w_frame(b'C', &[1, 2]))]),
+            10,
+        );
+        host.accept(STATION, 0, 1, 20);
+        let (a, b) = ([0x00, 0x00, 0x01, 0, 0, 1], [0x00, 0x00, 0x01, 0, 0, 2]);
+        let command = [0x00, 0x00, 0x01, 0x22, 0x11, 3];
+        assert!(!command_free(&command));
+        host.parent_frame(&a);
+        host.parent_frame(&b);
+        host.parent_frame(&command);
+        host.parent_frame(&a);
+        let games: Vec<_> = host.stations[0]
+            .waiting
+            .iter()
+            .filter_map(|w| match w {
+                Item::Game(g) => Some(g.clone()),
+                Item::Control(_) => None,
+            })
+            .collect();
+        assert_eq!(games, vec![b.to_vec(), command.to_vec(), a.to_vec()]);
     }
 }

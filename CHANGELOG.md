@@ -31,6 +31,10 @@
   Home Wi-Fi on a channel the room cannot share, any 5 GHz one, pauses while the room is open
   and comes back when it closes: left on, it pulled the one radio away and a Switch's join timed
   out. README-FORK's Switch Local section has the steps.
+  Once the handheld's game takes a Switch in, the Switch hears what the game said while it
+  asked whether to accept, and between new frames the game's last state goes again rather
+  than an empty frame, which let the Switch's side drop the link after 4 s. A
+  `Config/switch-trace` file logs the room's traffic once a second.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying
