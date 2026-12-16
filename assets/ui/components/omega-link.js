@@ -8,10 +8,12 @@
     <omega-link piece="cable" length="40"></omega-link>
     <omega-link piece="port" width="320" height="36"></omega-link>
     <omega-link piece="adapter"></omega-link>
+    <omega-link piece="switch"></omega-link>
     <omega-link piece="arc" ring="2" side="right"></omega-link>
     <omega-link piece="clicks"></omega-link>
 
-  piece   which piece: plug, cable, port, adapter, arc or clicks.
+  piece   which piece: plug, cable, port, adapter, switch, arc or clicks. The switch is drawn
+          in the adapter's place when the link is with a Nintendo Switch.
   role    the plug's end of the cable: host (default), the real cable's purple and narrow, or
           join, grey and wider, with the socket a third player's cable goes into.
   length  how long the cable is in art pixels, from the top of the plug's neck up. Default 20.
@@ -27,7 +29,8 @@
   a face pixel to an art pixel.
 
   The plug is 54 art pixels tall, its tip the bottom 12 (18 wide, in the middle), which goes into
-  the port; the adapter is 80 by 48, its connector the bottom 8. The port's opening is 22 wide at
+  the port; the adapter is 80 by 48, its connector the bottom 8, and the switch the same size, its
+  bottom 8 clear. The port's opening is 22 wide at
   the top of the strip, in its middle. crates/omega-ui/src/link_art.rs draws the same sprites, held
   to these pixel for pixel.
 
@@ -38,6 +41,11 @@
   // shadow, B its body, G lit, W the brightest edge.
   const PURPLE = { o: '#1d1430', D: '#2e2352', S: '#46397a', B: '#6a55a6', G: '#8f7bd0', W: '#b7a8ea' };
   const GREY = { o: '#1f2024', D: '#3a3b40', S: '#6f7078', B: '#9c9ca4', G: '#c2c2c9', W: '#e2e2e7' };
+  // The Switch's screen body, near black, its screen a dark blue-black with a glare.
+  const CONSOLE = { o: '#0c0d10', D: '#101820', S: '#2a3442', B: '#24262b', G: '#3a3d44', W: '#55606e' };
+  // Its side controllers, a neutral grey: 1 their buttons and rails, then shadow, body, lit and
+  // the brightest edge.
+  const CONTROLLERS = { 1: '#2b2d33', 2: '#7d8088', 3: '#a3a6ad', 4: '#c4c7cd', 5: '#e1e3e7' };
   // The adapter's smoky grey plastic, the same keys.
   const SMOKE = { o: '#15171a', D: '#272a2f', S: '#3a3f46', B: '#4f5660', G: '#6e7681', W: '#9aa2ac' };
 
@@ -217,6 +225,63 @@
     '................................oSSSSSSSSSSSSSSo................................',
     '.................................oooooooooooooo.................................',
   ];
+  // A Switch, in the adapter's place when the link is with one: a screen with a controller on
+  // either side, a stick and four buttons on each, the adapter's size, its bottom 8 rows clear.
+  const SWITCH = [
+    '....oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....',
+    '..oo555555555oBGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGBo555555555oo..',
+    '.oo33333333321BGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB14333333333oo.',
+    '.o333333333321BGBBSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSBBBB141333333333o.',
+    'o5333333331111BGBBSooooooooooooooooooooooooooooooooooooooooooWBBBB1111333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1413333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333311133321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433334133332o',
+    'o5331122211321BGBBSDDDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDWBBBB1433331133332o',
+    'o5331211121321BGBBSDDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5312154112121BGBBSDDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDWBBBB1434133334132o',
+    'o5312144412121BGBBSDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDWBBBB1431133331132o',
+    'o5312114112121BGBBSDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5331211121321BGBBSDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433334133332o',
+    'o5331122211321BGBBSDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433331133332o',
+    'o5333311133321BGBBSDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333341333321BGBBSDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433331113332o',
+    'o5333311333321BGBBSDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433112221132o',
+    'o5333333333321BGBBSDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433121112132o',
+    'o5341333341321BGBBSDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1431215411212o',
+    'o5311333311321BGBBSDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1431214441212o',
+    'o5333333333321BGBBSDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1431211411212o',
+    'o5333341333321BGBBSDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433121112132o',
+    'o5333311333321BGBBSDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433112221132o',
+    'o5333333333321BGBBSDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433331113332o',
+    'o5333333333321BGBBSDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333333321BGBBSDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    'o5333333311321BGBBSDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433313333332o',
+    'o5333333311321BGBBSDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433121333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433313333332o',
+    'o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o',
+    '.o333333333321BGBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBB143333333333o.',
+    '.oo33333333321BGBBBB1BBB1BBB1BBB1BBB1BBB1BBB1BBB1BBB1BBB1BBBBBBBBB14333333333oo.',
+    '..oo222222222oBGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSBo222222222oo..',
+    '....oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....',
+    '................................................................................',
+    '................................................................................',
+    '................................................................................',
+    '................................................................................',
+    '................................................................................',
+    '................................................................................',
+    '................................................................................',
+    '................................................................................',
+  ];
+
   // Where PROTO's line goes on the adapter, its capitals two rows down it: in the label plate.
   const ADAPTER_LABEL = [25, 24];
 
@@ -403,6 +468,8 @@
           return [port(int(this, 'width', 160), int(this, 'height', 36)), {}];
         case 'adapter':
           return [adapter(), SMOKE];
+        case 'switch':
+          return [SWITCH, { ...CONSOLE, ...CONTROLLERS }];
         case 'arc': {
           const rows = ARCS[Math.min(2, int(this, 'ring', 0) || 0)] ?? ARCS[0];
           return [this.getAttribute('side') === 'left' ? OmegaPixel.flip(rows) : rows, {}];

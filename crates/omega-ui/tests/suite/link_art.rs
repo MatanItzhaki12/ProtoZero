@@ -6,8 +6,9 @@ use crate::kit::{matches, RAMP};
 
 use omega_ui::kit::palette::palette;
 use omega_ui::link_art::{
-    adapter_face, arc_face, cable_face, clicks_face, link_art, plug_face, port_face, End, Side,
-    ADAPTER_H, ADAPTER_W, CLICKS_H, CLICKS_W, CONNECTOR_H, NOTCH_W, PLUG_H, TIP_H, TIP_W,
+    adapter_face, arc_face, cable_face, clicks_face, link_art, plug_face, port_face, switch_face,
+    End, Side, ADAPTER_H, ADAPTER_W, CLICKS_H, CLICKS_W, CONNECTOR_H, NOTCH_W, PLUG_H, TIP_H,
+    TIP_W,
 };
 use omega_ui::UndoFace;
 
@@ -49,6 +50,25 @@ fn the_cable_is_chromes() {
 #[test]
 fn the_adapter_is_chromes_proto_on_its_label_and_all() {
     matches(&adapter_face(&RAMP), "link-adapter");
+}
+
+#[test]
+fn the_switch_is_chromes() {
+    matches(&switch_face(&RAMP), "link-switch");
+}
+
+/// The Switch takes the adapter's place, so it is the adapter's size, and clear where the
+/// adapter's connector would be: it rests on the port rather than in it.
+#[test]
+fn the_switch_is_the_adapters_size_with_nothing_under_its_body() {
+    let s = switch_face(&RAMP);
+    assert_eq!((s.w, s.h), (ADAPTER_W, ADAPTER_H));
+    for y in ADAPTER_H - CONNECTOR_H..ADAPTER_H {
+        for x in 0..ADAPTER_W {
+            assert_eq!(px(&s, x, y)[3], 0, "inked at ({x}, {y}), under its body");
+        }
+    }
+    assert!(inked(&s) > (ADAPTER_W * (ADAPTER_H - CONNECTOR_H)) as usize * 9 / 10);
 }
 
 #[test]

@@ -77,6 +77,7 @@ fn sprites_and_faces() -> (LinkSprites, Vec<(TexId, Face)>) {
         arcs_right: [put(ar0), put(ar1), put(ar2)],
         arcs_left: [put(al0), put(al1), put(al2)],
         clicks: put(art.clicks),
+        switch: put(art.switch),
     };
     (sprites, faces)
 }
@@ -144,7 +145,7 @@ fn mid() -> i32 {
 fn render(menu: GameMenu, kind: LinkKind, now: u64, name: &str) -> Vec<u8> {
     let (sprites, faces) = sprites_and_faces();
     let mut out = Vec::new();
-    draw_link_art(menu, kind, now, &sprites, 8, &mut out);
+    draw_link_art(menu, kind, false, now, &sprites, 8, &mut out);
     let px = composite(&out, &faces);
     dump(&px, name);
     px
@@ -208,6 +209,33 @@ fn a_wireless_link_seats_the_adapter_on_the_port() {
         (body[0] as i32 - body[2] as i32).abs() < 30,
         "the adapter is not its grey: {body:?}"
     );
+}
+
+/// The Switch hangs where the adapter would, its grey controllers either side of a dark screen.
+#[test]
+fn a_link_with_a_switch_draws_a_switch_over_the_port() {
+    let (sprites, faces) = sprites_and_faces();
+    let menu = GameMenu::Pick(LinkRow::Host);
+    let mut out = Vec::new();
+    draw_link_art(menu, LinkKind::Wireless, true, 0, &sprites, 8, &mut out);
+    let px = composite(&out, &faces);
+    dump(&px, "switch-pick");
+    let adapter = render(menu, LinkKind::Wireless, 0, "switch-pick-adapter");
+    assert_ne!(px, adapter, "the Switch looks just like the adapter");
+    // the screen in the middle is near black; a controller's body at either side a light grey
+    let top = port_top() - 30 - 44;
+    let screen = art_at(&px, mid(), top + 22);
+    assert!(
+        screen.iter().all(|&c| c < 0x40),
+        "no dark screen: {screen:?}"
+    );
+    for x in [mid() - 36, mid() + 36] {
+        let side = art_at(&px, x, top + 40);
+        assert!(
+            side.iter().all(|&c| c > 0x90) && (side[0] as i32 - side[2] as i32).abs() < 20,
+            "no grey controller at {x}: {side:?}"
+        );
+    }
 }
 
 #[test]

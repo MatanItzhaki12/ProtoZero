@@ -17,9 +17,9 @@ use crate::link_screen::{
 };
 use crate::screens::bar::BarSet;
 
-/// How many faces the art has: two plugs, the cable, the adapter, the port, the arcs either side
-/// and the clicks.
-const ART: usize = 6 + 2 * RINGS;
+/// How many faces the art has: two plugs, the cable, the adapter, the port, the arcs either side,
+/// the clicks and the Switch.
+const ART: usize = 7 + 2 * RINGS;
 
 /// The link screen's textures, each reused as what it shows changes, and what each was made for.
 #[derive(Default)]
@@ -54,6 +54,7 @@ pub(crate) fn sync_link(app: &mut App, compositor: &mut Compositor, texes: &mut 
             &art.arcs_left[1],
             &art.arcs_left[2],
             &art.clicks,
+            &art.switch,
         ];
         let mut up = faces
             .iter()
@@ -73,6 +74,7 @@ pub(crate) fn sync_link(app: &mut App, compositor: &mut Compositor, texes: &mut 
             arcs_right: [next(), next(), next()],
             arcs_left: [next(), next(), next()],
             clicks: next(),
+            switch: next(),
         };
         app.set_link_sprites(sprites);
         texes.art_built = Some(colour);

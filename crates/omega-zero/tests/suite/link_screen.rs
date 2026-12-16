@@ -135,14 +135,48 @@ fn sprites() -> LinkSprites {
         arcs_right: [s(6, 5, 14), s(7, 7, 22), s(8, 9, 30)],
         arcs_left: [s(9, 5, 14), s(10, 7, 22), s(11, 9, 30)],
         clicks: s(12, 52, 10),
+        switch: s(13, ADAPTER_W, ADAPTER_H),
     }
 }
 
 fn drawn(menu: GameMenu, kind: LinkKind, now: u64) -> (LinkSprites, Vec<Draw>) {
     let s = sprites();
     let mut out = Vec::new();
-    draw_link_art(menu, kind, now, &s, 8, &mut out);
+    draw_link_art(menu, kind, false, now, &s, 8, &mut out);
     (s, out)
+}
+
+fn drawn_with_switch(menu: GameMenu, now: u64) -> (LinkSprites, Vec<Draw>) {
+    let s = sprites();
+    let mut out = Vec::new();
+    draw_link_art(menu, LinkKind::Wireless, true, now, &s, 8, &mut out);
+    (s, out)
+}
+
+#[test]
+fn a_link_with_a_switch_shows_the_switch_where_the_adapter_hangs() {
+    for (menu, now) in [
+        (GameMenu::Pick(LinkRow::Host), 0),
+        (working(LinkRow::Host, 0), 800),
+    ] {
+        let (s, adapter) = drawn(menu, LinkKind::Wireless, now);
+        let (_, switch) = drawn_with_switch(menu, now);
+        assert_eq!(
+            find(&switch, s.adapter.tex),
+            None,
+            "no adapter beside the Switch"
+        );
+        assert_eq!(
+            find(&switch, s.switch.tex),
+            find(&adapter, s.adapter.tex),
+            "the Switch hangs and drops where the adapter does"
+        );
+        // the radio arcs still call out from its sides
+        assert!(
+            find(&switch, s.arcs_right[0].tex).is_some()
+                == find(&adapter, s.arcs_right[0].tex).is_some()
+        );
+    }
 }
 
 fn find(out: &[Draw], tex: TexId) -> Option<(f32, f32, f32, f32)> {

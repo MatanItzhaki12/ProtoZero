@@ -25,6 +25,9 @@
   Wi-Fi stays connected; the room goes on home Wi-Fi's channel when that is 1, 6 or 11. It needs
   `prod.keys` dumped from your own Switch in `BIOS/`; without it A says so. Ruby and Sapphire
   have no wireless adapter, so no Switch to pick. The other links are unchanged.
+  With Switch picked, the link screen shows a Switch in the wireless adapter's place: a screen
+  between two grey controllers, hanging and dropping as the adapter does, its radio arcs either
+  side.
   README-FORK's Switch Local section has the steps; the log names home Wi-Fi's channel, 5 GHz
   included, and says when the room cannot share it.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a

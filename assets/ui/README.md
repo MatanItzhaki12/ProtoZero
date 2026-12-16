@@ -266,8 +266,8 @@ player picks) and MODE (CABLE or WIRELESS), and under them, as a note, what is h
 the bar, B RETURN and A LINK while picking with SELECT MODE (where the game can switch) and
 ◀▶ SWAP between them, B CANCEL while linking, A OK when it failed, B RETURN and A END LINK over a
 link under way. `<omega-link>` draws the art one piece at a time: the port's strip along the
-bottom under the bar, the plug on its cable running up behind the panel, the wireless adapter and
-its radio arcs, and the clicks of a plug going home. The device moves them a whole art pixel at a
+bottom under the bar, the plug on its cable running up behind the panel, the wireless adapter (or,
+for a link with a Nintendo Switch, a Switch in its place) and its radio arcs, and the clicks of a plug going home. The device moves them a whole art pixel at a
 time: the plug drops into the port and lifts out of it, a failed link shakes it a pixel either
 way, and the arcs pulse in the four steps of a fade. The plug and the adapter keep their own
 colours, the plug the purple of the real GBA link cable; everything else follows the palette.

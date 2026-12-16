@@ -35,6 +35,17 @@ const fn hex(rgb: u32) -> [u8; 3] {
 const PURPLE: Own = ramp([0x1d1430, 0x2e2352, 0x46397a, 0x6a55a6, 0x8f7bd0, 0xb7a8ea]);
 /// The joiner's plug, and the cable.
 const GREY: Own = ramp([0x1f2024, 0x3a3b40, 0x6f7078, 0x9c9ca4, 0xc2c2c9, 0xe2e2e7]);
+/// The Switch's screen body: near black, its screen a dark blue-black with a glare.
+const CONSOLE: Own = ramp([0x0c0d10, 0x101820, 0x2a3442, 0x24262b, 0x3a3d44, 0x55606e]);
+/// The Switch's side controllers, a neutral grey: 1 their buttons and rails, then shadow, body,
+/// lit and the brightest edge.
+const CONTROLLERS: [(char, [u8; 3]); 5] = [
+    ('1', hex(0x2b2d33)),
+    ('2', hex(0x7d8088)),
+    ('3', hex(0xa3a6ad)),
+    ('4', hex(0xc4c7cd)),
+    ('5', hex(0xe1e3e7)),
+];
 /// The adapter's smoky grey plastic.
 const SMOKE: Own = ramp([0x15171a, 0x272a2f, 0x3a3f46, 0x4f5660, 0x6e7681, 0x9aa2ac]);
 
@@ -214,6 +225,66 @@ const ADAPTER: [&str; 52] = [
     "................................oGGGGGGGGGGGGGSo................................",
     "................................oSSSSSSSSSSSSSSo................................",
     ".................................oooooooooooooo.................................",
+];
+
+/// A Switch, drawn in place of the adapter when the link is with one: a screen with a controller
+/// on either side, a stick and four buttons on each, as the adapter's size, so it hangs and
+/// drops as the adapter does. Its bottom `CONNECTOR_H` rows are clear: it has no connector, and
+/// stops on the port's edge where the adapter's body would.
+#[rustfmt::skip]
+const SWITCH: [&str; 52] = [
+    "....oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....",
+    "..oo555555555oBGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGBo555555555oo..",
+    ".oo33333333321BGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB14333333333oo.",
+    ".o333333333321BGBBSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSBBBB141333333333o.",
+    "o5333333331111BGBBSooooooooooooooooooooooooooooooooooooooooooWBBBB1111333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1413333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333311133321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433334133332o",
+    "o5331122211321BGBBSDDDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDWBBBB1433331133332o",
+    "o5331211121321BGBBSDDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5312154112121BGBBSDDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDWBBBB1434133334132o",
+    "o5312144412121BGBBSDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDWBBBB1431133331132o",
+    "o5312114112121BGBBSDDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5331211121321BGBBSDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433334133332o",
+    "o5331122211321BGBBSDDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433331133332o",
+    "o5333311133321BGBBSDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333341333321BGBBSDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433331113332o",
+    "o5333311333321BGBBSDDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433112221132o",
+    "o5333333333321BGBBSDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433121112132o",
+    "o5341333341321BGBBSDDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1431215411212o",
+    "o5311333311321BGBBSDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1431214441212o",
+    "o5333333333321BGBBSDDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1431211411212o",
+    "o5333341333321BGBBSDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433121112132o",
+    "o5333311333321BGBBSDDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433112221132o",
+    "o5333333333321BGBBSDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433331113332o",
+    "o5333333333321BGBBSDDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333333321BGBBSDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    "o5333333311321BGBBSDDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433313333332o",
+    "o5333333311321BGBBSDDDDDSSSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433121333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433313333332o",
+    "o5333333333321BGBBSDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDWBBBB1433333333332o",
+    ".o333333333321BGBBWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWBBBB143333333333o.",
+    ".oo33333333321BGBBBB1BBB1BBB1BBB1BBB1BBB1BBB1BBB1BBB1BBB1BBBBBBBBB14333333333oo.",
+    "..oo222222222oBGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSBo222222222oo..",
+    "....oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....",
+    "................................................................................",
+    "................................................................................",
+    "................................................................................",
+    "................................................................................",
+    "................................................................................",
+    "................................................................................",
+    "................................................................................",
+    "................................................................................",
 ];
 
 /// The port's opening in the middle of the strip's top edge, its five pins in the frame's bright
@@ -446,6 +517,12 @@ pub fn adapter_face(pal: &Palette) -> UndoFace {
     drawn(&laid(&ADAPTER, &ink, x, y), &SMOKE, pal)
 }
 
+/// The Switch, for a link with one.
+pub fn switch_face(pal: &Palette) -> UndoFace {
+    let own: Vec<(char, [u8; 3])> = CONSOLE.iter().chain(&CONTROLLERS).copied().collect();
+    drawn(&SWITCH, &own, pal)
+}
+
 /// The strip along the console's top edge, `w` by `h` art pixels: its lit edge and stripe, the
 /// well colour under them, and the port's opening in the middle, rounded down to a whole pixel.
 pub fn port_face(w: u32, h: u32, pal: &Palette) -> UndoFace {
@@ -492,6 +569,7 @@ pub struct LinkArt {
     pub plug_join: UndoFace,
     pub cable: UndoFace,
     pub adapter: UndoFace,
+    pub switch: UndoFace,
     pub port: UndoFace,
     pub arcs_right: [UndoFace; RINGS],
     pub arcs_left: [UndoFace; RINGS],
@@ -504,6 +582,7 @@ pub fn link_art(pal: &Palette, w: u32, port_h: u32) -> LinkArt {
         plug_join: plug_face(End::Join, pal),
         cable: cable_face(pal),
         adapter: adapter_face(pal),
+        switch: switch_face(pal),
         port: port_face(w, port_h, pal),
         arcs_right: [0, 1, 2].map(|i| arc_face(i, Side::Right, pal)),
         arcs_left: [0, 1, 2].map(|i| arc_face(i, Side::Left, pal)),

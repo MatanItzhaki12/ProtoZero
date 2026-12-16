@@ -57,6 +57,8 @@ pub struct LinkSprites {
     pub arcs_right: [Sprite; RINGS],
     pub arcs_left: [Sprite; RINGS],
     pub clicks: Sprite,
+    /// Drawn in the adapter's place when the link is with a Switch.
+    pub switch: Sprite,
 }
 
 /// An art pixel position as the screen pixels a Draw takes: always even.
@@ -233,9 +235,12 @@ fn role_of(menu: GameMenu) -> LinkRow {
 /// The art for `menu` at `now` over `kind` of link, the cable running up from `cable_top` (art
 /// pixels down the screen) to the plug: the cable, the plug or the adapter, then the port over
 /// them, so the plug's tip and the adapter's connector go into it, then the clicks or the arcs.
+/// A link with a Switch (`switch`) goes over the adapter, but shows the Switch in its place.
+#[allow(clippy::too_many_arguments)]
 pub fn draw_link_art(
     menu: GameMenu,
     kind: LinkKind,
+    switch: bool,
     now: Millis,
     s: &LinkSprites,
     cable_top: i32,
@@ -273,7 +278,8 @@ pub fn draw_link_art(
             let body = (ADAPTER_H - CONNECTOR_H) as i32;
             let top = port + adapter_bottom(menu, now) - body;
             let half = ADAPTER_W as i32 / 2;
-            out.push(s.adapter.at(mid - half + dx, top));
+            let shown = if switch { s.switch } else { s.adapter };
+            out.push(shown.at(mid - half + dx, top));
             out.push(s.port.at(0, port));
             for (i, alpha) in arc_alphas(menu, now).into_iter().enumerate() {
                 if alpha <= 0.0 {
@@ -875,6 +881,7 @@ impl App {
             draw_link_art(
                 menu,
                 self.link_hardware,
+                self.going_switch(),
                 self.now(),
                 sprites,
                 cable_top,

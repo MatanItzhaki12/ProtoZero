@@ -447,7 +447,8 @@ Nintendo Switch nearby, through the game's wireless adapter.
 
 1. Put `prod.keys`, dumped from your own Switch, in `BIOS/`. Without it A on the link screen
    says so.
-2. In the game, SELECT + MENU, WITH › Switch, A.
+2. In the game, SELECT + MENU, WITH › Switch, A. The link screen shows a Switch where the
+   wireless adapter hangs for the other links.
 3. Upstairs in a Pokémon Center, at the Direct Corner, pick the Trade Center or the Colosseum
    and **become the leader**. On the Switch, pick the same and JOIN GROUP: the handheld shows up
    after a few seconds.

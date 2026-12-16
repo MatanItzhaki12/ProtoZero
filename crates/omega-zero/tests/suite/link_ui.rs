@@ -790,6 +790,7 @@ fn fake_link_sprites() -> omega_zero::link_screen::LinkSprites {
         arcs_right: [s(7), s(8), s(9)],
         arcs_left: [s(10), s(11), s(12)],
         clicks: s(13),
+        switch: s(14),
     }
 }
 
@@ -880,6 +881,19 @@ fn drawn_hardware(app: &App) -> LinkKind {
         (false, true) => LinkKind::Wireless,
         other => panic!("the screen drew (plug, adapter) = {other:?}"),
     }
+}
+
+/// Whether the screen drew the adapter, and whether it drew the Switch.
+fn drawn_texes(app: &App) -> (bool, bool) {
+    let mut out = Vec::new();
+    app.draw(&mut out);
+    let drew = |n: usize| {
+        out.iter().any(|d| {
+            matches!(*d, Draw::Tex { tex, .. } | Draw::Turned { tex, .. }
+                if tex == TexId::from_raw(n))
+        })
+    };
+    (drew(4), drew(14))
 }
 
 fn reaches_waiting(app: &mut App) -> bool {
@@ -1992,6 +2006,12 @@ fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
         app.link_view().unwrap().detail.as_deref(),
         Some("FireRed or LeafGreen joins")
     );
+    app.set_link_sprites(fake_link_sprites());
+    assert_eq!(
+        drawn_texes(&app),
+        (false, true),
+        "a Switch, not the adapter"
+    );
     select(&mut app);
     assert_eq!(app.link_view().unwrap().kind, LinkKind::Wireless);
     assert!(app.refusal_active(app.now()), "SELECT was not refused");
@@ -2001,6 +2021,11 @@ fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
     assert_eq!(
         value(&app, LinkField::With),
         Some(RowValue::Choice("Proto-Zero"))
+    );
+    assert_eq!(
+        drawn_texes(&app),
+        (true, false),
+        "the adapter again, with Proto-Zero"
     );
     app.apply(Action::GbaDown(Btn::Right));
     assert_eq!(app.link_view().unwrap().kind, LinkKind::Cable);
