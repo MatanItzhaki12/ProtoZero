@@ -20,6 +20,11 @@ const UPDATE_EVERY_MS: u64 = 2000;
 const PROBE_FIRST_MS: u64 = 117;
 const PROBE_EVERY_MS: u64 = 302;
 const RESEND_MS: u64 = 200;
+/// A frame missing from a Switch's stream this long is not coming: it does not send one again,
+/// and its frames held behind the gap go on without it, or the leader's game stops hearing it.
+const GAP_GIVE_UP_MS: u64 = 300;
+/// A station's frames held behind a gap, past which the gap is given up at once.
+const HELD: usize = 32;
 /// Where both sides' reliable sequences start.
 const FIRST_SEQ: u16 = 0xfff0;
 /// Frames in flight to a station, under the 20 its receive queue holds.
@@ -28,13 +33,14 @@ const IN_FLIGHT: usize = 12;
 const WAITING: usize = 12;
 /// With nothing to send, a frame still goes this often, in ticks, so the child keeps running.
 const IDLE_TICKS: u64 = 16;
-/// Data frames a station may be sent ahead of its own: each of its frames gives one back. A
-/// child's adapter holds only so many of the leader's frames, and past them drops what comes,
-/// losing the leader's echoes of the child's commands; a Switch as host sends at the child's
-/// pace, about half the leader's frames.
+/// Data frames a station may be sent ahead of what it sends: each datagram from it gives one
+/// back. A Switch's game runs a link frame only when one of the leader's is waiting and answers
+/// each run with a datagram, so this many must cover the round trip or the child stalls between
+/// frames; past them, its adapter would drop what comes and lose the leader's echoes of the
+/// child's commands.
 const CREDITS: u32 = 6;
-/// Ticks without a frame from a station after which it is sent to again without credit, so a
-/// station that has gone quiet is not left waiting on a frame from us (250 ms).
+/// Ticks without a datagram from a station after which it is sent to again without credit, so
+/// a station that has gone quiet is not left waiting on a frame from us (250 ms).
 const CREDIT_TICKS: u64 = 15;
 /// A per-console value in the host's record, the same in every captured session.
 const HOST_BLOB: [u8; 11] = [
@@ -93,6 +99,8 @@ struct Station {
     receive_started: bool,
     receive_next: u16,
     held: Vec<(u16, Vec<u8>)>,
+    /// Since when a frame from it has been missing, with later ones held behind it.
+    gap_since: Option<u64>,
     ack_owed: bool,
     // The adapter: its connect id, its slot once the leader's game took it, frames waiting.
     connect_id: Option<[u8; 2]>,
@@ -251,6 +259,7 @@ impl Host {
             receive_started: false,
             receive_next: 0,
             held: Vec::new(),
+            gap_since: None,
             ack_owed: false,
             connect_id: None,
             slot: None,
@@ -290,6 +299,14 @@ impl Host {
             .iter()
             .find(|s| s.ip == ip && s.joined)
             .map(|s| s.id)
+    }
+
+    /// Frames waiting to go to a station.
+    pub fn waiting(&self, id: u16) -> usize {
+        self.stations
+            .iter()
+            .find(|s| s.id == id)
+            .map_or(0, |s| s.waiting.len())
     }
 
     pub fn station_count(&self) -> usize {
@@ -469,6 +486,9 @@ impl Host {
             pia::open(&self.keys, d, from).and_then(|p| Ok((p.src, pia::messages(&p.body)?)));
         match messages {
             Ok((src, messages)) => {
+                let s = &mut self.stations[i];
+                s.heard_tick = Some(self.tick);
+                s.credits = (s.credits + 1).min(CREDITS);
                 for m in messages {
                     self.dispatch(i, src, &m, now, &mut out, &mut events);
                 }
@@ -515,7 +535,7 @@ impl Host {
                 r[19..21].copy_from_slice(&self.id.to_be_bytes());
                 self.connected(i, 1, &[Message::new(RTT, r)], false, out);
             }
-            RELIABLE if self.stations[i].joined => self.on_reliable(i, p, events),
+            RELIABLE if self.stations[i].joined => self.on_reliable(i, p, now, events),
             _ => {}
         }
     }
@@ -569,7 +589,7 @@ impl Host {
         self.send_join(i, out);
     }
 
-    fn on_reliable(&mut self, i: usize, p: &[u8], events: &mut Vec<Event>) {
+    fn on_reliable(&mut self, i: usize, p: &[u8], now: u64, events: &mut Vec<Event>) {
         if p.len() < 8 || p[7] != 0 || be16(&p[1..]) as usize > p.len() - 8 {
             return;
         }
@@ -602,11 +622,26 @@ impl Host {
                 ready.push(s.held.remove(k).1);
                 s.receive_next = s.receive_next.wrapping_add(1);
             }
-        } else if before(s.receive_next, seq)
-            && !s.held.iter().any(|(q, _)| *q == seq)
-            && s.held.len() < 32
-        {
+        } else if before(s.receive_next, seq) && !s.held.iter().any(|(q, _)| *q == seq) {
+            if s.held.len() >= HELD {
+                // full: the gap is given up now rather than this frame lost too
+                s.gap_since = Some(now.saturating_sub(GAP_GIVE_UP_MS));
+            }
             s.held.push((seq, inner.to_vec()));
+        }
+        if s.held.is_empty() {
+            s.gap_since = None;
+        } else if s.gap_since.is_none() {
+            s.gap_since = Some(now);
+        } else if s.gap_since.is_some_and(|t| now - t >= GAP_GIVE_UP_MS) {
+            // past the gap to the oldest frame held, and on from there
+            s.held.sort_by_key(|(q, _)| q.wrapping_sub(s.receive_next));
+            s.receive_next = s.held[0].0;
+            while let Some(k) = s.held.iter().position(|(q, _)| *q == s.receive_next) {
+                ready.push(s.held.remove(k).1);
+                s.receive_next = s.receive_next.wrapping_add(1);
+            }
+            s.gap_since = (!s.held.is_empty()).then_some(now);
         }
         for f in ready {
             self.on_frame(i, &f, events);
@@ -619,7 +654,6 @@ impl Host {
         if f.len() < 4 || f[0] != b'W' || u16::from_le_bytes([f[2], f[3]]) as usize + 4 != f.len() {
             return;
         }
-        let tick = self.tick;
         let s = &mut self.stations[i];
         match f[1] {
             b'C' if f.len() >= 6 && !s.refused => {
@@ -631,8 +665,6 @@ impl Host {
             }
             b'T' if f.len() >= 12 => {
                 let Some(slot) = s.slot else { return };
-                s.heard_tick = Some(tick);
-                s.credits = (s.credits + 1).min(CREDITS);
                 let mut n = ((le32(&f[8..]) >> (8 + 5 * slot as u32)) & 0x1f) as usize;
                 if n == 0 {
                     n = (f[8] & 0x7f) as usize;
@@ -1212,9 +1244,46 @@ mod tests {
         );
     }
 
-    /// A child heard from lately is sent the leader's frames only as fast as it sends its own:
-    /// past its credits nothing goes, each of its frames lets one more go, and once it has been
-    /// quiet 250 ms frames go again regardless.
+    /// A frame lost from a Switch's stream holds the ones behind it back, but only for a
+    /// while: it does not send it again, so after 300 ms they go on to the game without it.
+    #[test]
+    fn a_gap_in_a_childs_stream_is_given_up() {
+        let (keys, mut host) = joined();
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &w_frame(b'C', &[0x15, 0xe5]))]),
+            10,
+        );
+        host.accept(STATION, 0, 1, 20);
+        let send = |host: &mut Host, seq: u16, k: u8, now: u64| {
+            let (_, events) = host.receive(
+                STATION_IP,
+                &from_station(&keys, vec![frame(FIRST_SEQ + seq, &wt(&[0x10, k], 1))]),
+                now,
+            );
+            events
+                .into_iter()
+                .filter_map(|e| match e {
+                    Event::Data { payload, .. } => Some(payload[1]),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(send(&mut host, 1, 1, 100), vec![1]);
+        // the second is lost
+        assert!(send(&mut host, 3, 3, 110).is_empty(), "held behind the gap");
+        assert!(send(&mut host, 4, 4, 200).is_empty(), "still held");
+        assert_eq!(
+            send(&mut host, 5, 5, 110 + GAP_GIVE_UP_MS),
+            vec![3, 4, 5],
+            "the gap given up, the rest in order"
+        );
+        assert_eq!(send(&mut host, 6, 6, 500), vec![6], "and on as before");
+    }
+
+    /// A child heard from lately is sent the leader's frames only as fast as it sends: past its
+    /// credits nothing goes, each datagram from it lets one more go, and once it has been quiet
+    /// 250 ms frames go again regardless.
     #[test]
     fn a_busy_child_is_sent_frames_at_its_own_pace() {
         let (keys, mut host) = joined();
@@ -1240,13 +1309,56 @@ mod tests {
         for n in 0..10u8 {
             host.parent_frame(&[0x00, 0x00, 0x01, 0x88, 0x00, n]);
         }
-        assert_eq!(wts(&mut host, 30, 10), CREDITS as usize, "the credits, then nothing");
+        assert_eq!(
+            wts(&mut host, 30, 13),
+            CREDITS as usize,
+            "the credits, then nothing"
+        );
         host.receive(
             STATION_IP,
             &from_station(&keys, vec![frame(FIRST_SEQ + 2, &wt(&[0x10, 0x21], 2))]),
-            45,
+            43,
         );
-        assert_eq!(wts(&mut host, 46, 3), 1, "one of its frames, one of ours");
-        assert!(wts(&mut host, 49, 20) > 0, "a quiet child is sent to again");
+        assert_eq!(wts(&mut host, 43, 3), 1, "one of its frames, one of ours");
+        assert!(wts(&mut host, 46, 20) > 0, "a quiet child is sent to again");
+    }
+
+    /// A child that answers every frame is sent one every tick: the leader's whole pace, with no
+    /// backlog for its frames to be dropped from.
+    #[test]
+    fn a_child_that_keeps_answering_gets_a_frame_every_tick() {
+        let (keys, mut host) = joined();
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &w_frame(b'C', &[0x15, 0xe5]))]),
+            10,
+        );
+        host.accept(STATION, 0, 1, 20);
+        for n in 0..12u8 {
+            host.parent_frame(&[0x00, 0x00, 0x01, 0x88, 0x00, n]);
+        }
+        let mut sent_at = Vec::new();
+        for t in 0..12u64 {
+            // the child keeps sending, so it never runs short of credits
+            host.receive(
+                STATION_IP,
+                &from_station(
+                    &keys,
+                    vec![frame(FIRST_SEQ + 1 + t as u16, &wt(&[0x10], 1))],
+                ),
+                25 + t,
+            );
+            let wts = opened(&keys, &host.tick(30 + t))
+                .into_iter()
+                .filter(|m| m.protocol == RELIABLE && m.flags == 0)
+                .filter(|m| &m.payload[8..10] == b"WT")
+                .count();
+            if wts > 0 {
+                sent_at.push(t);
+            }
+        }
+        // the first ticks carry the accept; from then on, one every tick
+        assert!(sent_at.len() >= 9, "{sent_at:?}");
+        assert!(sent_at.windows(2).all(|w| w[1] - w[0] == 1), "{sent_at:?}");
     }
 }

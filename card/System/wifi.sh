@@ -27,6 +27,10 @@ DHCP_PID="$RUN/omega-wifi-udhcpc.pid"
 EVENTS_PID="$RUN/omega-wifi-events.pid"
 HOOK="$RUN/omega-wifi-hook"
 LINK_MARK="$RUN/omega-link.session"
+# A Switch Local room holds the radio's one channel while it is open: `pause` until `resume`.
+# The mark names the process that paused (AGS_PAUSER, the frontend), so a frontend gone without
+# resuming does not keep Wi-Fi off.
+PAUSE_MARK="$RUN/omega-wifi.paused"
 
 cli() {
 	$WPA_CLI -p "$CTRL_DIR" -i "$IFACE" "$@" 2>/dev/null
@@ -124,10 +128,20 @@ supplicant_down() {
 	done
 }
 
+paused() {
+	[ -f "$PAUSE_MARK" ] || return 1
+	pauser="$(cat "$PAUSE_MARK" 2>/dev/null)"
+	[ -z "$pauser" ] || kill -0 "$pauser" 2>/dev/null && return 0
+	rm -f "$PAUSE_MARK"
+	return 1
+}
+
 wifi_up() {
 	: > "$UP_MARK"
 	# A link owns the radio until it ends; it resumes home Wi-Fi then.
 	[ -f "$LINK_MARK" ] && return 0
+	# Nor may a paused Wi-Fi scan for its network: a scan takes the radio off the room's channel.
+	paused && return 0
 	wait_dev "$WAIT_S" || return 1
 	rfkill unblock wifi 2>/dev/null || true
 	$IP link set "$IFACE" up 2>/dev/null || true
@@ -241,8 +255,14 @@ wifi_clock() {
 case "${1:-}" in
 up) wifi_up ;;
 down) wifi_down ;;
-pause) wifi_stop ;;
-resume) if [ -f "$UP_MARK" ]; then wifi_up; fi ;;
+pause)
+	echo "${AGS_PAUSER:-}" > "$PAUSE_MARK"
+	wifi_stop
+	;;
+resume)
+	rm -f "$PAUSE_MARK"
+	if [ -f "$UP_MARK" ]; then wifi_up; fi
+	;;
 status) wifi_status ;;
 scan) wifi_scan ;;
 saved) running && cli list_networks ;;

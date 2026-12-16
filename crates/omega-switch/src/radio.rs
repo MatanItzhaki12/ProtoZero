@@ -41,18 +41,94 @@ pub fn mac_of(ifname: &str) -> Option<[u8; 6]> {
     Some(mac)
 }
 
-/// One advertisement: a vendor action frame to everyone, on the room's channel.
-fn advertise(nl: &mut Nl, idx: u32, mac: [u8; 6], channel: u8, body: &[u8]) -> Result<(), String> {
+/// An advertisement: a vendor action frame from the room's radio to everyone. The kernel (4.9)
+/// lets an access point send one only under its own address as the BSSID; a Switch sends its
+/// own under a broadcast BSSID.
+fn advertisement_frame(mac: [u8; 6], body: &[u8]) -> Vec<u8> {
     let mut frame = vec![0xd0, 0x00, 0x00, 0x00];
-    frame.extend_from_slice(&[0xff; 6]);
-    frame.extend_from_slice(&mac);
-    frame.extend_from_slice(&mac);
+    frame.extend_from_slice(&[0xff; 6]); // to everyone
+    frame.extend_from_slice(&mac); // from the room's radio
+    frame.extend_from_slice(&mac); // the BSSID
     frame.extend_from_slice(&[0, 0]);
     frame.extend_from_slice(body);
+    frame
+}
+
+/// Where the ldnadv kernel module (kmod/) takes advertisements, when it is loaded.
+const MODULE_PATH: &str = "/sys/module/ldnadv/parameters/frame";
+
+/// Where the card keeps the module, under its root.
+pub const MODULE_FILE: &str = "System/ldnadv.ko";
+
+/// Loads the ldnadv module from `ko`, unless `sys` (its parameter) shows it is already in.
+/// Without it a Switch does not see the room: its advertisements go out under the radio's own
+/// BSSID, which a Switch ignores.
+pub fn load_module(
+    sys: &std::path::Path,
+    ko: &std::path::Path,
+    insmod: &str,
+) -> Result<(), String> {
+    if sys.exists() {
+        return Ok(());
+    }
+    if !ko.is_file() {
+        return Err(format!("{} is missing", ko.display()));
+    }
+    let out = std::process::Command::new(insmod)
+        .arg(ko)
+        .output()
+        .map_err(|e| format!("{insmod}: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{insmod} {}: {}",
+            ko.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+/// Loads the card's ldnadv module, as [`load_module`] does, into the running kernel.
+pub fn load_advertiser(root: &std::path::Path) -> Result<(), String> {
+    load_module(
+        std::path::Path::new(MODULE_PATH),
+        &root.join(MODULE_FILE),
+        "insmod",
+    )
+}
+
+/// The module's input, in hex: the channel's frequency (little-endian), then the frame, under a
+/// broadcast BSSID as a Switch sends it.
+fn module_write(mac: [u8; 6], channel: u8, body: &[u8]) -> String {
+    let mut frame = advertisement_frame(mac, body);
+    frame[16..22].copy_from_slice(&[0xff; 6]);
+    let mut bytes = freq(channel).to_le_bytes().to_vec();
+    bytes.extend(frame);
+    bytes.iter().fold(String::new(), |mut hex, b| {
+        use std::fmt::Write;
+        let _ = write!(hex, "{b:02x}");
+        hex
+    })
+}
+
+/// One advertisement, on the room's channel: through the ldnadv module when it is loaded, else
+/// through nl80211 under the radio's own BSSID. The driver holds each send for some 70 ms.
+fn advertise(nl: &mut Nl, idx: u32, mac: [u8; 6], channel: u8, body: &[u8]) -> Result<(), String> {
+    if std::path::Path::new(MODULE_PATH).exists() {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .open(MODULE_PATH)
+            .map_err(|e| format!("{MODULE_PATH}: {e}"))?;
+        return f
+            .write_all(module_write(mac, channel, body).as_bytes())
+            .map_err(|e| format!("{MODULE_PATH}: {e}"));
+    }
     let mut p = nl::attr(nl::ATTR_IFINDEX, &idx.to_ne_bytes());
     p.extend(nl::attr(nl::ATTR_WIPHY_FREQ, &freq(channel).to_ne_bytes()));
     p.extend(nl::attr(nl::ATTR_DONT_WAIT_FOR_ACK, &[]));
-    p.extend(nl::attr(nl::ATTR_FRAME, &frame));
+    p.extend(nl::attr(nl::ATTR_FRAME, &advertisement_frame(mac, body)));
     nl.request(nl::CMD_FRAME, 0, &p).map(|_| ())
 }
 
@@ -289,7 +365,9 @@ impl Radio {
                     if let (Err(e), Ok(mut f)) = (sent, s.failed.lock()) {
                         *f = Some(e);
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(every_ms));
+                    // One every `every_ms`, as a Switch sends them: the send's own time counts.
+                    let period = std::time::Duration::from_millis(every_ms);
+                    std::thread::sleep(period.saturating_sub(at.elapsed()));
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -360,6 +438,14 @@ impl Radio {
         unsafe { libc::send(self.ldn, out.as_ptr() as *const libc::c_void, out.len(), 0) };
     }
 
+    /// Asks a station for its address, which teaches it ours: a Switch asks for the room's
+    /// address at a group address the access point does not pass on, so it learns it only
+    /// from the room's own request.
+    pub fn arp_probe(&mut self, ours: [u8; 4], theirs: [u8; 4], mac: [u8; 6]) {
+        let out = arp_request(self.mac, ours, mac, theirs);
+        unsafe { libc::send(self.ldn, out.as_ptr() as *const libc::c_void, out.len(), 0) };
+    }
+
     /// A station's address, written into the neighbor table so the first datagram to it need
     /// not wait for an ARP answer.
     pub fn neighbor(&self, ip: [u8; 4], mac: &[u8; 6]) {
@@ -380,6 +466,19 @@ impl Drop for Radio {
         run("ip", &["link", "set", &self.ifname, "down"]);
         let _ = set_iftype(&mut self.nl, self.idx, IFTYPE_STATION);
     }
+}
+
+/// An ARP request, sent straight to the station it asks about.
+fn arp_request(from: [u8; 6], ours: [u8; 4], to: [u8; 6], theirs: [u8; 4]) -> Vec<u8> {
+    let mut f = to.to_vec();
+    f.extend_from_slice(&from);
+    f.extend_from_slice(&[0x08, 0x06]); // ARP
+    f.extend_from_slice(&[0, 1, 0x08, 0, 6, 4, 0, 1]); // Ethernet, IPv4, a request
+    f.extend_from_slice(&from);
+    f.extend_from_slice(&ours);
+    f.extend_from_slice(&[0; 6]);
+    f.extend_from_slice(&theirs);
+    f
 }
 
 fn packet_socket(ifindex: u32, proto: u16) -> i32 {
@@ -412,7 +511,95 @@ fn packet_socket(ifindex: u32, proto: u16) -> i32 {
 }
 
 #[cfg(test)]
+mod module_tests {
+    use super::load_module;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ldnadv-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_loaded_module_is_left_alone() {
+        let dir = scratch("loaded");
+        std::fs::write(dir.join("frame"), "").unwrap();
+        // no insmod by that name: running it would fail
+        let r = load_module(
+            &dir.join("frame"),
+            &dir.join("missing.ko"),
+            "no-such-insmod",
+        );
+        assert_eq!(r, Ok(()));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_missing_module_file_is_reported() {
+        let dir = scratch("missing");
+        let r = load_module(&dir.join("frame"), &dir.join("ldnadv.ko"), "true");
+        assert!(r.unwrap_err().contains("missing"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_module_is_loaded_and_a_refusal_reported() {
+        let dir = scratch("load");
+        std::fs::write(dir.join("ldnadv.ko"), "").unwrap();
+        assert_eq!(
+            load_module(&dir.join("frame"), &dir.join("ldnadv.ko"), "true"),
+            Ok(())
+        );
+        let r = load_module(&dir.join("frame"), &dir.join("ldnadv.ko"), "false");
+        assert!(r.unwrap_err().starts_with("false "));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
 mod tests {
+    /// The advertisement goes to everyone, from the room's radio.
+    #[test]
+    fn an_advertisement_is_an_action_frame_to_everyone() {
+        let f = super::advertisement_frame([1, 2, 3, 4, 5, 6], &[0x7f, 9]);
+        assert_eq!(&f[..4], &[0xd0, 0, 0, 0], "an action frame");
+        assert_eq!(&f[4..10], &[0xff; 6]);
+        assert_eq!(&f[10..16], &[1, 2, 3, 4, 5, 6]);
+        assert_eq!(
+            &f[16..22],
+            &[1, 2, 3, 4, 5, 6],
+            "its own address as the BSSID"
+        );
+        assert_eq!(&f[24..], &[0x7f, 9]);
+    }
+
+    #[test]
+    fn an_arp_probe_asks_the_station_for_its_address_from_ours() {
+        let f = super::arp_request([1; 6], [169, 254, 9, 1], [2; 6], [169, 254, 9, 2]);
+        assert_eq!(f.len(), 42);
+        assert_eq!(&f[..6], &[2; 6], "straight to the station");
+        assert_eq!(&f[12..14], &[0x08, 0x06]);
+        assert_eq!(&f[20..22], &[0, 1], "a request");
+        assert_eq!(&f[22..32], &[1, 1, 1, 1, 1, 1, 169, 254, 9, 1], "from us");
+        assert_eq!(&f[38..42], &[169, 254, 9, 2], "asking for the station");
+    }
+
+    #[test]
+    fn the_module_takes_the_frequency_then_the_frame_under_a_broadcast_bssid() {
+        let w = super::module_write([1, 2, 3, 4, 5, 6], 6, &[0x7f, 0, 0x22, 0xaa]);
+        assert_eq!(&w[..8], "85090000", "2437 MHz, little-endian");
+        assert_eq!(&w[8..10], "d0", "an action frame");
+        assert_eq!(&w[28..40], "010203040506", "from the room's radio");
+        assert_eq!(
+            &w[40..52],
+            "ffffffffffff",
+            "a broadcast BSSID, as a Switch sends it"
+        );
+        assert_eq!(&w[56..], "7f0022aa");
+    }
+
     use super::channel_for;
 
     #[test]

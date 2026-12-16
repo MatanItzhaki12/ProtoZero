@@ -1,6 +1,7 @@
-//! An LDN room as a Switch's FireRed/LeafGreen looks for one: its advertisement (protocol 3,
-//! AES-GCM), the answer to a joiner's authentication on ethertype 0x88B7, and the room record
-//! the game reads, built from the handheld's own wireless-adapter broadcast.
+//! An LDN room as a Switch's FireRed/LeafGreen looks for one: its advertisement (LDN version
+//! 4, AES-GCM, the form FireRed on a current Switch sends), the answer to a joiner's
+//! authentication on ethertype 0x88B7, and the room record the game reads, built from the
+//! handheld's own wireless-adapter broadcast.
 //!
 //! Frame layouts after kinnay/LDN (GPL-3.0); the room record's fields after GB-Link's notes.
 
@@ -21,6 +22,13 @@ pub const ETH_P_LDN: u16 = 0x88b7;
 const AUTH_MAGIC: [u8; 6] = [0x00, 0x22, 0xaa, 0x01, 0x02, 0x00];
 const REQUEST_BYTES: usize = 868;
 const REPLY_BYTES: usize = 388;
+/// The join's header after the 6-byte magic: version, size, status, request or answer,
+/// session info, the room's random and the joiner's.
+const AUTH_HEADER: usize = 72;
+/// The first LDN version with the join's challenge.
+const LDN_VERSION: u8 = 3;
+/// A sealed join carries its AES-GCM tag between header and payload.
+const GCM_TAG: usize = 16;
 /// Mixed with the room's random for the radio's key (kinnay/LDN).
 const NETWORK_SEED: [u8; 64] = [
     0xfc, 0xb6, 0xf6, 0xad, 0xb9, 0xdf, 0xea, 0x66, 0xac, 0xa9, 0xc3, 0x26, 0x14, 0x9d, 0x2b, 0x3b,
@@ -122,6 +130,11 @@ impl Room {
         }
     }
 
+    /// The room's own address: the host's.
+    pub fn host_ip(&self) -> [u8; 4] {
+        [169, 254, self.subnet, 1]
+    }
+
     pub fn ssid(&self) -> [u8; 16] {
         self.id[16..32].try_into().expect("16 bytes")
     }
@@ -188,35 +201,48 @@ impl Room {
         out
     }
 
-    /// Answers an authentication request (an 0x88B7 payload): the reply to send back.
+    /// Answers an authentication request (an 0x88B7 payload): the reply to send back, in the
+    /// request's own form. A joiner that can seal it (header byte 5 set; system 20.0.0 and later,
+    /// and GB-Link's board) seals it with AES-GCM under a key from its random, and the answer is
+    /// sealed the same way; an older Switch sends it plain inside the encrypted radio link, and
+    /// is answered plain.
     pub fn answer(&self, frame: &[u8]) -> Result<(Vec<u8>, Joiner), String> {
-        if frame.len() < 94 || frame[..6] != AUTH_MAGIC {
+        let head = AUTH_MAGIC.len() + AUTH_HEADER;
+        if frame.len() < head || frame[..6] != AUTH_MAGIC {
             return Err(format!(
                 "not an authentication request ({} bytes)",
                 frame.len()
             ));
         }
-        let header = &frame[6..78];
-        if header[3] != 0 || header[5] != 1 {
-            return Err(format!("header type {} format {}", header[3], header[5]));
+        let header: [u8; AUTH_HEADER] = frame[6..head].try_into().expect("the header");
+        if header[3] != 0 {
+            return Err(format!("header type {}", header[3]));
+        }
+        if header[0] < LDN_VERSION {
+            return Err(format!("LDN version {}, before the challenge", header[0]));
         }
         if header[8..40] != self.little_id() || header[40..56] != self.random {
             return Err("for another room".into());
         }
+        let sealed = header[5] == 1;
+        let tag_bytes = if sealed { GCM_TAG } else { 0 };
         let size = header[1] as usize | (header[4] as usize) << 8;
-        if size != REQUEST_BYTES || frame.len() != 94 + size {
+        if size != REQUEST_BYTES || frame.len() != head + tag_bytes + size {
             return Err(format!(
-                "a {size}-byte request in a {}-byte frame",
-                frame.len()
+                "a {size}-byte request in a {}-byte frame ({})",
+                frame.len(),
+                if sealed { "sealed" } else { "plain" }
             ));
         }
         let joiner_random: [u8; 16] = header[56..72].try_into().expect("16 bytes");
         let key = self.keys.derive(&SESSION_SOURCE, &joiner_random);
-        let mut payload = frame[94..].to_vec();
-        let tag: [u8; 16] = frame[78..94].try_into().expect("16 bytes");
-        let nonce: [u8; 12] = header[..12].try_into().expect("12 bytes");
-        if !gcm_open(&key, &nonce, header, &mut payload, &tag) {
-            return Err("the request does not decrypt".into());
+        let mut payload = frame[head + tag_bytes..].to_vec();
+        if sealed {
+            let tag: [u8; GCM_TAG] = frame[head..head + GCM_TAG].try_into().expect("the tag");
+            let nonce: [u8; 12] = header[..12].try_into().expect("12 bytes");
+            if !gcm_open(&key, &nonce, &header, &mut payload, &tag) {
+                return Err("the request does not decrypt".into());
+            }
         }
         let name = String::from_utf8_lossy(&payload[..32])
             .trim_end_matches('\0')
@@ -238,20 +264,21 @@ impl Room {
         block[80..96].copy_from_slice(&body[32..48]);
         let digest = challenge_mac(&block[48..]);
         block[4..36].copy_from_slice(&digest);
-        let mut h = [0u8; 72];
+        let mut h = [0u8; AUTH_HEADER];
         h[0] = header[0];
         h[1] = (REPLY_BYTES & 0xff) as u8;
         h[3] = 1;
         h[4] = (REPLY_BYTES >> 8) as u8;
-        h[5] = 1;
+        h[5] = header[5];
         h[8..40].copy_from_slice(&self.little_id());
         h[40..56].copy_from_slice(&self.random);
         h[56..72].copy_from_slice(&joiner_random);
-        let nonce: [u8; 12] = h[..12].try_into().expect("12 bytes");
-        let t = gcm_seal(&key, &nonce, &h, &mut reply);
         let mut out = AUTH_MAGIC.to_vec();
         out.extend_from_slice(&h);
-        out.extend_from_slice(&t);
+        if sealed {
+            let nonce: [u8; 12] = h[..12].try_into().expect("12 bytes");
+            out.extend_from_slice(&gcm_seal(&key, &nonce, &h, &mut reply));
+        }
         out.extend_from_slice(&reply);
         Ok((out, Joiner { name, version }))
     }
@@ -392,10 +419,96 @@ mod tests {
         assert!(body.ends_with(&[9; 10]), "the application data closes it");
     }
 
+    /// A plain version-3 request: the joiner's name and version, and its challenge signed and
+    /// carrying the room's token.
+    fn request(room: &Room, token: u64) -> Vec<u8> {
+        let mut payload = vec![0u8; REQUEST_BYTES];
+        payload[..4].copy_from_slice(b"Koto");
+        payload[32..34].copy_from_slice(&GAME_VERSION.to_be_bytes());
+        payload[148 + 8..148 + 16].copy_from_slice(&token.to_le_bytes());
+        payload[148 + 16..148 + 24].copy_from_slice(&[0x31; 8]); // the joiner's nonce
+        let mac = challenge_mac(&payload[148..]);
+        payload[104..136].copy_from_slice(&mac);
+        let mut h = [0u8; AUTH_HEADER];
+        h[0] = LDN_VERSION;
+        h[1] = (REQUEST_BYTES & 0xff) as u8;
+        h[4] = (REQUEST_BYTES >> 8) as u8;
+        h[8..40].copy_from_slice(&room.little_id());
+        h[40..56].copy_from_slice(&[6; 16]);
+        h[56..72].copy_from_slice(&[8; 16]);
+        let mut frame = AUTH_MAGIC.to_vec();
+        frame.extend_from_slice(&h);
+        frame.extend_from_slice(&payload);
+        frame
+    }
+
+    /// A joiner's plain request is answered in kind: an answer, signed, echoing its nonce; one
+    /// carrying another room's token is turned away.
+    #[test]
+    fn a_version_3_join_is_answered_in_plain() {
+        let room = Room::new(test_keys(), &seed(), 6, [1; 6], b"RED", Vec::new());
+        let (out, joiner) = room.answer(&request(&room, 0x1122_3344_5566_7788)).unwrap();
+        assert_eq!(joiner.name, "Koto");
+        assert_eq!(joiner.version, GAME_VERSION);
+        assert_eq!(out.len(), 6 + AUTH_HEADER + REPLY_BYTES);
+        let h = &out[6..78];
+        assert_eq!(
+            (h[0], h[3]),
+            (LDN_VERSION, 1),
+            "an answer, in the joiner's version"
+        );
+        assert_eq!(h[1] as usize | (h[4] as usize) << 8, REPLY_BYTES);
+        assert_eq!(&h[56..72], &[8; 16], "the joiner's random back");
+        let block = &out[78 + 132..];
+        assert_eq!(&block[56..64], &[0x31; 8], "its nonce back");
+        assert_eq!(&block[4..36], &challenge_mac(&block[48..]));
+        assert!(
+            room.answer(&request(&room, 1)).is_err(),
+            "another room's token"
+        );
+    }
+
+    /// A sealed request, as a system 20.0.0 Switch or GB-Link's board sends it even to a
+    /// version-3 room, is opened with the key from the joiner's random and answered sealed.
+    #[test]
+    fn a_sealed_join_is_answered_sealed() {
+        let room = Room::new(test_keys(), &seed(), 6, [1; 6], b"RED", Vec::new());
+        let plain = request(&room, 0x1122_3344_5566_7788);
+        let mut h: [u8; AUTH_HEADER] = plain[6..78].try_into().unwrap();
+        h[5] = 1;
+        let key = test_keys().derive(&SESSION_SOURCE, &[8; 16]);
+        let mut payload = plain[78..].to_vec();
+        let tag = gcm_seal(&key, &h[..12].try_into().unwrap(), &h, &mut payload);
+        let mut frame = AUTH_MAGIC.to_vec();
+        frame.extend_from_slice(&h);
+        frame.extend_from_slice(&tag);
+        frame.extend_from_slice(&payload);
+
+        let (out, joiner) = room.answer(&frame).unwrap();
+        assert_eq!(joiner.name, "Koto");
+        assert_eq!(out.len(), 6 + AUTH_HEADER + GCM_TAG + REPLY_BYTES);
+        let rh: [u8; AUTH_HEADER] = out[6..78].try_into().unwrap();
+        assert_eq!((rh[3], rh[5]), (1, 1), "an answer, sealed");
+        let mut reply = out[78 + GCM_TAG..].to_vec();
+        let rtag: [u8; GCM_TAG] = out[78..78 + GCM_TAG].try_into().unwrap();
+        assert!(gcm_open(
+            &key,
+            &rh[..12].try_into().unwrap(),
+            &rh,
+            &mut reply,
+            &rtag
+        ));
+        assert_eq!(&reply[132 + 56..132 + 64], &[0x31; 8], "its nonce back");
+
+        frame[100] ^= 1;
+        assert!(room.answer(&frame).is_err(), "a tampered request");
+    }
+
     #[test]
     fn joiners_get_the_next_free_place() {
         let mut room = Room::new(test_keys(), &seed(), 6, [1; 6], b"RED", Vec::new());
         assert_eq!(room.add([2; 6], "A").unwrap().ip, [169, 254, 42, 2]);
+        assert_eq!(room.host_ip(), [169, 254, 42, 1]);
         assert!(room.add([2; 6], "A").is_none(), "the same radio twice");
         room.remove([2; 6]);
         assert_eq!(

@@ -598,6 +598,8 @@ tasks:
           cp "vendor/${lib}_libretro.so" {{.OUT}}/System/
         done
       - cp -r licenses {{.OUT}}/System/licenses
+      # System/ldnadv.ko, Switch Local's advertisement module, is GPL: its source goes with it
+      - tar -czf {{.OUT}}/System/licenses/ldnadv-src.tar.gz -C crates/omega-switch kmod
       # PPSSPP reads its fonts and the rest from the system folder's PPSSPP/, and its source,
       # the release's own tarball, ships beside it
       - cp -R vendor/PPSSPP {{.OUT}}/System/PPSSPP

@@ -459,9 +459,18 @@ Nintendo Switch nearby, through the game's wireless adapter.
   Wi-Fi's channel when it is one of those, otherwise 6. The handheld has one radio, so home Wi-Fi
   on any other channel, a 5 GHz network above all, is **paused while the room is open** (home
   Wi-Fi left on beside it pulls the radio away, and the Switch's join times out) and comes back
-  once the link ends. On a 2.4 GHz network on 1, 6 or 11 home Wi-Fi stays connected. The log
-  line `switch: room … open on channel …` says which it was, and `switch: room closed` when it
+  once the link ends. Nothing turns it back on before then, Save Backup's tries to join
+  included, as a scan would take the radio off the room's channel and stall the link; if
+  Proto-Zero stops without closing the room, the next start of home Wi-Fi brings it back. On a
+  2.4 GHz network on 1, 6 or 11 home Wi-Fi stays connected. The log line
+  `switch: room … open on channel …` says which it was, and `switch: room closed` when it
   closes.
+- A Switch only sees a room whose adverts go out to every BSSID, which the handheld's kernel
+  does not let an access point send. `System/ldnadv.ko`, a small kernel module built from
+  `crates/omega-switch/kmod/` for the handheld's own kernel (its source ships in
+  `System/licenses/ldnadv-src.tar.gz`), sends them, and is loaded when WITH › Switch starts.
+  If it cannot load, the log says `switch: advertisement module: …` and the Switch finds no
+  room.
 - For a report on a link that stalls: an empty `Config/switch-trace` file on the card (or
   `OMEGA_SWITCH_TRACE=1`) makes the room log, once a second, the adapter packets each way by
   kind, the datagrams each way and each Switch's stream (`switch: trace …` in the log). Delete

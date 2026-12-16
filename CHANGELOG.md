@@ -46,6 +46,26 @@
   does: sent every one, its wireless adapter's queue overflowed and it dropped the link as the
   players walked into the Trade Center. The trace also counts the game's repeated frames and
   shows the latest frame each way.
+  A Switch that joined the room now finds the handheld: it waits to learn the handheld's
+  address before it says a word, and its own question never reaches it, so the handheld asks
+  the Switch's address for the first 12 s, once a second. The game's accept goes out under the
+  device id its broadcast named, as the Switch's game expects, so the two games connect.
+  A Switch never sends a lost frame again: its frames held behind the gap now go on to the
+  game after 300 ms, or at once when 32 are held, instead of waiting for good.
+  Trades finish on both sides. After a trade the Switch release runs one save round more than
+  a cartridge, which the handheld's game never answered, so the Switch waited at
+  "Communication standby" for good: the round is now answered for it, and the later rounds'
+  numbers mapped between the two. The game's request for the Switch's party after the trade,
+  which reached the Switch mid-round and came back as Bad EGGs, waits until the round is
+  answered, and a request the Switch was too busy to take is asked again.
+  A Switch now sees the room: it takes only adverts sent to every BSSID, which the handheld's
+  kernel lets no access point send, so `System/ldnadv.ko`, a small kernel module of
+  Proto-Zero's own (source in `crates/omega-switch/kmod/`, and with the release under
+  `System/licenses/`), sends them and loads when WITH › Switch starts.
+  A link no longer stalls after some minutes when home Wi-Fi is paused for the room: Save
+  Backup's tries to rejoin home Wi-Fi every 30 s started it again, and its scans took the one
+  radio off the room's channel. A paused home Wi-Fi now stays off until the room closes, or
+  until Proto-Zero stops, if it stops without closing it.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying

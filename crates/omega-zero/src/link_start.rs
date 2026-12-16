@@ -403,6 +403,11 @@ impl LinkStarter {
             // The second interface is there once the radio is warm.
             #[cfg(feature = "device")]
             let _ = link_radio::warm();
+            // a Switch sees the room only through the card's ldnadv module
+            #[cfg(feature = "device")]
+            if let Some(Err(e)) = bios.parent().map(omega_switch::load_advertiser) {
+                crate::log!("switch: advertisement module: {e}");
+            }
             // the card's root, BIOS/'s parent, has System/wifi.sh to pause home Wi-Fi with
             #[cfg(feature = "device")]
             let home_wifi: Option<omega_switch::HomeWifi> =

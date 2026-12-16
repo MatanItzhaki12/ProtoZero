@@ -14,12 +14,14 @@ pub mod pia;
 #[cfg(target_os = "linux")]
 mod radio;
 pub mod session;
+pub mod shim;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 pub use keys::{Keys, KeysError};
+pub use radio::load_advertiser;
 
 /// Where the room's notes go.
 pub type Log = Box<dyn Fn(&str) + Send>;
@@ -190,6 +192,11 @@ fn serve(
     const ADVERTISE_MS: u64 = 100;
     /// Who is associated: often enough to see a Switch leave.
     const POLL_MS: u64 = 500;
+    /// A joined Switch is asked for its address from this long after its join, once a second
+    /// for a while in case a request is lost: until it has the room's address it sends nothing.
+    const PROBE_AFTER_MS: u64 = 200;
+    const PROBE_EVERY_MS: u64 = 1000;
+    const PROBE_FOR_MS: u64 = 12_000;
     // Fields drop in order: the access point goes down before home Wi-Fi comes back.
     struct Up<'a> {
         // first to go: no advertisement once the access point is down
@@ -199,6 +206,9 @@ fn serve(
         host: Host,
         nonce: u32,
         advert: Vec<u8>,
+        /// Stations still being asked for their address, and until when.
+        probing: Vec<(ldn::Member, u64)>,
+        next_probe: u64,
         _home: Option<HomePaused<'a>>,
         log: &'a Log,
     }
@@ -227,7 +237,8 @@ fn serve(
         if n.is_empty() {
             n = "GBA".into();
         }
-        let rec = record_of_beacon(beacon, 0x7c21, b.has_client());
+        // the leader's device id, under which a Switch's accept comes
+        let rec = record_of_beacon(beacon, b.leader_id()?, b.has_client());
         let app = app_data(&n, &rec, players as u8);
         Some((n, app))
     }
@@ -322,6 +333,8 @@ fn serve(
                     host,
                     nonce,
                     advert,
+                    probing: Vec::new(),
+                    next_probe: 0,
                     _home: paused,
                     log,
                 });
@@ -366,6 +379,8 @@ fn serve(
                         u.radio.send_ldn(src, &reply);
                         if let Some(m) = u.room.add(src, &joiner.name) {
                             u.radio.neighbor(m.ip, &m.mac);
+                            u.probing.push((m.clone(), now + PROBE_FOR_MS));
+                            u.next_probe = now + PROBE_AFTER_MS;
                             u.host.add_station(m.ip, m.mac, now, random());
                             log(&format!("switch: {} joined the room", joiner.name));
                             if let Ok(mut p) = shared.peer.lock() {
@@ -375,6 +390,14 @@ fn serve(
                         }
                     }
                     Err(e) => log(&format!("switch: a join refused: {e}")),
+                }
+            }
+            if !u.probing.is_empty() && now >= u.next_probe {
+                u.next_probe = now + PROBE_EVERY_MS;
+                u.probing.retain(|(_, until)| now < *until);
+                let ours = u.room.host_ip();
+                for (m, _) in &u.probing {
+                    u.radio.arp_probe(ours, m.ip, m.mac);
                 }
             }
             while let Ok((n, from)) = u.radio.udp.recv_from(&mut buf) {
@@ -390,7 +413,7 @@ fn serve(
                         log(&format!("switch: {n}"));
                     }
                 }
-                bridge.from_session(events);
+                bridge.from_session(events, Some(&mut u.host), now);
             }
             for _ in 0..ticks.due(started.elapsed()) {
                 trace.ticks += 1;
@@ -399,7 +422,10 @@ fn serve(
                 send(&u.radio, out);
             }
         }
-        bridge.tick(now);
+        bridge.tick(now, up.as_mut().map(|u| &mut u.host));
+        for n in bridge.take_notes() {
+            log(&format!("switch: {n}"));
+        }
         if tracing && now >= next_trace {
             next_trace = now + 1000;
             let stations = up.as_ref().map(|u| u.host.trace()).unwrap_or_default();
@@ -441,6 +467,33 @@ struct Trace {
     last_host: Vec<u8>,
     /// The latest frame of a station's given to the game, kept across seconds.
     last_client: Vec<u8>,
+    /// The second's distinct frames that carry something, each way, a few at most: a command
+    /// sent once a second, such as a round of standby, shows here though it is never the latest.
+    host_busy: Vec<String>,
+    client_busy: Vec<String>,
+}
+
+/// Distinct busy frames kept a second, each way.
+const BUSY_KEPT: usize = 6;
+
+/// `p`'s frame as hex, past the packet's 12-byte head, up to 16 bytes.
+fn frame_hex(p: &[u8]) -> String {
+    let mut h = String::new();
+    for b in p.iter().skip(12).take(16) {
+        let _ = std::fmt::Write::write_fmt(&mut h, format_args!("{b:02x}"));
+    }
+    h
+}
+
+/// Keeps `p`'s frame in `kept` if anything past its `head` bytes is set and it is new.
+fn keep_busy(kept: &mut Vec<String>, p: &[u8], head: usize) {
+    if p.iter().skip(12 + head).all(|&b| b == 0) || kept.len() >= BUSY_KEPT {
+        return;
+    }
+    let h = frame_hex(p);
+    if !kept.contains(&h) {
+        kept.push(h);
+    }
 }
 
 /// The room's clock: a tick every GBA frame (59.73 Hz), counted from the room's start, so a
@@ -490,6 +543,7 @@ impl Trace {
                     self.host_repeats += 1;
                 }
                 self.last_host = p.to_vec();
+                keep_busy(&mut self.host_busy, p, 4);
             }
         }
     }
@@ -499,6 +553,7 @@ impl Trace {
             self.core_out[k] += 1;
             if k == bridge::CLIENT_SEND as usize {
                 self.last_client = p.to_vec();
+                keep_busy(&mut self.client_busy, p, 2);
             }
         }
     }
@@ -510,20 +565,15 @@ impl Trace {
         let mut t = std::mem::take(self);
         self.last_host = std::mem::take(&mut t.last_host);
         self.last_client = std::mem::take(&mut t.last_client);
-        let hex = |p: &[u8]| {
-            let mut h = String::new();
-            for b in p.iter().skip(12).take(16) {
-                let _ = std::fmt::Write::write_fmt(&mut h, format_args!("{b:02x}"));
-            }
-            h
-        };
-        let latest = hex(&self.last_host);
-        let client = hex(&self.last_client);
+        let latest = frame_hex(&self.last_host);
+        let client = frame_hex(&self.last_client);
         format!(
-            "game sent {:?} ({} repeats, latest {latest}) got {:?} (latest {client}) datagrams in {} out {} ticks {} slowest advert {} ms stations {} ms",
+            "game sent {:?} ({} repeats, latest {latest}, busy {:?}) got {:?} (latest {client}, busy {:?}) datagrams in {} out {} ticks {} slowest advert {} ms stations {} ms",
             t.core_in,
             t.host_repeats,
+            t.host_busy,
             t.core_out,
+            t.client_busy,
             t.datagrams_in,
             t.datagrams_out,
             t.ticks,
@@ -651,13 +701,40 @@ mod trace_tests {
         t.core_in(&frame(1));
         t.core_in(&frame(1));
         t.core_in(&frame(2));
-        assert!(t.take().contains("(1 repeats, latest 020000)"));
+        assert!(t.take().contains("(1 repeats, latest 020000, busy [])"));
         t.core_in(&frame(2));
-        assert!(t.take().contains("(1 repeats, latest 020000)"));
+        assert!(t.take().contains("(1 repeats, latest 020000, busy [])"));
         let mut client = bridge::MAGIC.to_vec();
         client.extend_from_slice(&bridge::CLIENT_SEND.to_be_bytes());
         client.extend_from_slice(&[0, 0, 0, 3, 0x21, 0x2f, 0x00]);
         t.core_out(&client);
-        assert!(t.take().contains("(latest 212f00)"), "the child's frame to the game");
+        assert!(
+            t.take().contains("(latest 212f00, busy [])"),
+            "the child's frame to the game"
+        );
+    }
+
+    /// Frames with nothing past their head are idle and left out of the busy ones; the rest
+    /// show once each, a few a second at most.
+    #[test]
+    fn a_trace_lists_the_seconds_busy_frames() {
+        let host = |b: &[u8]| {
+            let mut p = bridge::MAGIC.to_vec();
+            p.extend_from_slice(&bridge::HOST_SEND.to_be_bytes());
+            p.extend_from_slice(&[0, 0, 0, b.len() as u8]);
+            p.extend_from_slice(b);
+            p
+        };
+        let mut t = Trace::default();
+        t.core_in(&host(&[0x46, 0, 5, 0, 0, 0]));
+        t.core_in(&host(&[0x46, 0, 5, 0, 0, 0x66]));
+        t.core_in(&host(&[0x46, 0, 5, 0, 0, 0x66]));
+        let line = t.take();
+        assert!(line.contains("busy [\"460005000066\"]"), "{line}");
+        for n in 0..10u8 {
+            t.core_in(&host(&[0x46, 0, 5, 0, n + 1, 0]));
+        }
+        let line = t.take();
+        assert_eq!(line.matches("4600050").count(), BUSY_KEPT + 1, "{line}");
     }
 }

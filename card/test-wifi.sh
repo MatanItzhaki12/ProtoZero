@@ -147,6 +147,20 @@ kill -0 "$dhcp" 2>/dev/null && fail "pause left the lease client running"
 kill -0 "$events" 2>/dev/null && fail "pause left the hook listening"
 [ -e "$TMP/ctrl/wlan0" ] && fail "pause left the supplicant running"
 grep -q 'addr flush dev wlan0' "$TMP/ip.log" || fail "pause left the address on wlan0"
+: > "$TMP/wpa_supplicant.log"
+run up && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "up while paused exited $rc"
+[ -s "$TMP/wpa_supplicant.log" ] && fail "up while paused took the radio from the room"
+[ -e "$TMP/ctrl/wlan0" ] && fail "up while paused started the supplicant"
+sleep 30 & pauser=$!
+AGS_PAUSER=$pauser run pause
+run up >/dev/null
+[ -s "$TMP/wpa_supplicant.log" ] && fail "up while its pauser runs took the radio from the room"
+kill "$pauser"; wait "$pauser" 2>/dev/null || true
+run up >/dev/null
+[ -s "$TMP/wpa_supplicant.log" ] || fail "a pause whose pauser is gone kept Wi-Fi off"
+[ -f "$TMP/run/omega-wifi.paused" ] && fail "a stale pause mark was kept"
+run pause
 run resume
 [ -e "$TMP/ctrl/wlan0" ] || fail "resume did not bring Wi-Fi back"
 run down

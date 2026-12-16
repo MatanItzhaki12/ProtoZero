@@ -192,6 +192,8 @@ jobs:
           test -f "$out/System/wifi.sh"
           test -f "$out/System/bluetooth.sh"
           test -f "$out/System/card_repair.sh"
+          test -f "$out/System/ldnadv.ko"
+          test -f "$out/System/licenses/ldnadv-src.tar.gz"
           gpsp_src_sha="$(cat vendor/gpsp-src.sha)"
           test -f "$out/System/licenses/gpsp-${gpsp_src_sha}.tar.gz"
           test -f "$out/System/licenses/gpsp-${gpsp_src_sha}.meta"

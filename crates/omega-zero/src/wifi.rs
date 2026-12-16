@@ -367,6 +367,8 @@ fn script(root: &std::path::Path, args: &[&str]) -> std::process::Command {
 pub fn pause_home(root: &Path, pause: bool) {
     let verb = if pause { "pause" } else { "resume" };
     let _ = script(root, &[verb])
+        // the pause holds only while this process runs: gone without resuming, it lapses
+        .env("AGS_PAUSER", std::process::id().to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
