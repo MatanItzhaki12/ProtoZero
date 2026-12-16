@@ -393,10 +393,20 @@ impl LinkStarter {
             // The second interface is there once the radio is warm.
             #[cfg(feature = "device")]
             let _ = link_radio::warm();
+            // the card's root, BIOS/'s parent, has System/wifi.sh to pause home Wi-Fi with
+            #[cfg(feature = "device")]
+            let home_wifi: Option<omega_switch::HomeWifi> =
+                bios.parent().map(std::path::Path::to_path_buf).map(|root| {
+                    Box::new(move |pause| crate::wifi::pause_home(&root, pause))
+                        as omega_switch::HomeWifi
+                });
+            #[cfg(not(feature = "device"))]
+            let home_wifi = None;
             let config = omega_switch::Config {
                 keys,
                 room_if: "wlan1".into(),
                 home_if: "wlan0".into(),
+                home_wifi,
             };
             let link =
                 omega_switch::SwitchLink::start(config, Box::new(|line| crate::log!("{line}")));

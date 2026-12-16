@@ -28,8 +28,9 @@
   With Switch picked, the link screen shows a Switch in the wireless adapter's place: a screen
   between two grey controllers, hanging and dropping as the adapter does, its radio arcs either
   side.
-  README-FORK's Switch Local section has the steps; the log names home Wi-Fi's channel, 5 GHz
-  included, and says when the room cannot share it.
+  Home Wi-Fi on a channel the room cannot share, any 5 GHz one, pauses while the room is open
+  and comes back when it closes: left on, it pulled the one radio away and a Switch's join timed
+  out. README-FORK's Switch Local section has the steps.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying

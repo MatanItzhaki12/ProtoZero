@@ -357,6 +357,19 @@ fn script(root: &std::path::Path, args: &[&str]) -> std::process::Command {
     cmd
 }
 
+/// Pauses home Wi-Fi (`wifi.sh pause`) or brings it back (`wifi.sh resume`, which turns it on
+/// again only where it was on): a Switch Local room needs the radio's one channel to itself.
+#[cfg(feature = "device")]
+pub fn pause_home(root: &Path, pause: bool) {
+    let verb = if pause { "pause" } else { "resume" };
+    let _ = script(root, &[verb])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    crate::log!("switch: home Wi-Fi {verb}d");
+}
+
 #[cfg(feature = "device")]
 fn output(root: &Path, args: &[&str]) -> Option<String> {
     let out = script(root, args)

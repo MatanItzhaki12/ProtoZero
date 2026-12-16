@@ -24,12 +24,36 @@ pub use keys::{Keys, KeysError};
 /// Where the room's notes go.
 pub type Log = Box<dyn Fn(&str) + Send>;
 
+/// Pauses home Wi-Fi (`true`) or brings it back (`false`).
+pub type HomeWifi = Box<dyn Fn(bool) + Send>;
+
 pub struct Config {
     pub keys: Keys,
     /// The interface the room is hosted from.
     pub room_if: String,
     /// The interface home Wi-Fi uses: the room goes on its channel, the radio having one.
     pub home_if: String,
+    /// Pauses home Wi-Fi while a room is open, when it is on a channel the room cannot share.
+    pub home_wifi: Option<HomeWifi>,
+}
+
+/// The channels a Switch looks for rooms on.
+pub const CHANNELS: [u8; 3] = [1, 6, 11];
+
+/// Whether home Wi-Fi, on channel `home`, must pause while a room is open: the handheld has one
+/// radio, and a Switch looks for rooms only on 1, 6 and 11, so home Wi-Fi on any other channel
+/// (any 5 GHz one) would pull the radio off the room's and its joins would time out.
+pub fn pauses_home(home: Option<u8>) -> bool {
+    matches!(home, Some(c) if !CHANNELS.contains(&c))
+}
+
+/// Home Wi-Fi paused for a room: brought back when the room closes.
+struct HomePaused<'a>(&'a HomeWifi);
+
+impl Drop for HomePaused<'_> {
+    fn drop(&mut self) {
+        (self.0)(false);
+    }
 }
 
 #[derive(Default)]
@@ -151,15 +175,21 @@ fn serve(
     const ADVERTISE_MS: u64 = 100;
     const POLL_MS: u64 = 100;
     const TICK_MS: u64 = 16;
-    /// The channels a Switch looks for rooms on.
-    const CHANNELS: [u8; 3] = [1, 6, 11];
-
-    struct Up {
+    // Fields drop in order: the access point goes down before home Wi-Fi comes back.
+    struct Up<'a> {
         room: Room,
         radio: Radio,
         host: Host,
         nonce: u32,
         advert: Vec<u8>,
+        _home: Option<HomePaused<'a>>,
+        log: &'a Log,
+    }
+
+    impl Drop for Up<'_> {
+        fn drop(&mut self) {
+            (self.log)("switch: room closed");
+        }
     }
 
     let started = Instant::now();
@@ -224,6 +254,15 @@ fn serve(
                     name.as_bytes(),
                     app.clone(),
                 );
+                // home Wi-Fi off the room's channel pauses first, or the radio hops between them
+                let paused = config
+                    .home_wifi
+                    .as_ref()
+                    .filter(|_| pauses_home(home))
+                    .map(|h| {
+                        h(true);
+                        HomePaused(h)
+                    });
                 let radio = match Radio::up(&config.room_if, &room) {
                     Ok(r) => r,
                     Err(e) => return log(&format!("switch: {e}")),
@@ -243,7 +282,7 @@ fn serve(
                 let advert = room.advertisement(nonce.to_be_bytes());
                 log(&format!(
                     "switch: room \"{name}\" open on channel {channel} ({})",
-                    home_note(home, channel)
+                    home_note(home, channel, paused.is_some())
                 ));
                 shared.open.store(true, Ordering::Release);
                 up = Some(Up {
@@ -252,6 +291,8 @@ fn serve(
                     host,
                     nonce,
                     advert,
+                    _home: paused,
+                    log,
                 });
             }
         }
@@ -338,26 +379,60 @@ fn serve(
 }
 
 /// What the room's log line says about home Wi-Fi: the handheld has one radio, so a home network
-/// on another channel (any 5 GHz one) leaves it hopping between the two.
-fn home_note(home: Option<u8>, channel: u8) -> String {
+/// on another channel (any 5 GHz one) is paused while the room is open, or, with no way to pause
+/// it, leaves the radio hopping between the two.
+fn home_note(home: Option<u8>, channel: u8, paused: bool) -> String {
     match home {
         None => "home Wi-Fi not connected".into(),
         Some(c) if c == channel => format!("home Wi-Fi shares channel {c}"),
+        Some(c) if paused => format!("home Wi-Fi on channel {c}, paused while the room is open"),
         Some(c) => format!("home Wi-Fi on channel {c}, which the room cannot share"),
     }
 }
 
 #[cfg(test)]
 mod home_tests {
-    use super::home_note;
+    use super::{home_note, pauses_home, HomePaused, HomeWifi};
+    use std::sync::{Arc, Mutex};
+
+    /// Whatever ends the room, a closed link or a radio that would not start, brings paused home
+    /// Wi-Fi back, once.
+    #[test]
+    fn a_room_closing_brings_paused_home_wi_fi_back() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let seen = calls.clone();
+        let hook: HomeWifi = Box::new(move |pause| seen.lock().unwrap().push(pause));
+        hook(true);
+        let paused = HomePaused(&hook);
+        assert_eq!(*calls.lock().unwrap(), [true]);
+        drop(paused);
+        assert_eq!(*calls.lock().unwrap(), [true, false]);
+    }
 
     #[test]
     fn the_room_log_says_whether_home_wi_fi_shares_its_channel() {
-        assert_eq!(home_note(None, 6), "home Wi-Fi not connected");
-        assert_eq!(home_note(Some(6), 6), "home Wi-Fi shares channel 6");
+        assert_eq!(home_note(None, 6, false), "home Wi-Fi not connected");
+        assert_eq!(home_note(Some(6), 6, false), "home Wi-Fi shares channel 6");
         assert_eq!(
-            home_note(Some(36), 6),
+            home_note(Some(36), 6, true),
+            "home Wi-Fi on channel 36, paused while the room is open"
+        );
+        assert_eq!(
+            home_note(Some(36), 6, false),
             "home Wi-Fi on channel 36, which the room cannot share"
         );
+    }
+
+    /// The room goes on home Wi-Fi's channel when a Switch looks there (1, 6, 11); any other,
+    /// 5 GHz ones above all, cannot share the one radio with it, so home Wi-Fi pauses.
+    #[test]
+    fn home_wi_fi_pauses_only_off_the_channels_a_switch_looks_on() {
+        for c in [1, 6, 11] {
+            assert!(!pauses_home(Some(c)), "{c}");
+        }
+        for c in [2, 3, 13, 36, 149] {
+            assert!(pauses_home(Some(c)), "{c}");
+        }
+        assert!(!pauses_home(None), "nothing to pause with home Wi-Fi off");
     }
 }

@@ -456,11 +456,12 @@ Nintendo Switch nearby, through the game's wireless adapter.
 - The handheld always leads. Its Wi-Fi driver does not pass a Switch's room adverts on, so it
   cannot join a Switch's room; the Switch joins its room instead.
 - The room is hosted on the handheld's second Wi-Fi interface, on channel 1, 6 or 11: home
-  Wi-Fi's channel when it is one of those, otherwise 6. The handheld has one radio, so with home
-  Wi-Fi on any other channel, such as a 5 GHz network, it hops between the two and the Switch's
-  join can time out. The log line `switch: room … open on channel …` says which it is.
-- While the room is open home Wi-Fi cannot join a network on another channel; it comes back once
-  the link ends.
+  Wi-Fi's channel when it is one of those, otherwise 6. The handheld has one radio, so home Wi-Fi
+  on any other channel, a 5 GHz network above all, is **paused while the room is open** (home
+  Wi-Fi left on beside it pulls the radio away, and the Switch's join times out) and comes back
+  once the link ends. On a 2.4 GHz network on 1, 6 or 11 home Wi-Fi stays connected. The log
+  line `switch: room … open on channel …` says which it was, and `switch: room closed` when it
+  closes.
 - Ruby and Sapphire have no wireless adapter, so they have no Switch to pick.
 
 ## Saves and Save Backup
