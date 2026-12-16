@@ -240,6 +240,7 @@ fn status(hostname: &str) -> Status {
         hostname: hostname.into(),
         ntp: true,
         ntp_synced: true,
+        key_mgmt: None,
     }
 }
 

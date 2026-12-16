@@ -114,11 +114,20 @@ impl App {
             OptionRow::SetupTime => "WAITING".to_string(),
             OptionRow::SetupSignIn if self.cheevos.signing_in => "SIGNING IN".to_string(),
             OptionRow::SetupSignIn | OptionRow::SetupSkip | OptionRow::SetupDone => String::new(),
+            OptionRow::SetupPhone
+            | OptionRow::SetupHandheld
+            | OptionRow::SetupArrived
+            | OptionRow::SetupSending
+            | OptionRow::SetupWebDone
+            | OptionRow::SetupScraperSignIn => self.setup_text(row),
         }
     }
 
     /// A row's name: its own, or a NAS's, a folder's or a friend's.
     pub fn option_label(&self, row: OptionRow) -> String {
+        if row == OptionRow::SetupSending {
+            return self.setup_label();
+        }
         self.backup_label(row)
             .or_else(|| self.saves_label(row))
             .unwrap_or_else(|| self.friends_label(row))
@@ -268,6 +277,12 @@ impl App {
             | OptionRow::SetupSignIn
             | OptionRow::SetupSkip
             | OptionRow::SetupDone
+            | OptionRow::SetupPhone
+            | OptionRow::SetupHandheld
+            | OptionRow::SetupArrived
+            | OptionRow::SetupSending
+            | OptionRow::SetupWebDone
+            | OptionRow::SetupScraperSignIn
             | OptionRow::FriendsOpen
             | OptionRow::HintKey
             | OptionRow::HintModel

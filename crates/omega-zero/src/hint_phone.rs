@@ -5,39 +5,26 @@
 //!
 //! The page is at a path no one could guess, on a port the system picks, and answers only while
 //! the QR code is up (or for [`OPEN_FOR`] at most): leaving the page stops it. [`PhonePage::serve`]
-//! serves any such page; Settings' API key page (hint_key_page.rs) is one too.
+//! serves any such page through the handheld's web server (web_server.rs); Settings' API key
+//! page (hint_key_page.rs) is one too.
 
 use std::fmt::Write as _;
-use std::io::{self, Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::io;
+use std::net::IpAddr;
+use std::sync::Mutex;
+use std::time::Duration;
 
 use crate::hint::{Chat, Hint};
+use crate::web_server::{Config, Method, WebServer};
+
+pub use crate::web_server::{lan_address, Reply};
 
 /// How long the page answers at most, should the menu be left open.
 pub const OPEN_FOR: Duration = Duration::from_secs(15 * 60);
 
-/// How often the server looks for a phone, and for being told to stop.
-const POLL: Duration = Duration::from_millis(50);
-
-/// The handheld's address on the network it is joined to: none without one. Nothing is sent:
-/// a UDP socket only asks the system which of its addresses leads out.
-pub fn lan_address() -> Option<IpAddr> {
-    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("1.1.1.1:53").ok()?;
-    let ip = socket.local_addr().ok()?.ip();
-    match ip {
-        IpAddr::V4(v4) if v4.is_private() || v4.is_link_local() => Some(ip),
-        _ => None,
-    }
-}
-
 /// A page while it is served; dropping it stops the server.
 pub struct PhonePage {
-    url: String,
-    stop: Arc<AtomicBool>,
+    server: WebServer,
 }
 
 /// A request to a page, its path from the page's own address (`/` for the page itself).
@@ -48,41 +35,13 @@ pub struct Request {
     pub body: Vec<u8>,
 }
 
-/// What a page answers.
-pub struct Reply {
-    pub status: &'static str,
-    pub kind: &'static str,
-    pub body: Vec<u8>,
-}
-
-impl Reply {
-    pub fn html(body: String) -> Reply {
-        Reply {
-            status: "200 OK",
-            kind: "text/html; charset=utf-8",
-            body: body.into_bytes(),
-        }
-    }
-
-    pub fn png(body: Vec<u8>) -> Reply {
-        Reply {
-            status: "200 OK",
-            kind: "image/png",
-            body,
-        }
-    }
-
-    pub fn missing() -> Reply {
-        Reply {
-            status: "404 Not Found",
-            kind: "text/plain",
-            body: b"Not here".to_vec(),
-        }
-    }
-}
-
 /// The most a phone may send: a form's key and model, with room to spare.
-const BODY_MAX: usize = 4096;
+const BODY_MAX: u64 = 4096;
+
+/// The letters of a page's path: short enough to type off the screen, and one of some 28
+/// million. A page is served for minutes and on the home Wi-Fi only, wrong guesses are slowed,
+/// so not to be guessed in that time.
+const TOKEN_LEN: usize = 5;
 
 impl PhonePage {
     /// Serves Ask on Phone's page for `hint` at `ip`. `picture` gives the screenshot as a PNG,
@@ -104,199 +63,66 @@ impl PhonePage {
     }
 
     /// Serves a page at `ip`, on a thread named `thread`, at a path no one could guess: `setup`
-    /// runs on that thread first and gives what answers each request there; any other path is
-    /// not found.
+    /// runs on that thread first and gives what answers each request there, one at a time; any
+    /// other path is not found. A GET or a POST is answered, a POST's body read whole.
     pub fn serve<F>(
         ip: IpAddr,
-        thread: &str,
+        thread: &'static str,
         setup: impl FnOnce() -> F + Send + 'static,
     ) -> io::Result<PhonePage>
     where
-        F: FnMut(&Request) -> Reply,
+        F: FnMut(&Request) -> Reply + Send + 'static,
     {
-        // the web's own port, which an address need not name, where it is free
-        let listener = PORTS
-            .iter()
-            .find_map(|&port| TcpListener::bind(SocketAddr::new(ip, port)).ok())
-            .map_or_else(|| TcpListener::bind(SocketAddr::new(ip, 0)), Ok)?;
-        listener.set_nonblocking(true)?;
-        let port = match listener.local_addr()?.port() {
-            80 => String::new(),
-            port => format!(":{port}"),
+        let config = Config {
+            thread,
+            conns: 1,
+            idle: OPEN_FOR,
+            open_for: Some(OPEN_FOR),
+            body_max: BODY_MAX,
+            long: 0,
+            short: TOKEN_LEN,
+            pairing: false,
         };
-        let token = token();
-        let url = match ip {
-            IpAddr::V4(_) => format!("http://{ip}{port}/{token}/"),
-            IpAddr::V6(_) => format!("http://[{ip}]{port}/{token}/"),
-        };
-        let stop = Arc::new(AtomicBool::new(false));
-        let stopped = stop.clone();
-        std::thread::Builder::new()
-            .name(thread.into())
-            .spawn(move || {
-                let mut reply = setup();
-                serve(&listener, &token, &mut reply, &stopped);
-            })?;
-        Ok(PhonePage { url, stop })
+        let server = WebServer::start(ip, config, move || {
+            let reply = Mutex::new(setup());
+            move |request: &mut crate::web_server::Request<'_>| {
+                let post = match request.method {
+                    Method::Get => false,
+                    Method::Post => true,
+                    Method::Put => return Reply::missing(),
+                };
+                let mut body = Vec::new();
+                if request.body.read_to_end(&mut body).is_err() {
+                    return Reply::missing();
+                }
+                let asked = Request {
+                    post,
+                    path: request.path.clone(),
+                    body,
+                };
+                let mut reply = reply
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                reply(&asked)
+            }
+        })?;
+        Ok(PhonePage { server })
     }
 
     /// The address the QR code holds.
     pub fn url(&self) -> &str {
-        &self.url
+        self.server.url()
     }
 
     /// The address as typed into a computer's browser: no scheme, no closing slash.
     pub fn typed(&self) -> &str {
-        typed(&self.url)
+        self.server.typed()
     }
 }
 
 /// `url` as typed into a browser's address bar, which adds the scheme itself.
 pub fn typed(url: &str) -> &str {
     url.trim_start_matches("http://").trim_end_matches('/')
-}
-
-impl Drop for PhonePage {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
-    }
-}
-
-/// The ports a page is served on, the first that is free: the web's own, which a browser takes
-/// unnamed, then its usual other. Where neither is, any.
-const PORTS: [u16; 2] = [80, 8080];
-
-/// The letters a path is made of: none that reads as another, as 1 and l or 0 and o.
-const TOKEN_LETTERS: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-
-/// A path short enough to type off the screen, and one of some 28 million: a page is served for
-/// minutes and on the home Wi-Fi only, so not to be guessed in that time.
-fn token() -> String {
-    use std::collections::hash_map::RandomState;
-    use std::hash::{BuildHasher, Hasher};
-    let mut h = RandomState::new().build_hasher();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    h.write_u128(now.as_nanos());
-    let mut n = h.finish();
-    (0..5)
-        .map(|_| {
-            let letter = TOKEN_LETTERS[(n % TOKEN_LETTERS.len() as u64) as usize];
-            n /= TOKEN_LETTERS.len() as u64;
-            letter as char
-        })
-        .collect()
-}
-
-fn serve(
-    listener: &TcpListener,
-    token: &str,
-    reply: &mut dyn FnMut(&Request) -> Reply,
-    stop: &AtomicBool,
-) {
-    let until = Instant::now() + OPEN_FOR;
-    while !stop.load(Ordering::Acquire) && Instant::now() < until {
-        match listener.accept() {
-            Ok((stream, _)) => {
-                if let Err(e) = answer(stream, token, reply) {
-                    crate::log!("phone page: {e}");
-                }
-            }
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => std::thread::sleep(POLL),
-            Err(e) => {
-                crate::log!("phone page: {e}");
-                std::thread::sleep(POLL);
-            }
-        }
-    }
-}
-
-/// Answers one request: through `reply` under the page's path, not found anywhere else.
-fn answer(
-    mut stream: TcpStream,
-    token: &str,
-    reply: &mut dyn FnMut(&Request) -> Reply,
-) -> io::Result<()> {
-    stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
-    let mut moved = None;
-    let answer = match read_request(&mut stream)? {
-        Some(request) => match request.path.strip_prefix(&format!("/{token}")) {
-            Some(path) if path.starts_with('/') => reply(&Request {
-                path: path.to_string(),
-                ..request
-            }),
-            // typed without its closing slash: sent on to it, for the page's links to work
-            Some("") => {
-                moved = Some(format!("Location: /{token}/\r\n"));
-                Reply {
-                    status: "303 See Other",
-                    kind: "text/plain",
-                    body: Vec::new(),
-                }
-            }
-            _ => Reply::missing(),
-        },
-        None => Reply::missing(),
-    };
-    write!(
-        stream,
-        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}\
-         Cache-Control: no-store\r\nConnection: close\r\n\r\n",
-        answer.status,
-        answer.kind,
-        answer.body.len(),
-        moved.unwrap_or_default()
-    )?;
-    stream.write_all(&answer.body)?;
-    stream.flush()
-}
-
-/// A GET or a POST, with a POST's body as long as its Content-Length says, up to
-/// [`BODY_MAX`]; none for anything else.
-fn read_request(stream: &mut TcpStream) -> io::Result<Option<Request>> {
-    let mut got = Vec::new();
-    let mut buf = [0u8; 1024];
-    let head_end = loop {
-        if let Some(at) = got.windows(4).position(|w| w == b"\r\n\r\n") {
-            break at + 4;
-        }
-        if got.len() > 8192 {
-            return Ok(None);
-        }
-        match stream.read(&mut buf)? {
-            0 => return Ok(None),
-            n => got.extend_from_slice(&buf[..n]),
-        }
-    };
-    let head = String::from_utf8_lossy(&got[..head_end]).into_owned();
-    let mut words = head.split(' ');
-    let post = match words.next() {
-        Some("GET") => false,
-        Some("POST") => true,
-        _ => return Ok(None),
-    };
-    let path = words.next().unwrap_or("").to_string();
-    let length = head
-        .lines()
-        .filter_map(|l| l.split_once(':'))
-        .find(|(name, _)| name.trim().eq_ignore_ascii_case("content-length"))
-        .and_then(|(_, v)| v.trim().parse::<usize>().ok())
-        .unwrap_or(0);
-    if length > BODY_MAX {
-        return Ok(None);
-    }
-    let mut body = got[head_end..].to_vec();
-    while body.len() < length {
-        match stream.read(&mut buf)? {
-            0 => break,
-            n => body.extend_from_slice(&buf[..n]),
-        }
-    }
-    body.truncate(length);
-    Ok(Some(Request { post, path, body }))
 }
 
 /// A form's fields as a browser posts them, `name=value&...`, each decoded.
@@ -418,13 +244,7 @@ pub(crate) mod tests {
     }
 
     fn get(url: &str) -> String {
-        let rest = url.strip_prefix("http://").unwrap();
-        let (host, path) = rest.split_at(rest.find('/').unwrap());
-        let mut s = TcpStream::connect(host).unwrap();
-        write!(s, "GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
-        let mut out = Vec::new();
-        s.read_to_end(&mut out).unwrap();
-        String::from_utf8_lossy(&out).into_owned()
+        crate::web_server::tests::ask("GET", url, "", b"")
     }
 
     #[test]
@@ -505,7 +325,9 @@ pub(crate) mod tests {
         let token = address.rsplit('/').next().unwrap();
         assert_eq!(token.len(), 5, "{address}");
         assert!(
-            token.bytes().all(|b| TOKEN_LETTERS.contains(&b)),
+            token
+                .bytes()
+                .all(|b| crate::web_server::TOKEN_LETTERS.contains(&b)),
             "{address}"
         );
         assert_eq!(typed("http://192.168.1.213/k7m2p/"), "192.168.1.213/k7m2p");

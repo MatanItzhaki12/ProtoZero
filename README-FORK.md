@@ -159,9 +159,9 @@ SELECT + A / B in a game. A toast names the filter you switched to.
 MENU on the shelf opens Settings, on its top row. Because the Settings window has room for
 only a few rows, Slot's extra settings live in panels that its rows open.
 
-**GENERAL** (on top): Date & Time, Network, Bluetooth, Update, About (see
-[Updating on the console](#updating-on-the-console)). Its panel is as tall as its rows, so it
-closes up on a handheld with no Wi-Fi or Bluetooth.
+**GENERAL** (on top): Date & Time, Network, Set Up (see [First boot](#first-boot)), Bluetooth,
+Update, About (see [Updating on the console](#updating-on-the-console)). Its panel is as tall as
+its rows, so it closes up on a handheld with no Wi-Fi or Bluetooth.
 
 **CONFIGS** (under it): Display ›, Gameplay ›, Shelf ›, RetroAchievements ›, Friends › (see
 [Friends](#friends)), Saves › (see [Saves and Save Backup](#saves-and-save-backup)).
@@ -710,12 +710,54 @@ The first time Proto-Zero starts, before the shelf:
 2. With a network joined, **DATE & TIME** waits up to ten seconds for the network's date, time
    and time zone (one request to ip-api.com, which sees only the handheld's address) and skips
    the clock when they come. Otherwise, and offline, the clock asks.
-3. Online, **RETROACHIEVEMENTS** offers **Sign In** (the user name, then the password, as in
-   Settings) or **Skip**.
-4. **YOUR NAME**: the RetroAchievements user's, or `omega-zero`. A on Continue keeps it; A on
+3. Online, **HOW TO CONTINUE** offers three ways on (below): **On a Phone or Computer**, **On
+   This Handheld**, or **Skip**.
+4. **YOUR NAME**: the RetroAchievements user's, or `proto-zero`. A on Continue keeps it; A on
    Name types another. It is kept once, for online rooms and friends alike.
 
-None of the steps goes back, and B does nothing on them. Settings changes each later.
+Offline, the clock leads straight to YOUR NAME. None of the steps goes back, and B does nothing
+on them; every one can be skipped. Settings changes each later, and **Settings › Set Up** opens
+HOW TO CONTINUE again whenever the handheld is on Wi-Fi: there B goes back a step, and Done or
+Skip return to Settings. A lid shut on a step wakes back on it.
+
+### On a Phone or Computer
+
+**PHONE OR COMPUTER** shows a QR code and, under it, the address to type into a computer's
+browser: both open the same page, served by the handheld itself on the home Wi-Fi, so it needs
+no internet. Under the code the handheld says how many files have arrived and which one is on
+its way; **Done** leaves.
+
+- **Games and BIOS files.** Pick or drop files and each goes where it belongs, decided on the
+  handheld by its name: `.gba`, `.gb`, `.gbc`, `.sfc`/`.smc` to their system's folder, a
+  PlayStation game's `.cue`, `.bin` and `.m3u` to `Games/PS1`, a PSP game's `.iso` and `.cso` to
+  `Games/PSP`; for a `.chd` or `.pbp` the page asks which. `gba_bios.bin` (16 KB),
+  a PlayStation BIOS (`scph*.bin`, 512 KB) and a Switch's `prod.keys` go to `BIOS/`; a BIOS
+  Proto-Zero does not know is kept with a warning, and a `prod.keys` without the keys Switch
+  Local needs is refused. Archives are refused (unzip them first), and so are Nintendo DS games.
+- Files are sent one after another in pieces of up to 8 MB, each written to a hidden
+  `.name.part` beside where it goes and renamed into place once all of it is there, so the shelf
+  never shows half a game. A dropped Wi-Fi is waited out and the file goes on from where the
+  handheld has it. A file already on the card, by name and size, is passed over; one of the same
+  name and another size is replaced only if you say so. A full card, or a file of 4 GB or more,
+  which FAT32 cannot hold, is refused before anything is sent.
+- The page says how long what is left should take, and past 2 GB that a card reader is quicker.
+- **Accounts**: RetroAchievements (only the token the site hands back is kept, never the
+  password), ScreenScraper for Cart Labels (on builds with ScreenScraper's key) and Game Hint's
+  AI key. Each sign-in is checked with its service before it is kept. On an open Wi-Fi the page
+  offers none of them, and says to type them on the handheld instead.
+- **I'm done** moves the handheld on, as Done does.
+
+The page answers only while PHONE OR COMPUTER is up, and stops after 30 minutes unused. Its
+address holds a long random path (a shorter one to type); wrong guesses are slowed and then shut
+out, and only home-network addresses are answered. The first browser to open it is paired to it;
+another device waits until **Y** on the handheld lets it in. Leaving with a file on its way asks
+first, and a lid shut mid-file neither stops the page nor powers off until the file is in.
+
+### On This Handheld
+
+**RETROACHIEVEMENTS** offers **Sign In** (the user name, then the password, as in Settings) or
+**Skip**; then **SCREENSCRAPER** does the same for Cart Labels, checked with ScreenScraper before
+it is kept. A build without ScreenScraper's key has no SCREENSCRAPER step.
 
 ## Files on the card
 

@@ -94,6 +94,14 @@ pub enum OptionsPage {
     SetupTime,
     SetupCheevos,
     SetupName,
+    /// The setup's HOW TO CONTINUE, on first boot once online or from Settings' Set Up: on a
+    /// phone or a computer, on the handheld, or neither.
+    SetupHow,
+    /// On a Phone or Computer: the QR code and address of the setup's page, what it has sent,
+    /// and Done (setup_phone.rs).
+    SetupPhone,
+    /// On This Handheld's second step, after RetroAchievements: ScreenScraper's sign-in.
+    SetupScraper,
 }
 
 /// The systems with more than one core to run on, so a default to pick.
@@ -116,7 +124,12 @@ impl OptionsPage {
     pub fn is_setup(self) -> bool {
         matches!(
             self,
-            OptionsPage::SetupTime | OptionsPage::SetupCheevos | OptionsPage::SetupName
+            OptionsPage::SetupTime
+                | OptionsPage::SetupCheevos
+                | OptionsPage::SetupName
+                | OptionsPage::SetupHow
+                | OptionsPage::SetupPhone
+                | OptionsPage::SetupScraper
         )
     }
 
@@ -145,6 +158,9 @@ impl OptionsPage {
             OptionsPage::SetupTime => "DATE & TIME",
             OptionsPage::SetupCheevos => "RETROACHIEVEMENTS",
             OptionsPage::SetupName => "YOUR NAME",
+            OptionsPage::SetupHow => "HOW TO CONTINUE",
+            OptionsPage::SetupPhone => "PHONE OR COMPUTER",
+            OptionsPage::SetupScraper => "SCREENSCRAPER",
         }
     }
 
@@ -195,6 +211,18 @@ impl OptionsPage {
             OptionsPage::SetupTime => &[OptionRow::SetupTime],
             OptionsPage::SetupCheevos => &[OptionRow::SetupSignIn, OptionRow::SetupSkip],
             OptionsPage::SetupName => &[OptionRow::OnlineName, OptionRow::SetupDone],
+            OptionsPage::SetupHow => &[
+                OptionRow::SetupPhone,
+                OptionRow::SetupHandheld,
+                OptionRow::SetupSkip,
+            ],
+            // under the QR code: what the page has sent, and Done
+            OptionsPage::SetupPhone => &[
+                OptionRow::SetupArrived,
+                OptionRow::SetupSending,
+                OptionRow::SetupWebDone,
+            ],
+            OptionsPage::SetupScraper => &[OptionRow::SetupScraperSignIn, OptionRow::SetupSkip],
             OptionsPage::Backup => &[
                 OptionRow::BackupOn,
                 OptionRow::BackupNas,
@@ -259,6 +287,9 @@ impl OptionsPage {
             OptionsPage::Friends => SettingsRow::Friends,
             OptionsPage::SetupTime | OptionsPage::SetupName => SettingsRow::DateTime,
             OptionsPage::SetupCheevos => SettingsRow::Achievements,
+            OptionsPage::SetupHow | OptionsPage::SetupPhone | OptionsPage::SetupScraper => {
+                SettingsRow::SetUp
+            }
             OptionsPage::Saves
             | OptionsPage::SavesGames
             | OptionsPage::GameSaves
@@ -297,6 +328,9 @@ impl OptionsPage {
             | OptionsPage::SetupTime
             | OptionsPage::SetupCheevos
             | OptionsPage::SetupName
+            | OptionsPage::SetupHow
+            | OptionsPage::SetupPhone
+            | OptionsPage::SetupScraper
             | OptionsPage::Saves
             | OptionsPage::Headphones => None,
         }
@@ -440,6 +474,16 @@ pub enum OptionRow {
     SetupSignIn,
     SetupSkip,
     SetupDone,
+    /// HOW TO CONTINUE's ways: the setup's page on a phone or a computer, or the handheld's own
+    /// steps.
+    SetupPhone,
+    SetupHandheld,
+    /// PHONE OR COMPUTER's: how many files have arrived, the one on its way, and Done.
+    SetupArrived,
+    SetupSending,
+    SetupWebDone,
+    /// SCREENSCRAPER's Sign In.
+    SetupScraperSignIn,
     /// GAME HINTS: the AI service Ask AI sends to, its key and model, Gemini's free tier, and
     /// the chat app Ask on Phone opens.
     HintAi,
@@ -452,6 +496,12 @@ impl OptionRow {
     /// A heading over the rows under it, drawn dim and passed over by the cursor.
     pub fn heading(self) -> bool {
         matches!(self, OptionRow::GameBackupsHeading)
+    }
+
+    /// A row that only says how something stands, drawn as any row but passed over by the
+    /// cursor.
+    pub fn shown_only(self) -> bool {
+        matches!(self, OptionRow::SetupArrived | OptionRow::SetupSending)
     }
 
     /// A opens the keyboard or a panel on the row rather than stepping it: the row ends in a ›.
@@ -484,6 +534,9 @@ impl OptionRow {
                 | OptionRow::Friend(_)
                 | OptionRow::FriendsOpen
                 | OptionRow::SetupSignIn
+                | OptionRow::SetupPhone
+                | OptionRow::SetupHandheld
+                | OptionRow::SetupScraperSignIn
                 | OptionRow::HintKey
                 | OptionRow::HintModel
         )
@@ -521,6 +574,9 @@ impl OptionRow {
                     | OptionRow::SetupTime
                     | OptionRow::SetupSkip
                     | OptionRow::SetupDone
+                    | OptionRow::SetupArrived
+                    | OptionRow::SetupSending
+                    | OptionRow::SetupWebDone
                     | OptionRow::HintFree
             )
             && !matches!(self, OptionRow::Hp(row) if !row.steps())
@@ -618,6 +674,13 @@ impl OptionRow {
             OptionRow::SetupSignIn => "Sign In",
             OptionRow::SetupSkip => "Skip",
             OptionRow::SetupDone => "Continue",
+            OptionRow::SetupPhone => "On a Phone or Computer",
+            OptionRow::SetupHandheld => "On This Handheld",
+            OptionRow::SetupArrived => "Received",
+            // the file on its way: `App::setup_label`
+            OptionRow::SetupSending => "",
+            OptionRow::SetupWebDone => "Done",
+            OptionRow::SetupScraperSignIn => "Sign In",
             OptionRow::HintAi => "AI on Handheld",
             OptionRow::HintKey => "API Key",
             OptionRow::HintModel => "Model",
@@ -707,6 +770,12 @@ impl OptionRow {
             OptionRow::SetupSignIn => "Your account, for achievements and your name",
             OptionRow::SetupSkip => "Settings can sign in later",
             OptionRow::SetupDone => "Friends and online rooms see this name",
+            OptionRow::SetupPhone => "Send games and sign in from a bigger screen",
+            OptionRow::SetupHandheld => "Sign in here, on the keyboard",
+            OptionRow::SetupArrived | OptionRow::SetupSending | OptionRow::SetupWebDone => {
+                "Scan the code with a phone's camera"
+            }
+            OptionRow::SetupScraperSignIn => "Your account, for cart labels",
             OptionRow::HintAi => "Game Hint asks it, with your own API key",
             OptionRow::HintFree => "Gemini's API has a free tier: A picks it",
             // the service's own: `App::hints_note`
@@ -745,6 +814,9 @@ pub enum Step {
     /// Game Hints: the AI service's API key, and the model to ask, blank for its default.
     AiKey,
     AiModel,
+    /// The setup's SCREENSCRAPER: the user name, then the password.
+    ScraperUser,
+    ScraperPassword,
 }
 
 impl Step {
@@ -785,6 +857,8 @@ impl SignIn {
             // `user` holds the service's name
             Step::AiKey => format!("Your {} API key", self.user),
             Step::AiModel => format!("{} model, blank for its default", self.user),
+            Step::ScraperUser => "ScreenScraper user name".to_string(),
+            Step::ScraperPassword => format!("ScreenScraper password for {}", self.user),
         }
     }
 }
@@ -796,14 +870,22 @@ pub struct OptionsScreen {
     pub page: OptionsPage,
     pub row: OptionRow,
     pub typing: Option<SignIn>,
+    /// B goes back from this step of the setup, opened from Settings rather than on first boot.
+    pub back: bool,
 }
 
 impl OptionsScreen {
     pub fn new(page: OptionsPage) -> Self {
         OptionsScreen {
             page,
-            row: page.rows().first().copied().unwrap_or(OptionRow::FolderUse),
+            row: page
+                .rows()
+                .iter()
+                .copied()
+                .find(|r| !r.shown_only())
+                .unwrap_or(OptionRow::FolderUse),
             typing: None,
+            back: false,
         }
     }
 }

@@ -256,6 +256,7 @@ fn joined(ssid: &str, ip: Option<&str>) -> WifiNews {
         hostname: "rg35xxsp".into(),
         ntp: true,
         ntp_synced: true,
+        key_mgmt: None,
     })
 }
 
@@ -1178,6 +1179,7 @@ fn timed(joined: bool, synced: bool) -> WifiNews {
         hostname: "rg35xxsp".into(),
         ntp: true,
         ntp_synced: synced,
+        key_mgmt: None,
     })
 }
 

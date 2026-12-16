@@ -311,6 +311,7 @@ fn bluetooth_is_listed_under_network_and_opens_its_screen() {
         [
             SettingsRow::DateTime,
             SettingsRow::Network,
+            SettingsRow::SetUp,
             SettingsRow::Bluetooth,
             SettingsRow::Update,
             SettingsRow::About,
@@ -361,11 +362,11 @@ fn a_handheld_without_bluetooth_has_no_bluetooth_row_or_icon() {
         .settings_shown()
         .iter()
         .all(|s| s.row != SettingsRow::Bluetooth));
-    r.open_menu_at(SettingsRow::Network);
+    r.open_menu_at(SettingsRow::SetUp);
     r.press(Btn::Down);
     assert_eq!(r.a.settings_row(), Some(SettingsRow::Update));
     r.press(Btn::Up);
-    assert_eq!(r.a.settings_row(), Some(SettingsRow::Network));
+    assert_eq!(r.a.settings_row(), Some(SettingsRow::SetUp));
     assert_eq!(r.a.links().bluetooth, None, "an icon for a radio it lacks");
 
     let r = Rig::with(

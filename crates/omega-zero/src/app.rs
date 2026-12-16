@@ -542,6 +542,8 @@ pub struct App {
     pub(crate) shelf_start: bool,
     /// First boot's lookup of the network's time, and when it started.
     pub(crate) setup_time: Option<(crate::net_time::Lookup, Millis)>,
+    /// The setup's steps beyond the panel showing: the setup's page among them.
+    pub(crate) setup: crate::setup::SetupState,
 }
 
 fn shelves_of(carts: Vec<Cart>, favorites: &[(Platform, String)]) -> Vec<(ShelfKind, Shelf)> {
@@ -613,6 +615,7 @@ impl App {
             friends_joining: None,
             shelf_start: false,
             setup_time: None,
+            setup: Default::default(),
             phase: Phase::Shelf,
             shelves,
             favorites,

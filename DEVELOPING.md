@@ -43,10 +43,16 @@ there. gpSP is built as libretro ships it; what it needs is done from Proto-Zero
   keyboard and sign-in) and `cores.rs` (default cores).
 - **`friends.rs`**: the friends list over `omega-friends`' thread: what it is told each frame
   (`tick_friends`), its panel and keyboard, inviting and joining through link play's online
-  rooms, and the toasts. **`setup.rs`** is first boot's steps, after NETWORK; the steps are
-  `OptionsPage::is_setup` panels, and **`net_time.rs`** asks the network for the time and zone.
+  rooms, and the toasts. **`setup.rs`** is first boot's steps, after NETWORK, and HOW TO
+  CONTINUE from Settings' Set Up; the steps are `OptionsPage::is_setup` panels, and
+  **`net_time.rs`** asks the network for the time and zone. **`setup_phone.rs`** is PHONE OR
+  COMPUTER, and **`setup_web/`** the page it serves: files routed and checked (`route.rs`), sent
+  in pieces (`upload.rs`), sign-ins checked (`accounts.rs`) and the page itself (`page.rs`).
+- **`web_server.rs`**: the small HTTP server every page the handheld serves on the Wi-Fi runs
+  on: a secret path, home addresses only, a few browsers at once, bodies streamed, pairing.
 - **`hint.rs`**: Game Hint's question, the chat apps' links and the QR code. **`hint_phone.rs`**
-  serves Ask on Phone's page on the Wi-Fi (`PhonePage::serve` serves any page at a secret path),
+  serves Ask on Phone's page on the Wi-Fi (`PhonePage::serve` serves any small page at a secret
+  path),
   **`hint_key_page.rs`** Settings' PASTE KEY page, where a phone pastes an API key,
   **`hint_ai.rs`** is the AI services' requests and answers and the keys file,
   **`hint_menu.rs`** the in-game menu's pages, and **`hint_settings.rs`** Settings › Gameplay ›

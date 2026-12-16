@@ -67,6 +67,7 @@ impl WifiJobs for Air {
                 hostname: "rg35xxsp".into(),
                 ntp: true,
                 ntp_synced: joined,
+                key_mgmt: None,
             })
         };
         let saved = || {

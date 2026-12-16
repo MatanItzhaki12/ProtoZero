@@ -71,7 +71,7 @@ impl KeyPage {
 
 /// The form's key and model, trimmed, or why they will not do. A model left as the default is
 /// kept as none, so a later default is followed.
-fn pasted(body: &[u8], provider: Provider) -> Result<Pasted, &'static str> {
+pub(crate) fn pasted(body: &[u8], provider: Provider) -> Result<Pasted, &'static str> {
     let fields = form_fields(body);
     let field = |name: &str| {
         fields

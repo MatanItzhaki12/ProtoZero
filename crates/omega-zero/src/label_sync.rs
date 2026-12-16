@@ -369,7 +369,8 @@ pub fn crc32(bytes: &[u8]) -> u32 {
     })
 }
 
-fn escape(value: &str) -> String {
+/// `value` as a URL's query or a form's body carries it: every byte but the plain ones as `%XX`.
+pub fn escape(value: &str) -> String {
     value
         .bytes()
         .map(|b| match b {
@@ -637,6 +638,76 @@ pub fn read_reply(status: u16, body: &[u8]) -> (Reply, Option<Quota>) {
     (Reply::Game(Found { medias, disc }), quota)
 }
 
+/// Why ScreenScraper did not take an account a player typed.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum AccountFail {
+    /// The user name or the password is wrong.
+    Refused,
+    /// The program's own key was turned away.
+    Program,
+    /// ScreenScraper could not be reached.
+    Unreachable,
+    /// ScreenScraper is busy, closed or down.
+    Down,
+    Other(u16),
+}
+
+impl AccountFail {
+    /// What the player is told.
+    pub fn why(self) -> &'static str {
+        match self {
+            AccountFail::Refused => "ScreenScraper refused that user name or password",
+            AccountFail::Program => "ScreenScraper refused this build of Proto-Zero",
+            AccountFail::Unreachable => "ScreenScraper could not be reached",
+            AccountFail::Down => "ScreenScraper is busy or down: try later",
+            AccountFail::Other(_) => "ScreenScraper gave an answer it should not",
+        }
+    }
+}
+
+/// The request for the account's own details, which ScreenScraper answers only for a user name
+/// and password it takes.
+pub fn account_url(key: (&str, &str), account: &Account) -> String {
+    let params = [
+        ("devid", key.0),
+        ("devpassword", key.1),
+        ("softname", SOFTNAME),
+        ("output", "json"),
+        ("ssid", &account.user),
+        ("sspassword", &account.password),
+    ];
+    let query: Vec<String> = params
+        .iter()
+        .map(|(k, v)| format!("{k}={}", escape(v)))
+        .collect();
+    format!("{API}/ssuserInfos.php?{}", query.join("&"))
+}
+
+/// Asks ScreenScraper whether it takes `account`, before it is kept.
+pub fn check_account(
+    http: &mut dyn Http,
+    key: (&str, &str),
+    account: &Account,
+) -> Result<(), AccountFail> {
+    let (status, body) = http
+        .get(&account_url(key, account))
+        .ok_or(AccountFail::Unreachable)?;
+    let text = String::from_utf8_lossy(&body);
+    match read_reply(status, &body).0 {
+        Reply::Refused(Who::Player) => return Err(AccountFail::Refused),
+        Reply::Refused(Who::Program) => return Err(AccountFail::Program),
+        Reply::Busy | Reply::Spent | Reply::Down => return Err(AccountFail::Down),
+        _ if status != 200 => return Err(AccountFail::Other(status)),
+        _ => {}
+    }
+    let user =
+        Json::parse(&text).and_then(|j| j.get("response")?.get("ssuser")?.get("id").cloned());
+    match user {
+        Some(_) => Ok(()),
+        None => Err(AccountFail::Refused),
+    }
+}
+
 /// The scan of the cart's own label, from the first of `regions` that has one, else from
 /// any region.
 pub fn pick_label<'a>(medias: &'a [Media], regions: &[&str]) -> Option<&'a Media> {
@@ -723,6 +794,13 @@ pub enum LabelNews {
 pub trait Http {
     /// The status and body of a GET, or nothing when the server could not be reached.
     fn get(&mut self, url: &str) -> Option<(u16, Vec<u8>)>;
+
+    /// The status and body of a POST of `form`, a form's fields already encoded; nothing when
+    /// the server could not be reached, or where posting is not offered.
+    fn post(&mut self, url: &str, form: &str) -> Option<(u16, Vec<u8>)> {
+        let _ = (url, form);
+        None
+    }
 }
 
 /// HTTPS through the curl BaseOS ships, with the URL, which carries both passwords, handed
@@ -731,38 +809,51 @@ pub struct Curl;
 
 impl Http for Curl {
     fn get(&mut self, url: &str) -> Option<(u16, Vec<u8>)> {
-        let mut child = Command::new("curl")
-            .args([
-                "-s",
-                "-L",
-                "-m",
-                "60",
-                "-A",
-                SOFTNAME,
-                "-w",
-                "\n%{http_code}",
-                "-K",
-                "-",
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok()?;
-        let config = format!(
-            "url = \"{}\"\n",
-            url.replace('\\', "\\\\").replace('"', "\\\"")
-        );
-        child.stdin.take()?.write_all(config.as_bytes()).ok()?;
-        let out = child.wait_with_output().ok()?;
-        let split = out.stdout.iter().rposition(|&b| b == b'\n')?;
-        let status: u16 = std::str::from_utf8(&out.stdout[split + 1..])
-            .ok()?
-            .trim()
-            .parse()
-            .ok()?;
-        (status != 0).then(|| (status, out.stdout[..split].to_vec()))
+        curl(url, None)
     }
+
+    fn post(&mut self, url: &str, form: &str) -> Option<(u16, Vec<u8>)> {
+        curl(url, Some(form))
+    }
+}
+
+/// A GET of `url`, or a POST of `form` to it, through curl; the form, which may carry a
+/// password, goes on stdin as the URL does.
+fn curl(url: &str, form: Option<&str>) -> Option<(u16, Vec<u8>)> {
+    let mut child = Command::new("curl")
+        .args([
+            "-s",
+            "-L",
+            "-m",
+            "60",
+            "-A",
+            SOFTNAME,
+            "-w",
+            "\n%{http_code}",
+            "-K",
+            "-",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let quoted = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut config = format!("url = \"{}\"\n", quoted(url));
+    if let Some(form) = form {
+        config.push_str("data = \"");
+        config.push_str(&quoted(form));
+        config.push_str("\"\n");
+    }
+    child.stdin.take()?.write_all(config.as_bytes()).ok()?;
+    let out = child.wait_with_output().ok()?;
+    let split = out.stdout.iter().rposition(|&b| b == b'\n')?;
+    let status: u16 = std::str::from_utf8(&out.stdout[split + 1..])
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    (status != 0).then(|| (status, out.stdout[..split].to_vec()))
 }
 
 fn is_png(bytes: &[u8]) -> bool {

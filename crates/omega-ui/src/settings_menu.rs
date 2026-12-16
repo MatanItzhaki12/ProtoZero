@@ -55,6 +55,9 @@ impl SettingsGroup {
 pub enum SettingsRow {
     DateTime,
     Network,
+    /// The setup's HOW TO CONTINUE again: games, BIOS files and sign-ins from a phone, a
+    /// computer or the handheld.
+    SetUp,
     Bluetooth,
     /// omega-zero updating itself from its latest release: A checks, downloads, restarts.
     Update,
@@ -76,9 +79,10 @@ pub enum SettingsRow {
 }
 
 impl SettingsRow {
-    pub const ALL: [SettingsRow; 11] = [
+    pub const ALL: [SettingsRow; 12] = [
         SettingsRow::DateTime,
         SettingsRow::Network,
+        SettingsRow::SetUp,
         SettingsRow::Bluetooth,
         SettingsRow::Update,
         SettingsRow::About,
@@ -104,6 +108,7 @@ impl SettingsRow {
             SettingsRow::Backup => "Saves",
             SettingsRow::DateTime => "Date & Time",
             SettingsRow::Network => "Network",
+            SettingsRow::SetUp => "Set Up",
             SettingsRow::Bluetooth => "Bluetooth",
             SettingsRow::Update => "Update",
             SettingsRow::About => "About",
@@ -114,6 +119,7 @@ impl SettingsRow {
         match self {
             SettingsRow::DateTime
             | SettingsRow::Network
+            | SettingsRow::SetUp
             | SettingsRow::Bluetooth
             | SettingsRow::Update
             | SettingsRow::About => SettingsGroup::General,
@@ -139,6 +145,7 @@ impl SettingsRow {
                 | SettingsRow::Backup
                 | SettingsRow::DateTime
                 | SettingsRow::Network
+                | SettingsRow::SetUp
                 | SettingsRow::Bluetooth
                 | SettingsRow::About
         )

@@ -36,6 +36,7 @@ impl App {
             | SettingsRow::Backup
             | SettingsRow::DateTime
             | SettingsRow::Network
+            | SettingsRow::SetUp
             | SettingsRow::Bluetooth
             | SettingsRow::Update
             | SettingsRow::About => None,
@@ -96,14 +97,14 @@ impl App {
         );
     }
 
-    /// The rows Settings lists on this handheld: Network only where there is a Wi-Fi radio,
-    /// Bluetooth only where there is Bluetooth. Update is always there, the modal reaching up
+    /// The rows Settings lists on this handheld: Network and Set Up only where there is a Wi-Fi
+    /// radio, Bluetooth only where there is Bluetooth. Update is always there, the modal reaching up
     /// for CONFIGS (`settings_rect`), unless a screen too short leaves CONFIGS no room under it.
     pub fn settings_rows(&self) -> Vec<SettingsRow> {
         let mut rows: Vec<SettingsRow> = SettingsRow::ALL
             .into_iter()
             .filter(|r| match r {
-                SettingsRow::Network => self.wifi.present(),
+                SettingsRow::Network | SettingsRow::SetUp => self.wifi.present(),
                 SettingsRow::Bluetooth => self.bluetooth.present(),
                 _ => true,
             })
@@ -150,6 +151,7 @@ impl App {
             SettingsRow::Backup => return self.open_saves(),
             SettingsRow::DateTime => clock_screen(self.utc_secs(), self.state.utc_offset_min, true),
             SettingsRow::Network => Phase::Network(WifiScreen::default()),
+            SettingsRow::SetUp => return self.open_setup_from_settings(),
             SettingsRow::Bluetooth => Phase::Bluetooth(BluetoothScreen::default()),
             SettingsRow::About => Phase::About,
             SettingsRow::Update => return,
