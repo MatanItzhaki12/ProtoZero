@@ -5,6 +5,8 @@
 use std::net::UdpSocket;
 use std::os::fd::AsRawFd;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use crate::ldn::{Room, ETH_P_LDN};
 use crate::nl::{self, Nl};
@@ -37,6 +39,63 @@ pub fn mac_of(ifname: &str) -> Option<[u8; 6]> {
         *b = u8::from_str_radix(parts.next()?, 16).ok()?;
     }
     Some(mac)
+}
+
+/// One advertisement: a vendor action frame to everyone, on the room's channel.
+fn advertise(nl: &mut Nl, idx: u32, mac: [u8; 6], channel: u8, body: &[u8]) -> Result<(), String> {
+    let mut frame = vec![0xd0, 0x00, 0x00, 0x00];
+    frame.extend_from_slice(&[0xff; 6]);
+    frame.extend_from_slice(&mac);
+    frame.extend_from_slice(&mac);
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(body);
+    let mut p = nl::attr(nl::ATTR_IFINDEX, &idx.to_ne_bytes());
+    p.extend(nl::attr(nl::ATTR_WIPHY_FREQ, &freq(channel).to_ne_bytes()));
+    p.extend(nl::attr(nl::ATTR_DONT_WAIT_FOR_ACK, &[]));
+    p.extend(nl::attr(nl::ATTR_FRAME, &frame));
+    nl.request(nl::CMD_FRAME, 0, &p).map(|_| ())
+}
+
+#[derive(Default)]
+struct Advertising {
+    body: Mutex<Vec<u8>>,
+    stop: AtomicBool,
+    slowest_ms: AtomicU64,
+    failed: Mutex<Option<String>>,
+}
+
+/// The advertisement's thread: stopped, and waited for, when dropped.
+pub struct Advertiser {
+    shared: Arc<Advertising>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Advertiser {
+    /// What goes out from the next advertisement on.
+    pub fn set(&self, body: Vec<u8>) {
+        if let Ok(mut b) = self.shared.body.lock() {
+            *b = body;
+        }
+    }
+
+    /// The longest an advertisement took since this was last asked, in milliseconds.
+    pub fn take_slowest_ms(&self) -> u64 {
+        self.shared.slowest_ms.swap(0, Ordering::Relaxed)
+    }
+
+    /// The last advertisement that failed, since this was last asked.
+    pub fn take_error(&self) -> Option<String> {
+        self.shared.failed.lock().ok()?.take()
+    }
+}
+
+impl Drop for Advertiser {
+    fn drop(&mut self) {
+        self.shared.stop.store(true, Ordering::Release);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
 }
 
 fn freq(channel: u8) -> u32 {
@@ -207,21 +266,37 @@ impl Radio {
     }
 
     /// One advertisement, broadcast.
-    pub fn advertise(&mut self, body: &[u8]) -> Result<(), String> {
-        let mut frame = vec![0xd0, 0x00, 0x00, 0x00];
-        frame.extend_from_slice(&[0xff; 6]);
-        frame.extend_from_slice(&self.mac);
-        frame.extend_from_slice(&self.mac);
-        frame.extend_from_slice(&[0, 0]);
-        frame.extend_from_slice(body);
-        let mut p = nl::attr(nl::ATTR_IFINDEX, &self.idx.to_ne_bytes());
-        p.extend(nl::attr(
-            nl::ATTR_WIPHY_FREQ,
-            &freq(self.channel).to_ne_bytes(),
-        ));
-        p.extend(nl::attr(nl::ATTR_DONT_WAIT_FOR_ACK, &[]));
-        p.extend(nl::attr(nl::ATTR_FRAME, &frame));
-        self.nl.request(nl::CMD_FRAME, 0, &p).map(|_| ())
+    /// The room's advertisement, sent every `every_ms` from a thread of its own with its own
+    /// nl80211 socket: on the RG35XX's driver an action frame's request blocks for 70 ms or
+    /// more, which on the room's own thread held up the stream to its Switches.
+    pub fn advertiser(&self, body: Vec<u8>, every_ms: u64) -> Result<Advertiser, String> {
+        let mut nl = Nl::open()?;
+        let (idx, mac, channel) = (self.idx, self.mac, self.channel);
+        let shared = Arc::new(Advertising {
+            body: Mutex::new(body),
+            ..Advertising::default()
+        });
+        let s = shared.clone();
+        let thread = std::thread::Builder::new()
+            .name("switch-advert".into())
+            .spawn(move || {
+                while !s.stop.load(Ordering::Acquire) {
+                    let at = std::time::Instant::now();
+                    let body = s.body.lock().map(|b| b.clone()).unwrap_or_default();
+                    let sent = advertise(&mut nl, idx, mac, channel, &body);
+                    s.slowest_ms
+                        .fetch_max(at.elapsed().as_millis() as u64, Ordering::Relaxed);
+                    if let (Err(e), Ok(mut f)) = (sent, s.failed.lock()) {
+                        *f = Some(e);
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(every_ms));
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(Advertiser {
+            shared,
+            thread: Some(thread),
+        })
     }
 
     /// The radios associated now: those new since the last call (keyed as they come) and

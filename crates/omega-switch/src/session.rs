@@ -688,8 +688,20 @@ impl Host {
                     }
                 }
             }
+            // Full, a frame that says only the state is the one to lose: a command carries the
+            // leader's echo of the child's block fragments, and one lost leaves the child's send
+            // open until the leader drops it.
             if s.waiting.len() >= WAITING {
-                if let Some(at) = s.waiting.iter().position(|w| matches!(w, Item::Game(_))) {
+                if free {
+                    continue;
+                }
+                let game = |w: &Item| matches!(w, Item::Game(_));
+                let stale = s
+                    .waiting
+                    .iter()
+                    .position(|w| matches!(w, Item::Game(g) if command_free(g)))
+                    .or_else(|| s.waiting.iter().position(game));
+                if let Some(at) = stale {
                     s.waiting.remove(at);
                 }
             }
@@ -1136,5 +1148,45 @@ mod tests {
             })
             .collect();
         assert_eq!(games, vec![b.to_vec(), command.to_vec(), a.to_vec()]);
+    }
+
+    /// With the queue full, a command frame is never the one lost: a command-free frame makes
+    /// way for it, and a new command-free frame is the one left out.
+    #[test]
+    fn a_full_queue_keeps_the_leaders_commands() {
+        let (keys, mut host) = joined();
+        host.receive(
+            STATION_IP,
+            &from_station(&keys, vec![frame(FIRST_SEQ, &w_frame(b'C', &[1, 2]))]),
+            10,
+        );
+        host.accept(STATION, 0, 1, 20);
+        let command = |n: u8| [0x00, 0x00, 0x01, 0x88, 0x00, n];
+        let state = [0x00, 0x00, 0x01, 0, 0, 0xee];
+        host.parent_frame(&state);
+        // the WA waits too: with it, the state frame and these, the queue is full
+        for n in 0..WAITING as u8 - 2 {
+            host.parent_frame(&command(n));
+        }
+        host.parent_frame(&command(100));
+        host.parent_frame(&[0x00, 0x00, 0x01, 0, 0, 0xdd]);
+        let games: Vec<Vec<u8>> = host.stations[0]
+            .waiting
+            .iter()
+            .filter_map(|w| match w {
+                Item::Game(g) => Some(g.clone()),
+                Item::Control(_) => None,
+            })
+            .collect();
+        assert!(
+            games.iter().all(|g| !command_free(g)),
+            "the state frame made way"
+        );
+        assert_eq!(games.last().unwrap(), &command(100).to_vec());
+        assert_eq!(
+            games.first().unwrap(),
+            &command(0).to_vec(),
+            "no command lost"
+        );
     }
 }

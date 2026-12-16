@@ -192,6 +192,8 @@ fn serve(
     const POLL_MS: u64 = 500;
     // Fields drop in order: the access point goes down before home Wi-Fi comes back.
     struct Up<'a> {
+        // first to go: no advertisement once the access point is down
+        advertiser: radio::Advertiser,
         room: Room,
         radio: Radio,
         host: Host,
@@ -238,6 +240,7 @@ fn serve(
         }
         u.nonce = u.nonce.wrapping_add(1);
         u.advert = u.room.advertisement(u.nonce.to_be_bytes());
+        u.advertiser.set(u.advert.clone());
     }
 
     while !shared.stop.load(Ordering::Acquire) {
@@ -303,12 +306,17 @@ fn serve(
                 host.set_app_data(app, now);
                 let nonce = u32::from_le_bytes(random());
                 let advert = room.advertisement(nonce.to_be_bytes());
+                let advertiser = match radio.advertiser(advert.clone(), ADVERTISE_MS) {
+                    Ok(a) => a,
+                    Err(e) => return log(&format!("switch: advertisement: {e}")),
+                };
                 log(&format!(
                     "switch: room \"{name}\" open on channel {channel} ({})",
                     home_note(home, channel, paused.is_some())
                 ));
                 shared.open.store(true, Ordering::Release);
                 up = Some(Up {
+                    advertiser,
                     room,
                     radio,
                     host,
@@ -325,11 +333,11 @@ fn serve(
                 refresh(u, &bridge, now);
             }
             if now >= next_advert {
-                next_advert = now + ADVERTISE_MS;
-                let at = Instant::now();
-                let sent = u.radio.advertise(&u.advert);
-                trace.slowest(&mut |t| &mut t.advertise_ms, at);
-                if let Err(e) = sent {
+                next_advert = now + 1000;
+                trace.advertise_ms = trace
+                    .advertise_ms
+                    .max(u.advertiser.take_slowest_ms() as u128);
+                if let Some(e) = u.advertiser.take_error() {
                     log(&format!("switch: advertisement: {e}"));
                 }
             }
