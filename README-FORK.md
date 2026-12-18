@@ -453,6 +453,8 @@ Nintendo Switch nearby, through the game's wireless adapter.
    and **become the leader**. On the Switch, pick the same and JOIN GROUP: the handheld shows up
    after a few seconds.
 
+- Trades and battles both work: a trade in the Trade Center, a single battle in the Colosseum
+  (double and multi battles have not been tried with a Switch).
 - The handheld always leads. Its Wi-Fi driver does not pass a Switch's room adverts on, so it
   cannot join a Switch's room; the Switch joins its room instead.
 - The room is hosted on the handheld's second Wi-Fi interface, on channel 1, 6 or 11: home

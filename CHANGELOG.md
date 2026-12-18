@@ -70,6 +70,9 @@
   rejoin it every 30 s started it again, and its scans took the one radio off the room's
   channel. If Proto-Zero stops without closing the room, the next start of home Wi-Fi brings
   it back.
+  Battles work too, as they are: in the Colosseum a Switch and the handheld played two single
+  battles in one link, with moves, switching Pokémon and a forfeit from either side, and both
+  left the room cleanly, with no change to the link.
 - **The card repairs itself.** Once the kernel turns the card read-only, as it does on reading a
   damaged file, nothing can be saved: now the handheld sees it and runs the card check,
   `System/card_repair.sh`, which unmounts the card, checks it with fsck.fat and restarts, saying
