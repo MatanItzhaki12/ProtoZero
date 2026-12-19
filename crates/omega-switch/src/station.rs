@@ -21,6 +21,9 @@ const HEAR_PATH: &str = "/sys/module/ldnadv/parameters/hear";
 const HEARD_PATH: &str = "/sys/module/ldnadv/parameters/heard";
 /// Frames read at most at once: the module keeps eight.
 const HEARD_READS: usize = 16;
+/// The driver surveys the channel before it joins: 4.5 s seen.
+const ASSOCIATE_MS: u64 = 12_000;
+const CONNECT_TRIES: u32 = 3;
 
 /// 8821cs's action table in a /proc/kallsyms text: the address of `OnAction_tbl` in the
 /// module's own symbols.
@@ -166,11 +169,19 @@ impl StationRadio {
         p.extend(nl::attr(nl::ATTR_CIPHER_SUITE_GROUP, &CCMP.to_ne_bytes()));
         p.extend(nl::attr(nl::ATTR_AKM_SUITES, &PSK.to_ne_bytes()));
         p.extend(nl::attr(nl::ATTR_IE, &RSN_IE));
-        self.nl.request(nl::CMD_CONNECT, 0, &p)?;
+        // turned away while the driver still finishes the scan that found the room
+        let mut tries = 0;
+        while let Err(e) = self.nl.request(nl::CMD_CONNECT, 0, &p) {
+            tries += 1;
+            if tries >= CONNECT_TRIES {
+                return Err(e);
+            }
+            std::thread::sleep(Duration::from_millis(1000));
+        }
         self.host = Some(net.host);
         let at = Instant::now();
         while !self.associated() {
-            if at.elapsed() > Duration::from_secs(5) {
+            if at.elapsed() > Duration::from_millis(ASSOCIATE_MS) {
                 return Err(format!(
                     "no association with {} on channel {}",
                     mac_text(&net.host),
@@ -208,15 +219,11 @@ impl StationRadio {
 
     /// Whether the room's host is still our access point.
     pub fn associated(&mut self) -> bool {
-        let Some(host) = self.host else { return false };
-        let dump = nl::attr(nl::ATTR_IFINDEX, &self.idx.to_ne_bytes());
-        let Ok(replies) = self.nl.request(nl::CMD_GET_STATION, nl::NLM_F_DUMP, &dump) else {
-            return false;
-        };
-        replies
-            .iter()
-            .flat_map(|r| nl::attrs(r))
-            .any(|(k, v)| k == nl::ATTR_MAC && v == host)
+        // The driver lists no station in a station's dump: the link's carrier says it instead,
+        // up on association and down when the access point lets us go.
+        self.host.is_some()
+            && std::fs::read_to_string(format!("/sys/class/net/{}/carrier", self.ifname))
+                .is_ok_and(|c| c.trim() == "1")
     }
 
     /// Our address in the room, and the host's, written into the neighbor table: a Switch

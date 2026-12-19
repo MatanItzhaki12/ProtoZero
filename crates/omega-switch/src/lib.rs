@@ -695,6 +695,7 @@ fn join_room<'a>(
         });
     let key = net.radio_key(&config.keys);
     radio.associate(&net, &key)?;
+    log("switch: associated with the Switch's room; asking to join");
 
     let mut buf = vec![0u8; 2048];
     let mut answered = Err("no answer".to_string());
@@ -721,11 +722,19 @@ fn join_room<'a>(
         }
     }
     answered.map_err(|e| format!("the join: {e}"))?;
+    log("switch: the Switch's room took our join");
 
     let at = Instant::now();
+    let guess = net.next_address().zip(net.host_member().map(|m| m.ip));
     let (ip, host_ip) = loop {
         if at.elapsed() > Duration::from_millis(ADDRESS_WAIT_MS) {
-            return Err("the room never listed us".into());
+            // no advertisement heard while joined: the address the host gives out next
+            let (ip, host_ip) = guess.ok_or("the room never listed us")?;
+            log(&format!(
+                "switch: no advertisement listed us; taking {}.{}.{}.{}",
+                ip[0], ip[1], ip[2], ip[3]
+            ));
+            break (ip, host_ip);
         }
         std::thread::sleep(Duration::from_millis(50));
         let listed = hearing.take().into_iter().find_map(|f| {

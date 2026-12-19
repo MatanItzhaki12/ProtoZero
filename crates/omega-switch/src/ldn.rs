@@ -445,6 +445,14 @@ impl Network {
         self.members.iter().find(|m| &m.mac == mac)
     }
 
+    /// The address a station joining now is given: the first free index's, on the host's
+    /// subnet, as a host gives them out. For when no advertisement lists us.
+    pub fn next_address(&self) -> Option<[u8; 4]> {
+        let host = self.host_member()?.ip;
+        let index = (1..self.max_members).find(|i| !self.members.iter().any(|m| m.index == *i))?;
+        Some([host[0], host[1], host[2], index + 1])
+    }
+
     /// The room record in the application data: 24 bytes as base-85 text after Pia's header.
     pub fn record(&self) -> Option<[u8; 24]> {
         let head = u16::from_be_bytes([*self.app.first()?, *self.app.get(1)?]) as usize;
@@ -804,6 +812,11 @@ mod tests {
         assert_eq!(net.radio_key(&test_keys()), room.radio_key());
         assert_eq!(net.members, room.members);
         assert_eq!(net.member(&[8; 6]).unwrap().ip, [169, 254, 42, 2]);
+        assert_eq!(
+            net.next_address(),
+            Some([169, 254, 42, 3]),
+            "the next index's"
+        );
         assert_eq!(net.record(), Some([0x41; 24]));
         assert!(net.joinable());
         frame[100] ^= 1;
