@@ -81,6 +81,7 @@ pub mod spawn;
 pub mod ssh;
 pub mod start_notice;
 pub mod stopwatch;
+mod switch_keys;
 pub mod thumb;
 pub mod time_zone;
 pub mod update;

@@ -1431,6 +1431,7 @@ impl App {
         let (now, watch) = (self.now(), self.wifi_watch());
         self.wifi.tick(now, watch);
         self.tick_setup(now);
+        self.tick_keys_page();
         self.tick_friends(now);
         self.tick_hint();
         self.tick_card(now);

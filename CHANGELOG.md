@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Nintendo DS support is gone.** 2.8.0's DS games on melonDS, its DS Game Cards and its
+  screen layouts were never released on their own and are left out of 3.0.0. DS games, saves and
+  states on the card are left where they are; the update takes melonDS's core off the card, and
+  a card that last had a DS game picked starts on the shelf instead.
+- **Switch Local asks for prod.keys and takes it from a phone.** Without the file, the link
+  screen says Needs prod.keys from your Switch and offers ADD FILE: A opens ADD PROD.KEYS over
+  the game, the setup's page with its QR code and address, and a `prod.keys` sent there goes
+  to `BIOS/`, checked, the note saying once it is in place. B goes back to the link screen.
+- **A wider Switch on the link screen.** The Switch drawn in the adapter's place is wider, a
+  Switch's shape, and stays where it hangs: only its radio arcs call out, where the adapter
+  drops into the port.
+- **American spelling on screen.** The cart editor's Game Boy, SNES and Famicom shells are Gray,
+  not Grey.
 - **The phone pages take a phone's second connection.** Game Hint's page and the AI key page
   answered one connection at a time, so a phone fetching the page and its screenshot together,
   or asking again a moment after an answer, could be told 503 Busy; they now take four, still
@@ -25,7 +38,7 @@
   place of the BIOS screen's text, and in the README and on the site, which also uses the helmet as its
   tab icon. The logo is Matan's, made with Gemini; its master is `branding/proto-zero-logo.png`,
   and `task logos` makes every size from it.
-- **Switch Local, to try.** FireRed, LeafGreen and Emerald on gpSP have a third WITH on the
+- **Switch Local.** FireRed, LeafGreen and Emerald on gpSP have a third WITH on the
   link screen, Switch: the handheld opens a room a Switch nearby running FireRed or LeafGreen
   finds in its Union Room or Direct Corner, as it would another Switch, and the game's wireless
   adapter is carried to it. The handheld always hosts, from its second Wi-Fi interface, so home
@@ -172,6 +185,9 @@
   PSP game's own stick setting; numbers stop at their ends, dates read Nov 12, 2026.
 
 ## omega-zero 2.8.0
+
+Never released on its own: what follows ships in Proto-Zero 3.0.0, except Nintendo DS games,
+taken out again before it.
 
 - **Nintendo DS games**, on libretro's melonDS (recompiled, its 3D on a thread of its own), from
   `Games/NDS`. Each stands on the shelf as a **DS Game Card**, drawn after a real one: dark grey,

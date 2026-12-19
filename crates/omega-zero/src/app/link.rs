@@ -189,6 +189,14 @@ impl App {
                 _ => {}
             },
             GameMenu::Linked { .. } => {}
+            GameMenu::Failed {
+                fail: LinkFail::Keys,
+                ..
+            } => match action {
+                Action::GbaDown(Btn::A) => self.open_keys_page(),
+                Action::GbaDown(Btn::B) | Action::GameMenu => self.close_game_menu(),
+                _ => {}
+            },
             GameMenu::Failed { .. } => {
                 if matches!(action, Action::GbaDown(Btn::A | Btn::B) | Action::GameMenu) {
                     self.close_game_menu();

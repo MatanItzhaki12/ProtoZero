@@ -86,6 +86,9 @@ pub enum PausePage {
     HintPhone,
     /// Ask AI's answer.
     HintAnswer,
+    /// The setup's page and its QR code, from the link screen when Switch Local has no
+    /// `prod.keys`: a phone or a computer sends it (switch_keys.rs).
+    Keys,
 }
 
 impl PausePage {
@@ -104,6 +107,7 @@ impl PausePage {
             PausePage::Hint => "GAME HINT",
             PausePage::HintPhone => "ASK ON PHONE",
             PausePage::HintAnswer => "AI HINT",
+            PausePage::Keys => "ADD PROD.KEYS",
         }
     }
 
@@ -167,7 +171,8 @@ impl PausePage {
             | PausePage::Devices
             | PausePage::Hint
             | PausePage::HintPhone
-            | PausePage::HintAnswer => &[],
+            | PausePage::HintAnswer
+            | PausePage::Keys => &[],
             // the game's own achievements, one row each
             PausePage::Controls | PausePage::List => &[],
         }
@@ -189,6 +194,8 @@ impl PausePage {
             PausePage::Hint => Some((PausePage::Main, PauseRow::Hint)),
             PausePage::HintPhone => Some((PausePage::Hint, PauseRow::HintPhone)),
             PausePage::HintAnswer => Some((PausePage::Hint, PauseRow::HintAi)),
+            // B goes back to the link screen: `App::leave_keys_page`
+            PausePage::Keys => None,
         }
     }
 }
@@ -810,7 +817,7 @@ impl App {
                 (from, LIST_SHOWN, 2)
             }
             PausePage::Hint => (0, rows.len(), 3),
-            PausePage::HintPhone => (0, 0, 2),
+            PausePage::HintPhone | PausePage::Keys => (0, 0, 2),
             PausePage::HintAnswer => (0, 0, crate::hint_menu::ANSWER_LINES),
             _ => (0, rows.len(), 1),
         };
@@ -843,6 +850,7 @@ impl App {
                         .to_string()
                 }
                 PausePage::HintPhone => String::new(),
+                PausePage::Keys => self.keys_note(),
                 _ => rows
                     .get(lit)
                     .map(|r| self.pause_note(*r))
@@ -858,10 +866,12 @@ impl App {
             }),
             qr: match menu.page {
                 PausePage::HintPhone => self.hint.qr.clone(),
+                PausePage::Keys => self.setup.keys_qr.clone(),
                 _ => None,
             },
             web: match menu.page {
                 PausePage::HintPhone => self.hint.page.as_ref().map(|p| web_line(p.typed())),
+                PausePage::Keys => self.setup.keys_web.as_ref().map(|w| web_line(w.typed())),
                 _ => None,
             },
         })
@@ -913,6 +923,8 @@ impl App {
                 self.bluetooth.look(now);
             }
             Action::GbaDown(Btn::X) if menu.page == PausePage::Networks => self.wifi.scan(),
+            Action::GbaDown(Btn::Y) if menu.page == PausePage::Keys => self.admit_keys_device(),
+            Action::GbaDown(Btn::B) if menu.page == PausePage::Keys => self.leave_keys_page(),
             Action::GbaDown(Btn::B) => match menu.page.parent() {
                 Some((page, row)) => self.pause_at(page, row),
                 None => self.close_pause_menu(),

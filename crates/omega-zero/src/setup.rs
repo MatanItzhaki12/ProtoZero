@@ -69,6 +69,15 @@ pub struct SetupState {
     pub(crate) address: Option<IpAddr>,
     /// The step the lid was shut on, to wake back on.
     pub(crate) dozed_on: Option<Phase>,
+    /// The setup's page again, served from ADD PROD.KEYS while it shows, and its QR code.
+    pub(crate) keys_web: Option<SetupWeb>,
+    pub(crate) keys_qr: Option<Qr>,
+    /// Why ADD PROD.KEYS could not serve the page, for its note.
+    pub(crate) keys_said: Option<String>,
+    /// How many files the page had put in place when BIOS/'s `prod.keys` was last checked, and
+    /// whether it held the keys then: checked as files arrive, not each frame.
+    pub(crate) keys_arrived: usize,
+    pub(crate) keys_ok: bool,
 }
 
 impl App {

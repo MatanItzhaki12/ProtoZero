@@ -188,8 +188,8 @@ and not others, at a steady 60 frames a second.
 ## Releasing
 
 1. Write what changed under `## Unreleased` in `CHANGELOG.md`, for the people who play on it.
-2. `scripts/version.sh small` for a fix, or `big` for new features. It bumps every crate and
-   names the section.
+2. `scripts/version.sh small` for a fix, `big` for new features, or `major` for a new name or
+   a system taken away. It bumps every crate and names the section.
 3. Commit and push to `main`. CI tests, builds the card tree and the System update, and publishes
    `v<version>`. A console on Wi-Fi finds it in Settings › Update.
 

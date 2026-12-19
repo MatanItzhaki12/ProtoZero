@@ -2059,7 +2059,174 @@ fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
             ..
         })
     ));
-    assert_eq!(LinkFail::Keys.line(), "Put prod.keys in BIOS");
+    assert_eq!(LinkFail::Keys.line(), "Needs prod.keys from your Switch");
+    assert_eq!(
+        LinkActions::of(app.game_menu().unwrap()),
+        LinkActions::Keys,
+        "the bar offers to add the file"
+    );
+}
+
+/// A radio that says it has joined a home network as soon as it is asked anything.
+#[derive(Clone, Default)]
+struct JoinedRadio(Arc<std::sync::Mutex<Vec<omega_zero::wifi::WifiNews>>>);
+
+impl omega_zero::wifi::WifiJobs for JoinedRadio {
+    fn present(&self) -> bool {
+        true
+    }
+
+    fn ask(&mut self, _job: omega_zero::wifi::WifiJob) {}
+
+    fn news(&mut self) -> Vec<omega_zero::wifi::WifiNews> {
+        std::mem::take(&mut self.0.lock().unwrap())
+    }
+}
+
+/// Emerald seated on gpSP, the link screen up with Switch picked, A pressed with no prod.keys
+/// on the card and the link failed for it.
+fn switch_without_keys(d: &TempDir, online: bool) -> App {
+    common::write_retail_header(d, "Pokemon Emerald", "POKEMON EMER", "BPEE");
+    if online {
+        // Wi-Fi left on, as a handheld that joined its home network before
+        let mut state = omega_store::read_app_state(d.path());
+        state.wifi = true;
+        write_app_state(d.path(), &state).unwrap();
+    }
+    let mut app = seated_on_gpsp(d);
+    if online {
+        let radio = JoinedRadio::default();
+        radio
+            .0
+            .lock()
+            .unwrap()
+            .push(omega_zero::wifi::WifiNews::Status(
+                omega_zero::wifi::Status {
+                    enabled: true,
+                    state: "COMPLETED".into(),
+                    ssid: Some(b"Home".to_vec()),
+                    ip: Some("192.168.1.20".into()),
+                    ..omega_zero::wifi::Status::default()
+                },
+            ));
+        app.set_wifi_jobs(Box::new(radio));
+        app.use_setup_address("127.0.0.1".parse().unwrap());
+        app.tick_ms(app.now() + 16);
+    }
+    app.apply(Action::GameMenu);
+    app.apply(Action::GbaDown(Btn::Up));
+    app.apply(Action::GbaDown(Btn::Left));
+    assert_eq!(
+        value(&app, LinkField::With),
+        Some(RowValue::Choice("Switch"))
+    );
+    app.apply(Action::GbaDown(Btn::A));
+    let deadline = Instant::now() + BAIL;
+    while !matches!(
+        app.game_menu(),
+        Some(GameMenu::Failed {
+            fail: LinkFail::Keys,
+            ..
+        })
+    ) {
+        app.update(1.0 / 60.0);
+        std::thread::sleep(Duration::from_millis(1));
+        assert!(Instant::now() < deadline, "{:?}", app.game_menu());
+    }
+    app
+}
+
+/// Without prod.keys, the failed link's bar says B CLOSE and A ADD FILE; A opens ADD
+/// PROD.KEYS over the game, which with no Wi-Fi says to join one, and B comes back to the
+/// link screen with Switch still picked.
+#[test]
+fn without_prod_keys_a_adds_the_file_and_b_comes_back_to_the_link_screen() {
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    let mut app = switch_without_keys(&d, false);
+    assert_eq!(LinkActions::Keys.action(Side::Left), ("CLOSE", "B"));
+    assert_eq!(LinkActions::Keys.action(Side::Right), ("ADD FILE", "A"));
+    app.apply(Action::GbaDown(Btn::A));
+    assert!(app.game_menu().is_none(), "the link screen gave way");
+    let view = app.pause_view().expect("ADD PROD.KEYS is up at once");
+    assert_eq!(view.title, "ADD PROD.KEYS");
+    assert!(
+        view.note.starts_with("Join a Wi-Fi network first"),
+        "{}",
+        view.note
+    );
+    assert!(view.qr.is_none() && view.web.is_none());
+    app.apply(Action::GbaDown(Btn::B));
+    assert!(app.pause_view().is_none());
+    assert!(matches!(app.game_menu(), Some(GameMenu::Pick(_))));
+    assert_eq!(
+        value(&app, LinkField::With),
+        Some(RowValue::Choice("Switch"))
+    );
+}
+
+/// On a Wi-Fi, ADD PROD.KEYS serves the setup's page with its QR code and address; a
+/// prod.keys sent to it lands in BIOS/, the note says so, and the page's "I'm done" goes back
+/// to the link screen.
+#[test]
+fn on_wifi_add_prod_keys_takes_the_file_from_a_phone() {
+    use std::io::{Read, Write};
+    let d = common::tmp_root_with_carts(&["Zzz"]);
+    let mut app = switch_without_keys(&d, true);
+    app.apply(Action::GbaDown(Btn::A));
+    let view = app.pause_view().unwrap();
+    assert!(view.qr.is_some(), "no QR code: {}", view.note);
+    assert!(view
+        .web
+        .as_deref()
+        .is_some_and(|w| w.starts_with("or go to ")));
+    assert!(view.note.starts_with("Send prod.keys"), "{}", view.note);
+    let url = app.keys_url().unwrap();
+    let ask = |method: &str, path: &str, cookie: &str, body: &[u8]| -> String {
+        let rest = url.strip_prefix("http://").unwrap();
+        let (host, base) = rest.split_at(rest.find('/').unwrap());
+        let mut s = std::net::TcpStream::connect(host).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        write!(
+            s,
+            "{method} {base}{path} HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        )
+        .unwrap();
+        s.write_all(body).unwrap();
+        let mut out = String::new();
+        let _ = s.read_to_string(&mut out);
+        out
+    };
+    let first = ask("GET", "", "", b"");
+    let cookie = first
+        .lines()
+        .find_map(|l| l.strip_prefix("Set-Cookie: "))
+        .and_then(|c| c.split(';').next())
+        .expect("a cookie")
+        .to_string();
+    let keys = omega_switch::keys::NEEDED
+        .iter()
+        .map(|name| format!("{name} = {}", "0a".repeat(16)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let sent = ask(
+        "PUT",
+        &format!("put?name=prod.keys&size={}&offset=0", keys.len()),
+        &cookie,
+        keys.as_bytes(),
+    );
+    assert!(sent.starts_with("HTTP/1.1 200"), "{sent}");
+    assert!(d.path().join("BIOS/prod.keys").exists());
+    app.tick_ms(app.now() + 16);
+    assert_eq!(
+        app.pause_view().unwrap().note,
+        "prod.keys is in place: B, then LINK again"
+    );
+    assert!(ask("POST", "done", &cookie, b"").starts_with("HTTP/1.1 200"));
+    app.tick_ms(app.now() + 16);
+    assert!(app.pause_view().is_none(), "still on ADD PROD.KEYS");
+    assert!(matches!(app.game_menu(), Some(GameMenu::Pick(_))));
+    assert!(app.keys_url().is_none(), "the page still runs");
 }
 
 /// A Gen 3 game without the wireless adapter, Ruby here, has no Switch to pick.

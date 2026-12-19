@@ -121,14 +121,14 @@ impl LinkFail {
             LinkFail::Radio => "The radio did not come up",
             LinkFail::NobodyCame => "Nobody arrived",
             LinkFail::PeerVanished => "The other player vanished",
-            LinkFail::Cancelled => "Cancelled",
+            LinkFail::Cancelled => "Canceled",
             LinkFail::Lobby => "The online lobby did not answer",
             LinkFail::Refused => "The room would not let us in",
             LinkFail::OtherCore => "The room runs another emulator",
             LinkFail::NoWifi => "Join a Wi-Fi network first",
             LinkFail::Password => "Wrong or missing password",
             LinkFail::Port => "Another app holds port 55435",
-            LinkFail::Keys => "Put prod.keys in BIOS",
+            LinkFail::Keys => "Needs prod.keys from your Switch",
         }
     }
 }

@@ -1,5 +1,5 @@
 use omega_ui::kit::fade::stepped;
-use omega_ui::link_art::{ADAPTER_H, ADAPTER_W, CONNECTOR_H, PLUG_H, TIP_H};
+use omega_ui::link_art::{ADAPTER_H, ADAPTER_W, CONNECTOR_H, PLUG_H, SWITCH_W, TIP_H};
 use omega_ui::{Draw, TexId, SPRITE_PX};
 use omega_zero::app::{GameMenu, LinkRow};
 use omega_zero::link_kind::LinkKind;
@@ -135,7 +135,7 @@ fn sprites() -> LinkSprites {
         arcs_right: [s(6, 5, 14), s(7, 7, 22), s(8, 9, 30)],
         arcs_left: [s(9, 5, 14), s(10, 7, 22), s(11, 9, 30)],
         clicks: s(12, 52, 10),
-        switch: s(13, ADAPTER_W, ADAPTER_H),
+        switch: s(13, SWITCH_W, ADAPTER_H),
     }
 }
 
@@ -155,9 +155,15 @@ fn drawn_with_switch(menu: GameMenu, now: u64) -> (LinkSprites, Vec<Draw>) {
 
 #[test]
 fn a_link_with_a_switch_shows_the_switch_where_the_adapter_hangs() {
+    const _: () = assert!(SWITCH_W > ADAPTER_W, "the Switch is wider than the adapter");
+    let (s, picking) = drawn(GameMenu::Pick(LinkRow::Host), LinkKind::Wireless, 0);
+    let hangs = find(&picking, s.adapter.tex).unwrap();
+    let centre = hangs.0 + hangs.2 / 2.0;
     for (menu, now) in [
         (GameMenu::Pick(LinkRow::Host), 0),
         (working(LinkRow::Host, 0), 800),
+        (linked(800, 1_000), 2_000),
+        (failed(1_000), 1_100),
     ] {
         let (s, adapter) = drawn(menu, LinkKind::Wireless, now);
         let (_, switch) = drawn_with_switch(menu, now);
@@ -166,16 +172,23 @@ fn a_link_with_a_switch_shows_the_switch_where_the_adapter_hangs() {
             None,
             "no adapter beside the Switch"
         );
+        let at = find(&switch, s.switch.tex).unwrap();
         assert_eq!(
-            find(&switch, s.switch.tex),
-            find(&adapter, s.adapter.tex),
-            "the Switch hangs and drops where the adapter does"
+            at.1, hangs.1,
+            "the Switch moved off where it hangs: {menu:?}"
         );
-        // the radio arcs still call out from its sides
-        assert!(
-            find(&switch, s.arcs_right[0].tex).is_some()
-                == find(&adapter, s.arcs_right[0].tex).is_some()
+        assert_eq!(
+            at.0 + at.2 / 2.0,
+            centre,
+            "the Switch is off the middle: {menu:?}"
         );
+        assert_eq!(at.2, SWITCH_W as f32 * PX);
+        // the radio arcs still call out from its sides, past its wider edges
+        let arc = find(&switch, s.arcs_right[0].tex);
+        assert_eq!(arc.is_some(), find(&adapter, s.arcs_right[0].tex).is_some());
+        if let Some(arc) = arc {
+            assert!(arc.0 > at.0 + at.2, "an arc over the Switch");
+        }
     }
 }
 

@@ -207,7 +207,7 @@ impl App {
         }
     }
 
-    fn take_web_event(&mut self, event: WebEvent) {
+    pub(crate) fn take_web_event(&mut self, event: WebEvent) {
         match event {
             WebEvent::Done => {
                 // the page asked before it said so

@@ -5,6 +5,7 @@
 #
 #   scripts/version.sh small   a small update or a bug fix: 2.1.0 to 2.1.1
 #   scripts/version.sh big     a big feature release: 2.1.1 to 2.2.0
+#   scripts/version.sh major   a new name, or a system taken away: 2.8.0 to 3.0.0
 #
 # Write what changed under "## Unreleased" in CHANGELOG.md first; the script stops without it.
 set -eu
@@ -20,8 +21,9 @@ patch="${rest#*.}"
 case "$kind" in
 small) next="$major.$minor.$((patch + 1))" ;;
 big) next="$major.$((minor + 1)).0" ;;
+major) next="$((major + 1)).0.0" ;;
 *)
-	echo "usage: scripts/version.sh small|big   (now $current)" >&2
+	echo "usage: scripts/version.sh small|big|major   (now $current)" >&2
 	exit 2
 	;;
 esac

@@ -223,13 +223,13 @@ fn own_colours(platform: Platform) -> Vec<(&'static str, Shell)> {
             ("Drill Dozer Red", gba("V49")),
         ],
         Platform::Gb | Platform::Gbc => vec![
-            ("Game Boy Grey", omega_ui::DMG_SHELL),
+            ("Game Boy Gray", omega_ui::DMG_SHELL),
             ("Game Boy Black", omega_ui::DUAL_MODE_SHELL),
             ("Color Clear", omega_ui::GB_CLEAR_SHELL),
         ],
         Platform::Snes => vec![
-            ("SNES Grey", omega_ui::SNES_SHELL),
-            ("Famicom Grey", omega_ui::SFC_SHELL),
+            ("SNES Gray", omega_ui::SNES_SHELL),
+            ("Famicom Gray", omega_ui::SFC_SHELL),
         ],
         Platform::Psp => vec![("Smoke", omega_ui::UMD_SHELL)],
         Platform::Ps1 => vec![(

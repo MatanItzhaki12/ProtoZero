@@ -20,12 +20,13 @@ use omega_ui::kit::panel::panel_face;
 use omega_ui::kit::pixel::quad;
 use omega_ui::kit::row::panel_height;
 use omega_ui::link_art::{
-    ADAPTER_H, ADAPTER_W, CABLE_W, CLICKS_H, CLICKS_W, CONNECTOR_H, PLUG_H, RINGS, TIP_H,
+    ADAPTER_H, CABLE_W, CLICKS_H, CLICKS_W, CONNECTOR_H, PLUG_H, RINGS, TIP_H,
 };
 use omega_ui::{ease, stage_y, Draw, Millis, TexId, UndoFace, SPRITE_PX};
 
 use crate::app::{App, GameMenu, LinkRow};
 use crate::link_kind::LinkKind;
+use crate::link_start::LinkFail;
 use crate::list_view::{RowLabel, RowValue, TypingView, ViewRow};
 use crate::nav::progress;
 use crate::screens::bar::BarSet;
@@ -235,7 +236,8 @@ fn role_of(menu: GameMenu) -> LinkRow {
 /// The art for `menu` at `now` over `kind` of link, the cable running up from `cable_top` (art
 /// pixels down the screen) to the plug: the cable, the plug or the adapter, then the port over
 /// them, so the plug's tip and the adapter's connector go into it, then the clicks or the arcs.
-/// A link with a Switch (`switch`) goes over the adapter, but shows the Switch in its place.
+/// A link with a Switch (`switch`) goes over the adapter, but shows the wider Switch in its
+/// place, which stays put while its arcs call out.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_link_art(
     menu: GameMenu,
@@ -276,9 +278,15 @@ pub fn draw_link_art(
         }
         LinkKind::Wireless => {
             let body = (ADAPTER_H - CONNECTOR_H) as i32;
-            let top = port + adapter_bottom(menu, now) - body;
-            let half = ADAPTER_W as i32 / 2;
+            // a Switch hangs where the adapter waits to be picked and stays there, unshaken:
+            // only its arcs call out
+            let (bottom, dx) = match switch {
+                true => (ADAPTER_PICK, 0),
+                false => (adapter_bottom(menu, now), dx),
+            };
+            let top = port + bottom - body;
             let shown = if switch { s.switch } else { s.adapter };
+            let half = shown.w as i32 / 2;
             out.push(shown.at(mid - half + dx, top));
             out.push(s.port.at(0, port));
             for (i, alpha) in arc_alphas(menu, now).into_iter().enumerate() {
@@ -524,6 +532,9 @@ pub enum LinkActions {
     Linked,
     /// Failed: A OK alone.
     Failed,
+    /// Failed for want of the player's `prod.keys`: B CLOSE, A ADD FILE, which opens a page a
+    /// phone or a computer sends it from.
+    Keys,
     /// Picking, on a row A types on: B RETURN, A EDIT.
     Edit,
     /// Linked a moment ago, or unplugging: nothing to press, both actions empty.
@@ -531,11 +542,12 @@ pub enum LinkActions {
 }
 
 impl LinkActions {
-    pub const ALL: [LinkActions; 6] = [
+    pub const ALL: [LinkActions; 7] = [
         LinkActions::Pick,
         LinkActions::Working,
         LinkActions::Linked,
         LinkActions::Failed,
+        LinkActions::Keys,
         LinkActions::Idle,
         LinkActions::Edit,
     ];
@@ -555,6 +567,8 @@ impl LinkActions {
             (LinkActions::Pick, Side::Right) => ("LINK", "A"),
             (LinkActions::Linked, Side::Right) => ("END LINK", "A"),
             (LinkActions::Failed, Side::Right) => ("OK", "A"),
+            (LinkActions::Keys, Side::Left) => ("CLOSE", "B"),
+            (LinkActions::Keys, Side::Right) => ("ADD FILE", "A"),
             (LinkActions::Failed | LinkActions::Idle, Side::Left)
             | (LinkActions::Working | LinkActions::Idle, Side::Right) => ("", ""),
         }
@@ -566,6 +580,10 @@ impl LinkActions {
             GameMenu::Pick(_) | GameMenu::Rooms { .. } => LinkActions::Pick,
             GameMenu::Working { .. } => LinkActions::Working,
             GameMenu::Linked { opened: true, .. } => LinkActions::Linked,
+            GameMenu::Failed {
+                fail: LinkFail::Keys,
+                ..
+            } => LinkActions::Keys,
             GameMenu::Failed { .. } => LinkActions::Failed,
             GameMenu::Linked { .. } | GameMenu::Unplug { .. } => LinkActions::Idle,
         }
@@ -604,7 +622,7 @@ pub fn link_bar_place(menu: GameMenu, now: Millis) -> (LinkActions, u32) {
 /// The link screen's bar: each pair of actions uploaded, and the hints between picking's.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LinkBar {
-    pub sets: [BarSet; 6],
+    pub sets: [BarSet; LinkActions::ALL.len()],
     pub hints: Option<TexId>,
 }
 

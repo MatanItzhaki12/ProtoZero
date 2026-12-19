@@ -117,6 +117,7 @@ mod toast;
 mod top_bar;
 mod umd_spin;
 mod update_channel;
+mod version_script;
 mod volume;
 mod wallpaper;
 mod wifi;

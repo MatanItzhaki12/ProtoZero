@@ -211,7 +211,8 @@ fn a_wireless_link_seats_the_adapter_on_the_port() {
     );
 }
 
-/// The Switch hangs where the adapter would, its grey controllers either side of a dark screen.
+/// The Switch hangs where the adapter would, wider, its grey controllers either side of a dark
+/// screen.
 #[test]
 fn a_link_with_a_switch_draws_a_switch_over_the_port() {
     let (sprites, faces) = sprites_and_faces();
@@ -229,7 +230,8 @@ fn a_link_with_a_switch_draws_a_switch_over_the_port() {
         screen.iter().all(|&c| c < 0x40),
         "no dark screen: {screen:?}"
     );
-    for x in [mid() - 36, mid() + 36] {
+    // the controllers stand past where the adapter's sides would, the Switch being wider
+    for x in [mid() - 48, mid() + 48] {
         let side = art_at(&px, x, top + 40);
         assert!(
             side.iter().all(|&c| c > 0x90) && (side[0] as i32 - side[2] as i32).abs() < 20,

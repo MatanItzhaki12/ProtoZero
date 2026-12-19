@@ -52,6 +52,11 @@ tasks:
     cmds:
       - sh scripts/version.sh big
 
+  version:major:
+    desc: Name the next major release (2.8.0 to 3.0.0), for a new name or a system taken away, from the changelog's Unreleased section
+    cmds:
+      - sh scripts/version.sh major
+
   test:
     desc: Run the whole test suite
     cmds:

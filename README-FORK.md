@@ -440,15 +440,21 @@ it on the keyboard).
   `saves/gpSP/.netplay/`.
 - Settings › Gameplay › Online Play holds the same Name and Relay.
 
-### Switch Local (to try)
+### Switch Local
 
 WITH › **Switch** links FireRed, LeafGreen or Emerald on gpSP with FireRed or LeafGreen on a
 Nintendo Switch nearby, through the game's wireless adapter.
 
-1. Put `prod.keys`, dumped from your own Switch, in `BIOS/`. Without it A on the link screen
-   says so.
+1. Put `prod.keys`, dumped from your own Switch, in `BIOS/`. Proto-Zero carries none of the
+   Switch's own keys. Without the file, A on the link screen says **Needs prod.keys from your
+   Switch**, and its bar offers **ADD FILE**: A opens **ADD PROD.KEYS** over the game, the
+   setup's page served again with its QR code for a phone and its address for a computer's
+   browser (on a Wi-Fi; without one it says to join one first). Send `prod.keys` there and the
+   page puts it in `BIOS/` and checks it holds what Switch Local needs; the note says once it
+   is in place. B, or the page's I'm Done, goes back to the link screen to link again.
 2. In the game, SELECT + MENU, WITH › Switch, A. The link screen shows a Switch where the
-   wireless adapter hangs for the other links.
+   wireless adapter hangs for the other links, wider, staying where it hangs while its radio
+   arcs call out either side.
 3. Upstairs in a Pokémon Center, at the Direct Corner, pick the Trade Center or the Colosseum
    and **become the leader**. On the Switch, pick the same and JOIN GROUP: the handheld shows up
    after a few seconds.
@@ -492,6 +498,9 @@ Nintendo Switch nearby, through the game's wireless adapter.
   kind, the datagrams each way and each Switch's stream (`switch: trace …` in the log). Delete
   the file to stop it.
 - Ruby and Sapphire have no wireless adapter, so they have no Switch to pick.
+- What comes from where: the radio's keys are worked out from your `prod.keys`; FireRed and
+  LeafGreen's Pia game key, the GBA app's LDN passphrase and its ids are public constants
+  (kinnay's NintendoClients wiki, tornadus/frlg-ldn-trade) kept in the code.
 
 ## Saves and Save Backup
 
@@ -909,7 +918,8 @@ to 2.2.0), and a small update or a bug fix the last (2.1.0 to 2.1.1). The fork's
 at 2.0.0; 1.2.0 and before are upstream's. To release:
 
 1. Write what changed under `## Unreleased` in `CHANGELOG.md`.
-2. `scripts/version.sh small` or `big` (or `task version:small`, `task version:big`): it bumps
+2. `scripts/version.sh small`, `big` or `major` (or `task version:small`, `task version:big`,
+   `task version:major`): it bumps
    every crate's version and `Cargo.lock`, names the Unreleased section, and starts a fresh one
    over it.
 3. Commit and push to `main`.
