@@ -22,6 +22,7 @@ trap 'rm -rf "$tmp"' EXIT
 # file name, then the title in the strip
 strips=(
   "highlights|HIGHLIGHTS"
+  "added|ADDED BY PROTO-ZERO"
   "screens|SCREENS"
   "switch-local|SWITCH LOCAL"
   "supported-devices|SUPPORTED DEVICES"

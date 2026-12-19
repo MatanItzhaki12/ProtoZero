@@ -99,6 +99,74 @@ Nintendo Switch, Bluetooth headphones, save backups and updates from the console
 </tr>
 </table>
 
+<a name="added-by-proto-zero"></a>
+<img src="site/media/readme/added.png" width="760" alt="Added by Proto-Zero">
+
+Everything below is new since [Omega Zero 1.2.0](https://github.com/oauramos/omega-zero), the
+release Proto-Zero began from. The shelf, the carts and their labels, the menus, the themes,
+GBA, Game Boy, SNES and PlayStation play with their emulators, rewind, brightness and the blue
+light filter, and the Bluetooth and POWER menus are all Omega Zero's; the [user guide](README-FORK.md) covers each addition
+in full.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Systems and emulators**
+- **PSP**, on PPSSPP, with each game as a UMD that spins up as it goes in
+- A default emulator per system, and the per-game pick on START
+- Run-Ahead on gpSP, for a press answered a frame sooner
+
+**On the shelf**
+- Slot's buttons, brought back
+- **Favorites** and **Recents** shelves, and an order by play time
+- **L2** to the first cart, **R2** to a random one
+- The **cart editor** (SELECT + START): color, shape and finish for any cart
+- Clear and glitter shells that show the board inside, and a holo sheen on their labels
+- Menu sounds and a shelf tune, both synthesized as they play
+
+</td>
+<td width="50%" valign="top">
+
+**In a game**
+- Slot's in-game menu, over the game, paused
+- A save state switcher, **undo save** and **undo load**
+- Fast forward at your chosen speed, locked on with L2 + R2, and turbo buttons
+- Screen filters (LCD, Grid or Off), color correction, frame blending and Game Boy palettes,
+  each also on a SELECT shortcut
+- Screenshots on SELECT + X
+- Game clocks that follow your time zone
+- **Game Hint**: ask an AI about where you are in the game, on the handheld or your phone
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Online and nearby**
+- **RetroAchievements**, with hardcore mode and unlocks kept until you're back online
+- **Link play** for GBA games: handheld to handheld, with RetroArch on a PC, or online through
+  RetroArch's lobby
+- **Switch Local**: trades and battles with FireRed and LeafGreen on a Nintendo Switch
+- **Friends**: friend codes, who's online and what they play, room invites
+- **Save Backup** to a NAS, and backups kept on the handheld
+- **Bluetooth headphones**, with AirPods and Galaxy Buds controls
+
+</td>
+<td width="50%" valign="top">
+
+**The handheld**
+- **First-boot setup**: Wi-Fi, the clock, then games, BIOS files and `prod.keys` sent from a
+  phone or a computer by QR code
+- **Updates** downloaded and installed from Settings
+- Lid Power Off: a shut lid powers off after the time you pick
+- Every slow job on a thread of its own, so a frame never waits on the card
+- Fixes for running all day on the RG SP
+
+</td>
+</tr>
+</table>
+
 <a name="screens"></a>
 <img src="site/media/readme/screens.png" width="760" alt="Screens">
 
