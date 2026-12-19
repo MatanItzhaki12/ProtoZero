@@ -12,17 +12,17 @@ use crate::ldn::{Room, ETH_P_LDN};
 use crate::nl::{self, Nl};
 use crate::pia;
 
-const CCMP: u32 = 0x000f_ac04;
-const PSK: u32 = 0x000f_ac02;
-const RSN_IE: [u8; 22] = [
+pub(crate) const CCMP: u32 = 0x000f_ac04;
+pub(crate) const PSK: u32 = 0x000f_ac02;
+pub(crate) const RSN_IE: [u8; 22] = [
     0x30, 0x14, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00,
     0x00, 0x0f, 0xac, 0x02, 0x0c, 0x00,
 ];
-const IFTYPE_STATION: u32 = 2;
+pub(crate) const IFTYPE_STATION: u32 = 2;
 const IFTYPE_AP: u32 = 3;
 const CMD_GET_INTERFACE: u8 = 5;
 
-fn run(program: &str, args: &[&str]) {
+pub(crate) fn run(program: &str, args: &[&str]) {
     let _ = Command::new(program).args(args).output();
 }
 
@@ -174,7 +174,7 @@ impl Drop for Advertiser {
     }
 }
 
-fn freq(channel: u8) -> u32 {
+pub(crate) fn freq(channel: u8) -> u32 {
     2407 + 5 * channel as u32
 }
 
@@ -206,13 +206,13 @@ pub fn channel_of(nl: &mut Nl, ifname: &str) -> Option<u8> {
         })
 }
 
-fn set_iftype(nl: &mut Nl, idx: u32, t: u32) -> Result<(), String> {
+pub(crate) fn set_iftype(nl: &mut Nl, idx: u32, t: u32) -> Result<(), String> {
     let mut p = nl::attr(nl::ATTR_IFINDEX, &idx.to_ne_bytes());
     p.extend(nl::attr(nl::ATTR_IFTYPE, &t.to_ne_bytes()));
     nl.request(nl::CMD_SET_INTERFACE, 0, &p).map(|_| ())
 }
 
-fn mac_text(mac: &[u8; 6]) -> String {
+pub(crate) fn mac_text(mac: &[u8; 6]) -> String {
     mac.iter()
         .map(|b| format!("{b:02x}"))
         .collect::<Vec<_>>()
@@ -469,7 +469,7 @@ impl Drop for Radio {
 }
 
 /// An ARP request, sent straight to the station it asks about.
-fn arp_request(from: [u8; 6], ours: [u8; 4], to: [u8; 6], theirs: [u8; 4]) -> Vec<u8> {
+pub(crate) fn arp_request(from: [u8; 6], ours: [u8; 4], to: [u8; 6], theirs: [u8; 4]) -> Vec<u8> {
     let mut f = to.to_vec();
     f.extend_from_slice(&from);
     f.extend_from_slice(&[0x08, 0x06]); // ARP
@@ -481,7 +481,7 @@ fn arp_request(from: [u8; 6], ours: [u8; 4], to: [u8; 6], theirs: [u8; 4]) -> Ve
     f
 }
 
-fn packet_socket(ifindex: u32, proto: u16) -> i32 {
+pub(crate) fn packet_socket(ifindex: u32, proto: u16) -> i32 {
     let fd = unsafe {
         libc::socket(
             libc::AF_PACKET,

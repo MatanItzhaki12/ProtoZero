@@ -19,14 +19,14 @@ const JOIN_REPLIES: u32 = 5;
 const UPDATE_EVERY_MS: u64 = 2000;
 const PROBE_FIRST_MS: u64 = 117;
 const PROBE_EVERY_MS: u64 = 302;
-const RESEND_MS: u64 = 200;
+pub(crate) const RESEND_MS: u64 = 200;
 /// A frame missing from a Switch's stream this long is not coming: it does not send one again,
 /// and its frames held behind the gap go on without it, or the leader's game stops hearing it.
-const GAP_GIVE_UP_MS: u64 = 300;
+pub(crate) const GAP_GIVE_UP_MS: u64 = 300;
 /// A station's frames held behind a gap, past which the gap is given up at once.
-const HELD: usize = 32;
+pub(crate) const HELD: usize = 32;
 /// Where both sides' reliable sequences start.
-const FIRST_SEQ: u16 = 0xfff0;
+pub(crate) const FIRST_SEQ: u16 = 0xfff0;
 /// Frames in flight to a station, under the 20 its receive queue holds.
 const IN_FLIGHT: usize = 12;
 /// Parent frames waiting for a station before the oldest is dropped.
@@ -140,21 +140,21 @@ pub struct Host {
 /// Datagrams to send: destination address and bytes.
 pub type Out = Vec<([u8; 4], Vec<u8>)>;
 
-fn be16(b: &[u8]) -> u16 {
+pub(crate) fn be16(b: &[u8]) -> u16 {
     u16::from_be_bytes([b[0], b[1]])
 }
 
-fn le32(b: &[u8]) -> u32 {
+pub(crate) fn le32(b: &[u8]) -> u32 {
     u32::from_le_bytes([b[0], b[1], b[2], b[3]])
 }
 
 /// Sequence order with wraparound.
-fn before(a: u16, b: u16) -> bool {
+pub(crate) fn before(a: u16, b: u16) -> bool {
     (b.wrapping_sub(a) as i16) > 0
 }
 
 /// An adapter frame: 'W', its kind, the length after this header (LE), the rest.
-fn w_frame(kind: u8, rest: &[u8]) -> Vec<u8> {
+pub(crate) fn w_frame(kind: u8, rest: &[u8]) -> Vec<u8> {
     let mut f = vec![b'W', kind];
     f.extend_from_slice(&(rest.len() as u16).to_le_bytes());
     f.extend_from_slice(rest);
@@ -944,7 +944,7 @@ impl Host {
 
 /// A stream message: flags (15 opens the stream, 7 after, 0 an acknowledgement), length,
 /// sequence, the sender's oldest unacknowledged, 0, the frame.
-fn wrap(flags: u8, seq: u16, low: u16, data: &[u8]) -> Vec<u8> {
+pub(crate) fn wrap(flags: u8, seq: u16, low: u16, data: &[u8]) -> Vec<u8> {
     let mut w = vec![flags];
     w.extend_from_slice(&(data.len() as u16).to_be_bytes());
     w.extend_from_slice(&seq.to_be_bytes());

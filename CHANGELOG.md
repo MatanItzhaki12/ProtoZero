@@ -58,6 +58,12 @@
   numbers mapped between the two. The game's request for the Switch's party after the trade,
   which reached the Switch mid-round and came back as Bad EGGs, waits until the round is
   answered, and a request the Switch was too busy to take is asked again.
+  The handheld can join a Switch's room too, to try. While its game leads no group, the handheld
+  looks for a Switch leading a FireRed or LeafGreen group every few seconds, hearing the room's
+  adverts through `System/ldnadv.ko`, which now also catches the action frames its Wi-Fi driver
+  would drop. Finding one, it joins the room as a Switch would, and its game sees the Switch's
+  group under JOIN GROUP; once the game becomes a leader itself, the handheld leaves the Switch's
+  room and hosts as before. The new module takes effect after a restart.
   A Switch now sees the room: it takes only adverts sent to every BSSID, which the handheld's
   kernel lets no access point send, so `System/ldnadv.ko`, a small kernel module of
   Proto-Zero's own (source in `crates/omega-switch/kmod/`, and with the release under

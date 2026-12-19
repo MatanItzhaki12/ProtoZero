@@ -5,6 +5,7 @@
 
 use std::collections::VecDeque;
 
+use crate::client::{Client as PiaClient, ClientEvent};
 use crate::session::{Event, Host};
 use crate::shim::{self, Lead};
 
@@ -289,6 +290,144 @@ impl Bridge {
     }
 }
 
+/// How often a Switch's room is broadcast to the game: gpSP forgets a group it has not heard
+/// from in 255 frames.
+const FOLLOW_BROADCAST_MS: u64 = 1000;
+
+/// What the game did that the room it follows must hear of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FollowStep {
+    /// Nothing more.
+    None,
+    /// The game broadcasts: it leads a group of its own, and the room is left for that.
+    Leads,
+}
+
+/// The handheld's game as the child of a Switch's group: the Switch's room shown to the game as
+/// a group to join, its connect request put to the Switch, and their data frames passed each
+/// way.
+pub struct Follow {
+    beacon: [u8; 24],
+    /// The group's adapter id as the game sees it, and the one the game is given on joining.
+    devid: u16,
+    child_devid: u16,
+    asked: bool,
+    slot: Option<u8>,
+    next_broadcast_ms: u64,
+    to_core: VecDeque<Vec<u8>>,
+}
+
+impl Follow {
+    pub fn new(beacon: [u8; 24], devid: u16, child_devid: u16) -> Follow {
+        Follow {
+            beacon,
+            devid: devid.max(1),
+            child_devid: child_devid.max(1),
+            asked: false,
+            slot: None,
+            next_broadcast_ms: 0,
+            to_core: VecDeque::new(),
+        }
+    }
+
+    /// The room's record changed.
+    pub fn set_beacon(&mut self, beacon: [u8; 24]) {
+        self.beacon = beacon;
+    }
+
+    /// The game is in the Switch's group.
+    pub fn joined(&self) -> bool {
+        self.slot.is_some()
+    }
+
+    fn accept(&mut self, slot: u8) {
+        self.slot = Some(slot);
+        let header = self.child_devid as u32 | (slot as u32) << 16;
+        self.to_core.push_back(packet(CONNECT_ACK, header, &[], 16));
+    }
+
+    /// A packet the core sent its peers.
+    pub fn from_core(&mut self, p: &[u8], client: &mut PiaClient) -> FollowStep {
+        if p.len() < 12 || p[..4] != MAGIC {
+            return FollowStep::None;
+        }
+        let (kind, header) = (be32(&p[4..]), be32(&p[8..]));
+        match kind {
+            BROADCAST => return FollowStep::Leads,
+            CONNECT_REQ if header as u16 == self.devid => {
+                self.asked = true;
+                client.connect();
+                match (self.slot, client.slot()) {
+                    // asked again after it was taken: the answer went astray
+                    (Some(slot), _) => {
+                        let header = self.child_devid as u32 | (slot as u32) << 16;
+                        self.to_core.push_back(packet(CONNECT_ACK, header, &[], 16));
+                    }
+                    (None, Some(slot)) => self.accept(slot),
+                    (None, None) => {}
+                }
+            }
+            CLIENT_SEND if self.slot.is_some() => {
+                let n = ((header >> 24) as usize).min(16).min(p.len() - 12);
+                client.send(&p[12..12 + n]);
+            }
+            DISCONNECT => {
+                self.slot = None;
+                self.asked = false;
+            }
+            _ => {}
+        }
+        FollowStep::None
+    }
+
+    /// What the Switch's stream brought.
+    pub fn from_client(&mut self, events: Vec<ClientEvent>) {
+        for e in events {
+            match e {
+                ClientEvent::Accepted { slot } if self.asked && self.slot.is_none() => {
+                    self.accept(slot);
+                }
+                ClientEvent::Data(d) if self.slot.is_some() => {
+                    let n = d.len().min(92);
+                    self.to_core
+                        .push_back(packet(HOST_SEND, n as u32, &d[..n], 104));
+                }
+                ClientEvent::Dropped => self.leave(),
+                _ => {}
+            }
+        }
+    }
+
+    /// The Switch let the game go, or its room is gone: the game hears of it.
+    pub fn leave(&mut self) {
+        if let Some(slot) = self.slot.take() {
+            let header = self.child_devid as u32 | (slot as u32) << 16;
+            self.to_core.push_back(packet(DISCONNECT, header, &[], 16));
+        } else if self.asked {
+            self.to_core.push_back(packet(CONNECT_NACK, 0, &[], 16));
+        }
+        self.asked = false;
+    }
+
+    /// The room's broadcast, again before the game forgets it.
+    pub fn tick(&mut self, now: u64) {
+        if now >= self.next_broadcast_ms {
+            self.next_broadcast_ms = now + FOLLOW_BROADCAST_MS;
+            let mut data = [0u8; 24];
+            for i in 0..6 {
+                let w = u32::from_le_bytes(self.beacon[4 * i..4 * i + 4].try_into().expect("4"));
+                data[4 * i..4 * i + 4].copy_from_slice(&w.to_be_bytes());
+            }
+            self.to_core
+                .push_back(packet(BROADCAST, self.devid as u32, &data, 36));
+        }
+    }
+
+    pub fn to_core(&mut self) -> Option<Vec<u8>> {
+        self.to_core.pop_front()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -453,5 +592,86 @@ mod tests {
             assert!(this_frame <= 1, "one per leader frame");
         }
         assert_eq!(given, vec![0, 1, 2, 3, 4, 5], "all, in order");
+    }
+
+    fn client() -> PiaClient {
+        let me = crate::client::Station {
+            ip: [169, 254, 1, 2],
+            mac: [9; 6],
+            host_ip: [169, 254, 1, 1],
+            host_mac: [1; 6],
+            id: 0x4444,
+            name: b"Proto-Zero".to_vec(),
+        };
+        PiaClient::new(Keys::for_ssid(&[1; 16]), me, [1, 2, 3, 4, 5, 6], 1)
+    }
+
+    /// The Switch's room reaches the game as a group's broadcast, in the game's byte order,
+    /// again before gpSP forgets it.
+    #[test]
+    fn a_switchs_room_is_broadcast_to_the_game() {
+        let mut beacon = [0u8; 24];
+        beacon[0..4].copy_from_slice(&[2, 0, 0x82, 0x13]);
+        let mut f = Follow::new(beacon, 0x5150, 0x2222);
+        f.tick(0);
+        let p = f.to_core().unwrap();
+        assert_eq!(
+            (be32(&p[4..]), be32(&p[8..]), p.len()),
+            (BROADCAST, 0x5150, 36)
+        );
+        // read back the way the game's own broadcast is read
+        let mut b = Bridge::new();
+        b.from_core(&p, None, 0);
+        assert_eq!(b.beacon(), Some(&beacon));
+        f.tick(500);
+        assert!(f.to_core().is_none());
+        f.tick(FOLLOW_BROADCAST_MS);
+        assert!(f.to_core().is_some(), "again within gpSP's 255 frames");
+    }
+
+    /// The game's connect request goes to the Switch; once the Switch's leader takes it in,
+    /// the game is told so, and frames pass each way; when the Switch lets it go it hears of
+    /// that too.
+    #[test]
+    fn the_games_connect_waits_for_the_switchs_accept() {
+        let mut c = client();
+        let mut f = Follow::new([0; 24], 0x5150, 0x2222);
+        assert_eq!(
+            f.from_core(&packet(CONNECT_REQ, 0x9999, &[], 16), &mut c),
+            FollowStep::None
+        );
+        assert!(f.to_core().is_none(), "another group's id");
+        f.from_core(&packet(CONNECT_REQ, 0x5150, &[], 16), &mut c);
+        assert!(f.to_core().is_none(), "not until the Switch answers");
+        f.from_client(vec![ClientEvent::Accepted { slot: 1 }]);
+        let ack = f.to_core().unwrap();
+        assert_eq!(
+            (be32(&ack[4..]), be32(&ack[8..])),
+            (CONNECT_ACK, 0x0001_2222)
+        );
+        assert!(f.joined());
+
+        f.from_client(vec![ClientEvent::Data(vec![7, 8, 9])]);
+        let d = f.to_core().unwrap();
+        assert_eq!(
+            (be32(&d[4..]), be32(&d[8..]), &d[12..15]),
+            (HOST_SEND, 3, &[7, 8, 9][..])
+        );
+        f.from_core(&packet(CLIENT_SEND, 0x0201_2222, &[5, 6], 104), &mut c);
+
+        f.from_client(vec![ClientEvent::Dropped]);
+        assert_eq!(be32(&f.to_core().unwrap()[4..]), DISCONNECT);
+        assert!(!f.joined());
+    }
+
+    /// The game broadcasting means it leads a group of its own.
+    #[test]
+    fn a_game_that_broadcasts_leads() {
+        let mut c = client();
+        let mut f = Follow::new([0; 24], 0x5150, 0x2222);
+        assert_eq!(
+            f.from_core(&broadcast(0x77, [0; 6]), &mut c),
+            FollowStep::Leads
+        );
     }
 }

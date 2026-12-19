@@ -45,6 +45,15 @@ pub const ATTR_IFINDEX: u16 = 3;
 pub const ATTR_IFTYPE: u16 = 5;
 pub const ATTR_WIPHY_FREQ: u16 = 38;
 pub const ATTR_WIPHY_CHANNEL_TYPE: u16 = 39;
+pub const CMD_SET_STATION: u8 = 18;
+pub const CMD_TRIGGER_SCAN: u8 = 33;
+pub const CMD_CONNECT: u8 = 46;
+pub const CMD_DISCONNECT: u8 = 48;
+pub const ATTR_IE: u16 = 42;
+pub const ATTR_SCAN_FREQUENCIES: u16 = 44;
+pub const ATTR_SCAN_SSIDS: u16 = 45;
+pub const ATTR_REASON_CODE: u16 = 54;
+pub const ATTR_STA_FLAGS2: u16 = 67;
 
 pub struct Nl {
     fd: i32,

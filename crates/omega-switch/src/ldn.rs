@@ -306,6 +306,281 @@ impl Room {
     }
 }
 
+/// A Switch's room, as its advertisement says: who hosts it, its ids and keys' inputs, its
+/// channel, who is in it and its application data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Network {
+    /// The host's radio: the advertisement's sender and the network's BSSID.
+    pub host: [u8; 6],
+    /// The network id as the advertisement carries it: communication id and scene big-endian,
+    /// then the SSID.
+    id: [u8; 32],
+    pub version: u8,
+    random: [u8; 16],
+    challenge: u64,
+    /// 0: anyone may join.
+    pub policy: u8,
+    pub game_version: u16,
+    pub channel: u8,
+    pub max_members: u8,
+    /// In the order the host lists them, the host first.
+    pub members: Vec<Member>,
+    pub app: Vec<u8>,
+}
+
+impl Network {
+    /// A Switch's advertisement: a whole vendor action frame as the radio heard it, 802.11
+    /// header and all. Only the AES-GCM form (format 3) a current Switch sends is read.
+    pub fn open(keys: &Keys, frame: &[u8]) -> Result<Network, String> {
+        if frame.len() < 24 + 68 || frame[0] != 0xd0 {
+            return Err(format!("not an action frame ({} bytes)", frame.len()));
+        }
+        let host: [u8; 6] = frame[10..16].try_into().expect("6 bytes");
+        let b = &frame[24..];
+        if b[..4] != [0x7f, 0x00, 0x22, 0xaa] || b[6..8] != [0x01, 0x01] {
+            return Err("not an LDN advertisement".into());
+        }
+        let id: [u8; 32] = b[12..44].try_into().expect("32 bytes");
+        if b[45] != 3 {
+            return Err(format!("advertisement format {}", b[45]));
+        }
+        let size = u16::from_be_bytes([b[46], b[47]]) as usize;
+        if b.len() < 68 + size || size < 40 {
+            return Err(format!(
+                "a {size}-byte body in a {}-byte frame",
+                frame.len()
+            ));
+        }
+        let mut nonce = [0u8; 12];
+        nonce[..4].copy_from_slice(&b[48..52]);
+        let tag: [u8; 16] = b[52..68].try_into().expect("16 bytes");
+        let mut p = b[68..68 + size].to_vec();
+        let key = keys.derive(&ADVERTISE_SOURCE, &id);
+        if !gcm_open(&key, &nonce, &b[12..52], &mut p, &tag) {
+            return Err("the advertisement does not decrypt".into());
+        }
+        let count = p[39] as usize;
+        let app_at = 40 + 48 * count;
+        if p.len() < app_at + 2 {
+            return Err(format!("{count} members in a {size}-byte body"));
+        }
+        let members = p[40..app_at]
+            .chunks_exact(48)
+            .map(|q| Member {
+                ip: q[0..4].try_into().expect("4 bytes"),
+                mac: q[4..10].try_into().expect("6 bytes"),
+                index: q[10],
+                name: q[12..44].iter().copied().take_while(|&c| c != 0).collect(),
+            })
+            .collect();
+        let app_len = u16::from_be_bytes([p[app_at], p[app_at + 1]]) as usize;
+        let app = p
+            .get(app_at + 2..app_at + 2 + app_len)
+            .ok_or("application data past the body")?
+            .to_vec();
+        Ok(Network {
+            host,
+            id,
+            version: b[44],
+            random: p[0..16].try_into().expect("16 bytes"),
+            challenge: u64::from_be_bytes(p[16..24].try_into().expect("8 bytes")),
+            policy: p[25],
+            game_version: u16::from_be_bytes([p[26], p[27]]),
+            channel: (u16::from_be_bytes([p[36], p[37]]) & 0x3ff) as u8,
+            max_members: p[38],
+            members,
+            app,
+        })
+    }
+
+    pub fn communication_id(&self) -> u64 {
+        u64::from_be_bytes(self.id[0..8].try_into().expect("8 bytes"))
+    }
+
+    pub fn scene(&self) -> u16 {
+        u16::from_be_bytes([self.id[10], self.id[11]])
+    }
+
+    /// A FireRed or LeafGreen room this handheld may join: open to anyone, with room left.
+    pub fn joinable(&self) -> bool {
+        self.communication_id() == COMM_ID
+            && self.scene() == SCENE
+            && self.policy == 0
+            && self.members.len() < self.max_members as usize
+    }
+
+    pub fn ssid(&self) -> [u8; 16] {
+        self.id[16..32].try_into().expect("16 bytes")
+    }
+
+    /// The network name: the SSID as 32 lowercase hex digits.
+    pub fn ssid_text(&self) -> String {
+        self.ssid().iter().fold(String::new(), |mut s, b| {
+            use std::fmt::Write;
+            let _ = write!(s, "{b:02x}");
+            s
+        })
+    }
+
+    /// The CCMP key every member's radio uses.
+    pub fn radio_key(&self, keys: &Keys) -> [u8; 16] {
+        let mut material = self.random.to_vec();
+        material.extend_from_slice(&NETWORK_SEED);
+        keys.derive(&SESSION_SOURCE, &material)
+    }
+
+    fn little_id(&self) -> [u8; 32] {
+        let mut out = self.id;
+        out[0..8].copy_from_slice(&self.communication_id().to_le_bytes());
+        out[10..12].copy_from_slice(&self.scene().to_le_bytes());
+        out
+    }
+
+    /// The host, from the member list.
+    pub fn host_member(&self) -> Option<&Member> {
+        self.members.iter().find(|m| m.index == 0)
+    }
+
+    pub fn member(&self, mac: &[u8; 6]) -> Option<&Member> {
+        self.members.iter().find(|m| &m.mac == mac)
+    }
+
+    /// The room record in the application data: 24 bytes as base-85 text after Pia's header.
+    pub fn record(&self) -> Option<[u8; 24]> {
+        let head = u16::from_be_bytes([*self.app.first()?, *self.app.get(1)?]) as usize;
+        record_of_text(self.app.get(head..head + 30)?)
+    }
+
+    /// The joiner's authentication request, an 0x88B7 payload: our name and game version, and
+    /// the room's challenge answered, sealed with the key from our random when `sealed`.
+    pub fn request(&self, keys: &Keys, join: &JoinSeed, name: &str) -> Vec<u8> {
+        let mut payload = vec![0u8; REQUEST_BYTES];
+        let n = name.len().min(31);
+        payload[..n].copy_from_slice(&name.as_bytes()[..n]);
+        payload[32..34].copy_from_slice(&self.game_version.to_be_bytes());
+        let body = &mut payload[148..];
+        body[8..16].copy_from_slice(&self.challenge.to_le_bytes());
+        body[16..24].copy_from_slice(&join.nonce.to_le_bytes());
+        body[24..32].copy_from_slice(&join.device);
+        let mac = challenge_mac(&payload[148..]);
+        payload[104..136].copy_from_slice(&mac);
+        let mut h = [0u8; AUTH_HEADER];
+        h[0] = self.version;
+        h[1] = (REQUEST_BYTES & 0xff) as u8;
+        h[4] = (REQUEST_BYTES >> 8) as u8;
+        h[5] = join.sealed as u8;
+        h[8..40].copy_from_slice(&self.little_id());
+        h[40..56].copy_from_slice(&self.random);
+        h[56..72].copy_from_slice(&join.random);
+        let mut out = AUTH_MAGIC.to_vec();
+        out.extend_from_slice(&h);
+        if join.sealed {
+            let key = keys.derive(&SESSION_SOURCE, &join.random);
+            let nonce: [u8; 12] = h[..12].try_into().expect("12 bytes");
+            out.extend_from_slice(&gcm_seal(&key, &nonce, &h, &mut payload));
+        }
+        out.extend_from_slice(&payload);
+        out
+    }
+
+    /// The host's answer to our request: Ok once it lets us in, else what it said.
+    pub fn accepted(&self, keys: &Keys, join: &JoinSeed, frame: &[u8]) -> Result<(), String> {
+        let head = AUTH_MAGIC.len() + AUTH_HEADER;
+        if frame.len() < head || frame[..6] != AUTH_MAGIC {
+            return Err(format!(
+                "not an authentication answer ({} bytes)",
+                frame.len()
+            ));
+        }
+        let h: [u8; AUTH_HEADER] = frame[6..head].try_into().expect("the header");
+        if h[3] != 1 {
+            return Err("a request, not an answer".into());
+        }
+        if h[8..40] != self.little_id() || h[40..56] != self.random || h[56..72] != join.random {
+            return Err("an answer to another join".into());
+        }
+        if h[2] != 0 {
+            return Err(match h[2] {
+                1 => "the room takes no one now".into(),
+                4 => "another LDN version".into(),
+                6 => "the challenge failed".into(),
+                s => format!("refused, status {s}"),
+            });
+        }
+        if h[5] == 1 {
+            let size = h[1] as usize | (h[4] as usize) << 8;
+            if frame.len() != head + GCM_TAG + size {
+                return Err("a sealed answer of the wrong size".into());
+            }
+            let key = keys.derive(&SESSION_SOURCE, &join.random);
+            let nonce: [u8; 12] = h[..12].try_into().expect("12 bytes");
+            let tag: [u8; GCM_TAG] = frame[head..head + GCM_TAG].try_into().expect("the tag");
+            let mut reply = frame[head + GCM_TAG..].to_vec();
+            if !gcm_open(&key, &nonce, &h, &mut reply, &tag) {
+                return Err("the answer does not decrypt".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A join's random values: the joiner's random, the challenge's nonce, its device id, and
+/// whether the request is sealed.
+#[derive(Debug, Clone, Copy)]
+pub struct JoinSeed {
+    pub random: [u8; 16],
+    pub nonce: u64,
+    pub device: [u8; 8],
+    pub sealed: bool,
+}
+
+/// The room record from its base-85 text, the reverse of [`app_data`]'s.
+pub fn record_of_text(text: &[u8]) -> Option<[u8; 24]> {
+    if text.len() < 30 {
+        return None;
+    }
+    let mut rec = [0u8; 24];
+    for (g, out) in text.chunks_exact(5).zip(rec.chunks_exact_mut(4)) {
+        let mut v = 0u64;
+        for &c in g.iter().rev() {
+            let d = match c {
+                0x23..=0x5b => c - 0x23,
+                0x5d..=0x79 => c - 0x24,
+                _ => return None,
+            };
+            v = v * 85 + d as u64;
+        }
+        out.copy_from_slice(&u32::try_from(v).ok()?.to_le_bytes());
+    }
+    Some(rec)
+}
+
+/// The game's group broadcast a room record stands for, the reverse of [`record_of_beacon`]:
+/// what the handheld's game, looking for a group, is shown for a Switch's room. The serial is
+/// the game's (RFU_SERIAL_GAME); byte 15 is the broadcast's checksum.
+pub fn beacon_of_record(rec: &[u8; 24]) -> [u8; 24] {
+    let word = u16::from_le_bytes([rec[16], rec[17]]);
+    let nationally = if rec[18] & 3 == 3 { 0x80 } else { 0 };
+    let compat = ((word >> 11) & 7)
+        | ((word >> 9) & 0x20)
+        | nationally
+        | (rec[18] as u16 & 3) << 8
+        | ((word >> 8) & 7) << 10;
+    let mut b = [0u8; 24];
+    b[0..2].copy_from_slice(&2u16.to_le_bytes());
+    b[2..4].copy_from_slice(&compat.to_le_bytes());
+    b[4..6].copy_from_slice(&rec[0..2]);
+    b[6..10].copy_from_slice(&rec[12..16]);
+    let species = u16::from_le_bytes([rec[22], rec[23]]) & 0x3ff;
+    b[10..12].copy_from_slice(&(species | (rec[18] as u16 & 0xfc) << 8).to_le_bytes());
+    b[12] = (word & 0x7f) as u8 | ((word >> 8) & 0x80) as u8;
+    b[13] = rec[19];
+    b[16..24].copy_from_slice(&rec[2..10]);
+    let sum: u32 = (0..8).map(|i| b[16 + i] as u32 + b[2 + i] as u32).sum();
+    b[15] = !(sum as u8);
+    b
+}
+
 /// A trainer name in the GBA's character set, as text (capitals, small letters, digits and a
 /// space; anything else as '?').
 pub fn name_text(name: &[u8]) -> String {
@@ -502,6 +777,97 @@ mod tests {
 
         frame[100] ^= 1;
         assert!(room.answer(&frame).is_err(), "a tampered request");
+    }
+
+    /// What a Switch's room says opens as our own room wrote it, from the frame's sender.
+    #[test]
+    fn a_rooms_advertisement_opens_into_its_network() {
+        let mut room = Room::new(
+            test_keys(),
+            &seed(),
+            11,
+            [1, 2, 3, 4, 5, 6],
+            b"RED",
+            app_data("RED", &[0x41; 24], 1),
+        );
+        room.add([8; 6], "Koto");
+        let mut frame = vec![0xd0, 0, 0, 0];
+        frame.extend_from_slice(&[0xff; 6]);
+        frame.extend_from_slice(&[1, 2, 3, 4, 5, 6]);
+        frame.extend_from_slice(&[0xff; 6]);
+        frame.extend_from_slice(&[0, 0]);
+        frame.extend_from_slice(&room.advertisement([1, 2, 3, 4]));
+        let net = Network::open(&test_keys(), &frame).unwrap();
+        assert_eq!(net.host, [1, 2, 3, 4, 5, 6]);
+        assert_eq!((net.version, net.channel, net.max_members), (4, 11, 6));
+        assert_eq!(net.ssid(), room.ssid());
+        assert_eq!(net.radio_key(&test_keys()), room.radio_key());
+        assert_eq!(net.members, room.members);
+        assert_eq!(net.member(&[8; 6]).unwrap().ip, [169, 254, 42, 2]);
+        assert_eq!(net.record(), Some([0x41; 24]));
+        assert!(net.joinable());
+        frame[100] ^= 1;
+        assert!(Network::open(&test_keys(), &frame).is_err(), "tampered");
+    }
+
+    /// Our request, sealed or plain, is one our own room answers, and its answer lets us in.
+    #[test]
+    fn a_request_to_join_is_one_a_room_answers() {
+        let room = Room::new(test_keys(), &seed(), 6, [1; 6], b"RED", vec![0, 92]);
+        let mut frame = vec![0xd0, 0, 0, 0];
+        frame.extend_from_slice(&[0xff; 6]);
+        frame.extend_from_slice(&[1; 6]);
+        frame.extend_from_slice(&[0xff; 6]);
+        frame.extend_from_slice(&[0, 0]);
+        frame.extend_from_slice(&room.advertisement([0; 4]));
+        let net = Network::open(&test_keys(), &frame).unwrap();
+        for sealed in [false, true] {
+            let join = JoinSeed {
+                random: [9; 16],
+                nonce: 0x0102_0304,
+                device: [3; 8],
+                sealed,
+            };
+            let (answer, joiner) = room
+                .answer(&net.request(&test_keys(), &join, "Proto-Zero"))
+                .unwrap();
+            assert_eq!(joiner.name, "Proto-Zero");
+            assert_eq!(joiner.version, GAME_VERSION);
+            assert_eq!(net.accepted(&test_keys(), &join, &answer), Ok(()));
+            let other = JoinSeed {
+                random: [8; 16],
+                ..join
+            };
+            assert!(net.accepted(&test_keys(), &other, &answer).is_err());
+        }
+    }
+
+    /// A room record survives the trip to text and back, and the broadcast made from it is
+    /// the one it was made from, but for what the record does not keep.
+    #[test]
+    fn a_room_record_turns_back_into_the_games_broadcast() {
+        let mut beacon = [0u8; 24];
+        beacon[0..2].copy_from_slice(&2u16.to_le_bytes());
+        beacon[2..4].copy_from_slice(&(0x80u16 | 0x300 | (4 << 10) | 2).to_le_bytes());
+        beacon[4..6].copy_from_slice(&0x1234u16.to_le_bytes());
+        beacon[6..10].copy_from_slice(&[5, 6, 7, 8]);
+        beacon[10..12].copy_from_slice(&(25u16 | 0x0800).to_le_bytes());
+        beacon[12] = 4;
+        beacon[13] = 0x85;
+        beacon[16..19].copy_from_slice(&[0xcc, 0xbf, 0xbe]);
+        beacon[19..24].copy_from_slice(&[0xff; 5]);
+        let sum: u32 = (0..8)
+            .map(|i| beacon[16 + i] as u32 + beacon[2 + i] as u32)
+            .sum();
+        beacon[15] = !(sum as u8);
+        let rec = record_of_beacon(&beacon, 0x7c21, false);
+        let app = app_data("RED", &rec, 1);
+        assert_eq!(record_of_text(&app[92..]), Some(rec));
+        assert_eq!(beacon_of_record(&rec), beacon);
+        let mut text = app[92..].to_vec();
+        text[0] = b'\\';
+        assert_eq!(record_of_text(&text), None, "a backslash is no digit");
+        assert_eq!(record_of_text(&text[1..]), None, "too short");
     }
 
     #[test]

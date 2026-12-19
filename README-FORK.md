@@ -455,8 +455,16 @@ Nintendo Switch nearby, through the game's wireless adapter.
 
 - Trades and battles both work: a trade in the Trade Center, a single battle in the Colosseum
   (double and multi battles have not been tried with a Switch).
-- The handheld always leads. Its Wi-Fi driver does not pass a Switch's room adverts on, so it
-  cannot join a Switch's room; the Switch joins its room instead.
+- **The handheld can also join, to try.** Lead the group on the Switch (BECOME LEADER) and pick
+  JOIN GROUP in the handheld's game: while its game leads no group, the handheld looks on
+  channels 1, 6 and 11 every few seconds for a Switch leading FireRed or LeafGreen
+  (`switch: looking for a Switch's room` in the log), joins the first it finds on its second
+  Wi-Fi interface (`switch: joined …'s room on channel …`), and its game lists the Switch's
+  group. Home Wi-Fi on another channel pauses while it is joined. Its Wi-Fi driver drops a
+  room's adverts, so `System/ldnadv.ko` puts a handler of its own in front of the driver's to
+  catch them, and takes it out again the moment nothing is looking. Becoming a leader in the
+  handheld's game leaves the Switch's room and hosts as before; a room silent for 10 s is left
+  and the game told the link dropped.
 - The room is hosted on the handheld's second Wi-Fi interface, on channel 1, 6 or 11: home
   Wi-Fi's channel when it is one of those, otherwise 6. The handheld has one radio, so home Wi-Fi
   on any other channel, a 5 GHz network above all, is **paused while the room is open** (home
@@ -474,6 +482,9 @@ Nintendo Switch nearby, through the game's wireless adapter.
   does not let an access point send. `System/ldnadv.ko`, a small kernel module built from
   `crates/omega-switch/kmod/` for the handheld's own kernel (its source ships in
   `System/licenses/ldnadv-src.tar.gz`), sends them, and is loaded when WITH › Switch starts.
+  A module loaded before an update stays until the handheld restarts: joining needs the new
+  one, and the log says `cannot look for a Switch's room: the ldnadv module loaded is one that
+  cannot hear` until then.
   If it cannot load, the log says `switch: advertisement module: …` and the Switch finds no
   room.
 - For a report on a link that stalls: an empty `Config/switch-trace` file on the card (or

@@ -2,10 +2,13 @@
 //! Nintendo Switch nearby, running FireRed or LeafGreen, joins over its local wireless (LDN).
 //!
 //! The handheld hosts the LDN room from its second Wi-Fi interface and speaks Pia to the Switch;
-//! the game's adapter packets (gpSP's "RFU1" netpackets) pass through [`bridge`]. The console
+//! the game's adapter packets (gpSP's "RFU1" netpackets) pass through [`bridge`]. While the game
+//! leads no group, the handheld looks for a Switch's room instead and, finding one, joins it as
+//! a station ([`client`]), its game shown the room as a group to join ([`bridge::Follow`]). The console
 //! keys LDN needs come from the player's own `prod.keys`.
 
 pub mod bridge;
+pub mod client;
 pub mod keys;
 pub mod ldn;
 #[cfg(target_os = "linux")]
@@ -15,6 +18,8 @@ pub mod pia;
 mod radio;
 pub mod session;
 pub mod shim;
+#[cfg(target_os = "linux")]
+mod station;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -184,6 +189,22 @@ const PROBE_FOR_MS: u64 = 12_000;
 /// goes quiet 20 minutes into the link.
 const PROBE_KEEP_MS: u64 = 60_000;
 
+/// While the game leads no group, a Switch's room is looked for this often.
+const SCAN_EVERY_MS: u64 = 4000;
+/// How long a scan listens for advertisements.
+const SCAN_LISTEN_MS: u64 = 2500;
+/// How long the host has to answer our join, each try, and the tries: sealed, then plain.
+const AUTH_WAIT_MS: u64 = 700;
+const AUTH_TRIES: u32 = 6;
+/// How long the room has to list us, after the join, so we learn our address.
+const ADDRESS_WAIT_MS: u64 = 3000;
+/// A room whose host has not been heard from this long is gone; before its session is up,
+/// this long after joining.
+const HOST_QUIET_MS: u64 = 10_000;
+const SESSION_WAIT_MS: u64 = 15_000;
+/// The name the handheld joins a Switch's room under.
+const JOIN_NAME: &str = "Proto-Zero";
+
 /// When each joined Switch is next sent the room's address.
 #[derive(Default)]
 struct Probes(Vec<(ldn::Member, u64, u64)>);
@@ -255,6 +276,23 @@ fn serve(
         }
     }
 
+    // A Switch's room, joined: fields drop in order, the radio leaving before home Wi-Fi
+    // comes back.
+    struct Joined<'a> {
+        follow: bridge::Follow,
+        client: client::Client,
+        radio: station::StationRadio,
+        since: u64,
+        _home: Option<HomePaused<'a>>,
+        log: &'a Log,
+    }
+
+    impl Drop for Joined<'_> {
+        fn drop(&mut self) {
+            (self.log)("switch: left the Switch's room");
+        }
+    }
+
     let tracing = config.trace;
     let mut trace = Trace::default();
     let mut next_trace = 0;
@@ -262,6 +300,9 @@ fn serve(
     let ms = || started.elapsed().as_millis() as u64;
     let mut bridge = Bridge::new();
     let mut up: Option<Up> = None;
+    let mut joined: Option<Joined> = None;
+    let mut next_scan = 0;
+    let mut scan_note = String::new();
     let (mut next_advert, mut next_poll) = (0, 0);
     let mut ticks = Ticks::default();
     let mut buf = vec![0u8; 2048];
@@ -294,10 +335,119 @@ fn serve(
         let now = ms();
         while let Ok(p) = from_core.try_recv() {
             trace.core_in(&p);
+            if let Some(j) = joined.as_mut() {
+                if j.follow.from_core(&p, &mut j.client) == bridge::FollowStep::None {
+                    continue;
+                }
+                // the game leads a group of its own: the Switch's room is left for it
+                joined = None;
+            }
             bridge.from_core(&p, up.as_mut().map(|u| &mut u.host), now);
         }
 
-        if up.is_none() {
+        if up.is_none() && joined.is_none() && bridge.beacon().is_none() && now >= next_scan {
+            next_scan = now + SCAN_EVERY_MS;
+            let found = find_room(&config);
+            let note = match &found {
+                Ok(Some((_, _, net))) => format!(
+                    "switch: a Switch's room on channel {} ({})",
+                    net.channel,
+                    net.host_member()
+                        .map(|m| String::from_utf8_lossy(&m.name).into_owned())
+                        .unwrap_or_default()
+                ),
+                Ok(None) => "switch: looking for a Switch's room".into(),
+                Err(e) => format!("switch: cannot look for a Switch's room: {e}"),
+            };
+            if note != scan_note {
+                log(&note);
+                scan_note = note;
+            }
+            if let Ok(Some((radio, hearing, net))) = found {
+                match join_room(&config, radio, hearing, net, log) {
+                    Ok((radio, client, follow, paused, host_name)) => {
+                        if let Ok(mut p) = shared.peer.lock() {
+                            *p = Some(host_name);
+                        }
+                        joined = Some(Joined {
+                            follow,
+                            client,
+                            radio,
+                            since: ms(),
+                            _home: paused,
+                            log,
+                        });
+                    }
+                    Err(e) => {
+                        log(&format!("switch: joining the Switch's room: {e}"));
+                        scan_note.clear();
+                    }
+                }
+            }
+        }
+
+        let mut gone = false;
+        if let Some(j) = joined.as_mut() {
+            let now = ms();
+            while let Ok((n, from)) = j.radio.udp.recv_from(&mut buf) {
+                let std::net::IpAddr::V4(ip) = from.ip() else {
+                    continue;
+                };
+                trace.datagrams_in += 1;
+                let (out, events) = j.client.receive(ip.octets(), &buf[..n], now);
+                trace.datagrams_out += out.len();
+                send_to(&j.radio.udp, out);
+                for e in &events {
+                    if let client::ClientEvent::Note(n) = e {
+                        log(&format!("switch: {n}"));
+                    }
+                }
+                j.follow.from_client(events);
+            }
+            for _ in 0..ticks.due(started.elapsed()) {
+                trace.ticks += 1;
+                let out = j.client.tick(now);
+                trace.datagrams_out += out.len();
+                send_to(&j.radio.udp, out);
+            }
+            j.follow.tick(now);
+            if now >= next_poll {
+                next_poll = now + POLL_MS;
+                let quiet = match j.client.heard_ms() {
+                    Some(t) => now.saturating_sub(t) >= HOST_QUIET_MS,
+                    None => now.saturating_sub(j.since) >= SESSION_WAIT_MS,
+                };
+                if quiet || !j.radio.associated() {
+                    log(if quiet {
+                        "switch: the Switch's room went quiet"
+                    } else {
+                        "switch: the Switch's room closed"
+                    });
+                    j.follow.leave();
+                    gone = true;
+                }
+            }
+            while let Some(p) = j.follow.to_core() {
+                trace.core_out(&p);
+                if to_core.send(p).is_err() {
+                    return;
+                }
+            }
+            if tracing && now >= next_trace {
+                next_trace = now + 1000;
+                log(&format!(
+                    "switch: trace {} | {}",
+                    trace.take(),
+                    j.client.trace()
+                ));
+            }
+        }
+        if gone {
+            joined = None;
+            next_scan = ms() + SCAN_EVERY_MS / 2;
+        }
+
+        if up.is_none() && joined.is_none() {
             if let Some((n, app)) = room_record(&bridge, 1) {
                 bridge.take_beacon_changed();
                 let name = n;
@@ -456,7 +606,7 @@ fn serve(
         for n in bridge.take_notes() {
             log(&format!("switch: {n}"));
         }
-        if tracing && now >= next_trace {
+        if tracing && joined.is_none() && now >= next_trace {
             next_trace = now + 1000;
             let stations = up.as_ref().map(|u| u.host.trace()).unwrap_or_default();
             log(&format!("switch: trace {} | {stations}", trace.take()));
@@ -471,12 +621,155 @@ fn serve(
     }
 
     fn send(radio: &Radio, out: session::Out) {
+        send_to(&radio.udp, out);
+    }
+
+    fn send_to(udp: &std::net::UdpSocket, out: session::Out) {
         for (ip, d) in out {
-            let _ = radio
-                .udp
-                .send_to(&d, std::net::SocketAddr::from((ip, pia::PORT)));
+            let _ = udp.send_to(&d, std::net::SocketAddr::from((ip, pia::PORT)));
         }
     }
+}
+
+/// A Switch's room to join: the radio up as a station, a scan of the channels a Switch hosts
+/// on, and the first FireRed or LeafGreen room heard that takes anyone. The radio and the
+/// hearing stay with the room found, for the join.
+#[cfg(target_os = "linux")]
+fn find_room(
+    config: &Config,
+) -> Result<Option<(station::StationRadio, station::Hearing, ldn::Network)>, String> {
+    use std::time::{Duration, Instant};
+    let hearing = station::Hearing::start()?;
+    let mut radio = station::StationRadio::up(&config.room_if)?;
+    radio.scan(&CHANNELS)?;
+    let at = Instant::now();
+    while at.elapsed() < Duration::from_millis(SCAN_LISTEN_MS) {
+        std::thread::sleep(Duration::from_millis(100));
+        for f in hearing.take() {
+            if let Ok(net) = ldn::Network::open(&config.keys, &f) {
+                if net.joinable() && net.record().is_some() {
+                    return Ok(Some((radio, hearing, net)));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// What a joined room runs on: the radio, the Pia client, the game's side of the group, home
+/// Wi-Fi paused for it, and the host's name.
+#[cfg(target_os = "linux")]
+type JoinedParts<'a> = (
+    station::StationRadio,
+    client::Client,
+    bridge::Follow,
+    Option<HomePaused<'a>>,
+    String,
+);
+
+/// Joins a Switch's room: home Wi-Fi paused when it is on another channel, the network joined
+/// and keyed, the join's authentication, and our address from the room's next advertisement.
+#[cfg(target_os = "linux")]
+fn join_room<'a>(
+    config: &'a Config,
+    mut radio: station::StationRadio,
+    hearing: station::Hearing,
+    mut net: ldn::Network,
+    log: &Log,
+) -> Result<JoinedParts<'a>, String> {
+    use std::time::{Duration, Instant};
+    let home = {
+        let mut nl = nl::Nl::open()?;
+        home_channel(
+            radio::channel_of(&mut nl, &config.home_if),
+            config.home_freq.as_ref().and_then(|f| f()),
+        )
+    };
+    let paused = config
+        .home_wifi
+        .as_ref()
+        .filter(|_| home.is_some_and(|c| c != net.channel))
+        .map(|h| {
+            h(true);
+            HomePaused(h)
+        });
+    let key = net.radio_key(&config.keys);
+    radio.associate(&net, &key)?;
+
+    let mut buf = vec![0u8; 2048];
+    let mut answered = Err("no answer".to_string());
+    'tries: for attempt in 0..AUTH_TRIES {
+        let seed = ldn::JoinSeed {
+            random: random(),
+            nonce: u64::from_le_bytes(random()),
+            device: random(),
+            sealed: attempt < AUTH_TRIES / 2,
+        };
+        radio.send_ldn(net.host, &net.request(&config.keys, &seed, JOIN_NAME));
+        let at = Instant::now();
+        while at.elapsed() < Duration::from_millis(AUTH_WAIT_MS) {
+            while let Some((src, n)) = radio.recv_ldn(&mut buf) {
+                if src != net.host {
+                    continue;
+                }
+                answered = net.accepted(&config.keys, &seed, &buf[..n]);
+                if answered.is_ok() {
+                    break 'tries;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    answered.map_err(|e| format!("the join: {e}"))?;
+
+    let at = Instant::now();
+    let (ip, host_ip) = loop {
+        if at.elapsed() > Duration::from_millis(ADDRESS_WAIT_MS) {
+            return Err("the room never listed us".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        let listed = hearing.take().into_iter().find_map(|f| {
+            let n = ldn::Network::open(&config.keys, &f).ok()?;
+            let ip = n.member(&radio.mac)?.ip;
+            let host_ip = n.host_member()?.ip;
+            (n.host == net.host).then_some((n, ip, host_ip))
+        });
+        if let Some((n, ip, host_ip)) = listed {
+            net = n;
+            break (ip, host_ip);
+        }
+    };
+    drop(hearing);
+    radio.address(ip, host_ip, &net.host);
+    let beacon = ldn::beacon_of_record(&net.record().ok_or("no room record")?);
+    let me = client::Station {
+        ip,
+        mac: radio.mac,
+        host_ip,
+        host_mac: net.host,
+        id: 2 + u16::from_le_bytes(random()) % 0xfff0,
+        name: JOIN_NAME.as_bytes().to_vec(),
+    };
+    let client = client::Client::new(
+        pia::Keys::for_ssid(&net.ssid()),
+        me,
+        random(),
+        u64::from_le_bytes(random()),
+    );
+    let follow = bridge::Follow::new(
+        beacon,
+        u16::from_le_bytes(random()) | 1,
+        u16::from_le_bytes(random()) | 1,
+    );
+    let host_name = net
+        .host_member()
+        .map(|m| String::from_utf8_lossy(&m.name).into_owned())
+        .unwrap_or_default();
+    log(&format!(
+        "switch: joined {host_name}'s room on channel {} as {}.{}.{}.{}",
+        net.channel, ip[0], ip[1], ip[2], ip[3]
+    ));
+    Ok((radio, client, follow, paused, host_name))
 }
 
 /// What passed through the room in the last second, for [`Config::trace`].
