@@ -1985,8 +1985,9 @@ fn with_retroarch_links_through_its_netplay_on_this_wifi() {
 }
 
 /// FireRed, LeafGreen and Emerald have a third WITH, Switch: the handheld hosts a room a
-/// Switch's FireRed or LeafGreen joins, on the wireless adapter, so ROLE and MODE go; SELECT
-/// cannot put the cable back, and A without the player's prod.keys says where to put them.
+/// Switch's FireRed or LeafGreen joins, or joins a Switch's, on the wireless adapter, so ROLE
+/// and MODE go; SELECT cannot put the cable back, and A without the player's prod.keys says
+/// where to put them.
 #[test]
 fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
     let d = common::tmp_root_with_carts(&["Zzz"]);
@@ -2004,7 +2005,7 @@ fn with_switch_hosts_on_the_adapter_and_needs_prod_keys() {
     assert_eq!(rows(&app), [LinkField::Play, LinkField::With]);
     assert_eq!(
         app.link_view().unwrap().detail.as_deref(),
-        Some("FireRed or LeafGreen joins")
+        Some("With FireRed or LeafGreen")
     );
     app.set_link_sprites(fake_link_sprites());
     assert_eq!(

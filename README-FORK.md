@@ -453,9 +453,9 @@ Nintendo Switch nearby, through the game's wireless adapter.
    and **become the leader**. On the Switch, pick the same and JOIN GROUP: the handheld shows up
    after a few seconds.
 
-- Trades and battles both work: a trade in the Trade Center, a single battle in the Colosseum
-  (double and multi battles have not been tried with a Switch).
-- **The handheld can also join, to try.** Lead the group on the Switch (BECOME LEADER) and pick
+- Trades and battles both work, whichever side leads: trades in the Trade Center, single and
+  double battles in the Colosseum. Multi battles need four players and have not been tried.
+- **The handheld can also join.** Lead the group on the Switch (BECOME LEADER) and pick
   JOIN GROUP in the handheld's game: while its game leads no group, the handheld looks on
   channels 1, 6 and 11 every few seconds for a Switch leading FireRed or LeafGreen
   (`switch: looking for a Switch's room` in the log), joins the first it finds on its second

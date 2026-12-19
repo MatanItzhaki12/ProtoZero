@@ -69,6 +69,11 @@
   leading runs one save round more than a cartridge and waited for the handheld's game to ask
   it, which it never does, so both stood at "Communication standby": the round is now asked
   for the game, kept out of its sight, and the later rounds' numbers mapped between the two.
+  Tried again with a real Switch, whichever side leads: trades finish on both sides and
+  single and double battles play to the end, both players walking back out of the
+  Colosseum. Multi battles need four players and are untried. One hosted double battle
+  stopped once on the handheld with a communication error and the next played through; the
+  log showed nothing behind it.
   A Switch now sees the room: it takes only adverts sent to every BSSID, which the handheld's
   kernel lets no access point send, so `System/ldnadv.ko`, a small kernel module of
   Proto-Zero's own (source in `crates/omega-switch/kmod/`, and with the release under

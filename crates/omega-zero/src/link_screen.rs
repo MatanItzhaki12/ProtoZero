@@ -662,7 +662,7 @@ impl App {
             // what the link goes through, while it is picked
             GameMenu::Pick(_) if self.going_online() => Some("Uses RetroArch netplay".into()),
             GameMenu::Pick(_) if self.going_lan() => Some("RetroArch netplay over Wi-Fi".into()),
-            GameMenu::Pick(_) if self.going_switch() => Some("FireRed or LeafGreen joins".into()),
+            GameMenu::Pick(_) if self.going_switch() => Some("With FireRed or LeafGreen".into()),
             _ => None,
         };
         let fields = self.link_field_values();
