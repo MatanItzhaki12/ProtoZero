@@ -178,6 +178,13 @@ PNGs, with the log beside them. The script is `examples/record.rs`'s: `wait N`, 
 [FRAMES]`, `shot NAME`. The first press of a boot only ends its fade-in. `scripts/sim/` holds
 the scripts; `umd-insert.txt` puts a UMD in and keeps its spin.
 
+The README's pictures come from two places. The shelf pictures are drawn headless by
+`site/media/readme/shots.sh`, on made-up games whose labels `labels.py` draws, so no one
+else's art is in them: it runs `examples/screens.rs` with `SCREENS_CARD` (a folder whose games
+take the demo games' place) and `SCREENS_SCRIPT` (`shots.script`). The settings pictures are
+taken on a handheld, with anything personal (a network name, an account, a friend code) painted
+out before they are committed. `strips.sh` draws the section strips in the UI kit.
+
 The `sim` workflow runs the same on GitHub's Arm runner, pinned to four cores with each held to
 a share of its time to come near the H700's four Cortex-A53s at 1.5 GHz. Its frames and log are
 the run's artifact. It is not the handheld: the GPU is Mesa's software renderer rather than the

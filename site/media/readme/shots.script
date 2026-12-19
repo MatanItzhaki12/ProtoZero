@@ -1,0 +1,21 @@
+wait 150
+settle
+tap r1
+wait 90
+tap right
+wait 120
+settle
+wait 60
+shot shelf-gba
+tap r1
+wait 120
+settle
+shot shelf-gb
+tap r1
+wait 120
+settle
+shot shelf-gbc
+tap r1
+wait 120
+settle
+shot shelf-snes

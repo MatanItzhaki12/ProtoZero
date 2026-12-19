@@ -33,10 +33,9 @@ use omega_pack::{Manifest, Step};
 
 use crate::json::Json;
 
-/// The repository whose releases omega-zero updates from. GitHub sends the old name on to the
-/// repository once it is renamed, so this stays until the rename is done, then becomes
-/// MatanItzhaki12/proto-zero.
-pub const REPO: &str = "MatanItzhaki12/omega-zero-matan";
+/// The repository whose releases Proto-Zero updates from, by its own name. Builds before 3.0.0
+/// still ask for MatanItzhaki12/omega-zero-matan, which GitHub sends on here.
+pub const REPO: &str = "MatanItzhaki12/ProtoZero";
 
 /// The release's omega-zero for the handheld, and its SHA-256 as `sha256sum` writes it.
 pub const ASSET: &str = "omega-zero-aarch64";

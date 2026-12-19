@@ -3,8 +3,10 @@
 //!
 //! `screens OUT [BASELINE]` writes OUT/<name>.png. With BASELINE, every shot is also compared
 //! with BASELINE/<name>.png and the run fails on the first byte that differs. SCREENS_SCRIPT
-//! names a file to run in place of the built-in script. After the script, the opening and the
-//! start notice it gives way to are drawn on a card of their own.
+//! names a file to run in place of the built-in script. SCREENS_CARD names a folder whose games
+//! take the demo games' place, its labels and settings copied over the card with them, as
+//! site/media/readme/shots.sh does for the README's pictures. After the script, the opening and the start notice it gives way to are
+//! drawn on a card of their own.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -618,6 +620,20 @@ fn booted(root: &Path, compositor: &mut Compositor) -> Frontend {
     frontend
 }
 
+/// Every file under `from` copied to the same place under `to`, over what is there.
+fn copy_over(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).expect("read SCREENS_CARD") {
+        let entry = entry.expect("a SCREENS_CARD entry");
+        let dest = to.join(entry.file_name());
+        if entry.file_type().expect("its type").is_dir() {
+            std::fs::create_dir_all(&dest).expect("make the folder");
+            copy_over(&entry.path(), &dest);
+        } else {
+            std::fs::copy(entry.path(), &dest).expect("copy a SCREENS_CARD file");
+        }
+    }
+}
+
 fn card(dir: &Path) {
     for sub in omega_zero::root::DIRS {
         std::fs::create_dir_all(dir.join(sub)).expect("create the card's folders");
@@ -821,6 +837,17 @@ fn main() {
     std::fs::create_dir_all(&out).expect("create the output folder");
     let root = tempfile::tempdir().expect("a scratch card");
     card(root.path());
+    if let Some(extra) = std::env::var_os("SCREENS_CARD") {
+        let games = root.path().join("Games");
+        std::fs::remove_dir_all(&games).expect("clear the demo games");
+        for sub in omega_zero::root::DIRS
+            .iter()
+            .filter(|d| d.starts_with("Games"))
+        {
+            std::fs::create_dir_all(root.path().join(sub)).expect("make a games folder");
+        }
+        copy_over(Path::new(&extra), root.path());
+    }
     std::env::set_var("OMEGA_SILENT", "1");
     std::env::remove_var("OMEGA_CORE");
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A new README**, with pictures of 3.0.0: the shelf drawn on made-up games with labels of
+  their own, and the settings in several themes, taken on an RG SP. Its download links point at
+  the repository's own name, MatanItzhaki12/ProtoZero, as the site's do.
+- **Updates ask for the repository by its own name**, MatanItzhaki12/ProtoZero, rather than
+  counting on GitHub to send the old one on.
 ## Proto-Zero 3.0.0
 
 - **Nintendo DS support is gone.** 2.8.0's DS games on melonDS, its DS Game Cards and its
