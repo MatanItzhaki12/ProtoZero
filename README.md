@@ -3,6 +3,10 @@
 <p align="center"><b>Your games as a shelf of cartridges, on an Anbernic handheld.</b><br>
 Pick a cart and it slides down into the console. Take it out and your game is saved right where you left it.</p>
 
+<p align="center"><b>The design is <a href="https://github.com/oauramos/omega-zero">Omega Zero</a>'s, by Otávio (<a href="https://github.com/oauramos">@oauramos</a>).</b><br>
+The shelf, the carts, the menus and the whole look are Otávio's work. Proto-Zero only builds on top of it,<br>
+adding features and fixes while keeping Omega Zero's design as it is.</p>
+
 <p align="center">
 <a href="https://github.com/MatanItzhaki12/ProtoZero/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/MatanItzhaki12/ProtoZero?label=download&amp;style=for-the-badge&amp;color=5a2a8a"></a>
 <a href="https://github.com/MatanItzhaki12/ProtoZero/releases"><img alt="Latest test build" src="https://img.shields.io/github/v/release/MatanItzhaki12/ProtoZero?include_prereleases&amp;label=test%20build&amp;style=for-the-badge&amp;color=3a4fb0"></a>
@@ -29,9 +33,10 @@ Pick a cart and it slides down into the console. Take it out and your game is sa
 <br><sub>Game Boy, Game Boy Color and Super Nintendo shelves. The games here are made up for the pictures.</sub>
 </p>
 
-Proto-Zero is a frontend for **Anbernic H700 handhelds**, made first for the **RG SP**. It runs
-on [BaseOS](https://github.com/pvaibhav/BaseOS) and replaces its menu with a 3D shelf drawn the
-way a PlayStation drew 3D. Game Boy Advance, Game Boy, Game Boy Color, Super Nintendo,
+Proto-Zero is a frontend for **Anbernic H700 handhelds**, made first for the **RG SP**, built on
+[Omega Zero](https://github.com/oauramos/omega-zero). It runs on
+[BaseOS](https://github.com/pvaibhav/BaseOS) and replaces its menu with Omega Zero's 3D shelf,
+drawn the way a PlayStation drew 3D. Game Boy Advance, Game Boy, Game Boy Color, Super Nintendo,
 PlayStation and PSP games each get a shelf of carts, discs and UMDs. Around the shelf you get the
 conveniences of a modern handheld: save states, rewind, achievements, link play with a friend or a
 Nintendo Switch, Bluetooth headphones, save backups and updates from the console itself.
