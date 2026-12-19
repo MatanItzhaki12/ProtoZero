@@ -190,17 +190,63 @@ After that, new versions install themselves from **Settings › Update**.
 <a name="controls"></a>
 <img src="site/media/readme/controls.png" width="760" alt="Controls">
 
-| On the shelf | | In a game | |
-|---|---|---|---|
-| **A** / hold **A** | Play / play from the start | Tap **MENU** | The in-game menu |
-| **◀ ▶** / **▲ ▼** | Browse / jump a letter | Hold **MENU** | Save a state and eject |
-| **L1** / **R1** | Previous / next shelf | **SELECT + L1 / R1** | Load / save a state |
-| **L2** / **R2** | First cart / random cart | **SELECT + X** | Screenshot |
-| **Y** | Favorite | **L2** / **R2** | Rewind / fast forward |
-| **START** | Pick the emulator | **SELECT + A / B** | Screen filter |
-| **START + MENU** | Friends | **SELECT + MENU** | Link play |
-| **X** on Recents | Take it off Recents | **SELECT + ▲ ▼** | Brightness |
-| **MENU** | Settings | Hold **POWER** | Power off |
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**On the shelf**
+
+| Button | Does |
+|---|---|
+| **A** | Play, picking up where you left off |
+| Hold **A** | Play from the start |
+| **◀ ▶** | Browse |
+| **▲ ▼** | Jump to the previous / next letter |
+| **L1 / R1** | Previous / next shelf |
+| **L2** | Back to the first cart |
+| **R2** | A random cart |
+| **Y** | Add to Favorites, or take off |
+| **START** | Pick the emulator (GBA and SNES) |
+| **SELECT + START** | The cart editor: color, shape and finish |
+| **START + MENU** | Friends list |
+| **X** on Recents | Take the game off Recents |
+| **MENU** | Settings |
+| **SELECT** | Show every button |
+
+</td>
+<td width="50%" valign="top">
+
+**In a game**
+
+| Button | Does |
+|---|---|
+| Tap **MENU** | The in-game menu |
+| Tap **MENU** twice | Save states: pick, load or delete |
+| Hold **MENU** | Save a state and eject |
+| **SELECT + L1 / R1** | Load the newest state / save a state |
+| **SELECT + X** | Screenshot, as a PNG |
+| **SELECT + A / B** | Next / previous screen filter |
+| **SELECT + Y** | Color correction on / off |
+| **SELECT + ▲ ▼** | Brightness |
+| **SELECT + ◀ ▶** | Blue light filter |
+| **SELECT + MENU** | Link play (or change disc on PlayStation) |
+| **START + MENU** | Friends list, the game paused |
+| **L2** | Rewind |
+| **R2** | Fast forward while held |
+| **L2 + R2** | Lock fast forward on / off |
+| Hold **X / Y** | Turbo A / B |
+| **L1 / R1** | Stretch / restore the picture (Game Boy) |
+
+</td>
+</tr>
+</table>
+
+| Power | Does |
+|---|---|
+| Tap **POWER** | Sleep |
+| Hold **POWER** | Power off |
+| **START** while holding **POWER** | Restart |
+| Close the lid | Sleep, then power off after a while (Settings › Shelf › Lid Power Off) |
 
 A tap of **SELECT** on the shelf shows every button. The [user guide](README-FORK.md) covers
 every setting and every file kept on the card.
