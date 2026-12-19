@@ -1913,7 +1913,7 @@ dependencies = [
 
 [[package]]
 name = "omega-cheevos"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "cc",
  "omega-retro",
@@ -1923,7 +1923,7 @@ dependencies = [
 
 [[package]]
 name = "omega-friends"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "base64",
  "chacha20",
@@ -1941,7 +1941,7 @@ dependencies = [
 
 [[package]]
 name = "omega-gfx"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "gl",
  "glutin",
@@ -1953,11 +1953,11 @@ dependencies = [
 
 [[package]]
 name = "omega-input"
-version = "2.8.0"
+version = "3.0.0"
 
 [[package]]
 name = "omega-pack"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "bsdiff",
  "lz4_flex 0.11.6",
@@ -1966,25 +1966,25 @@ dependencies = [
 
 [[package]]
 name = "omega-power"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "omega-retro"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "libloading",
 ]
 
 [[package]]
 name = "omega-sfxcut"
-version = "2.8.0"
+version = "3.0.0"
 
 [[package]]
 name = "omega-store"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "miniz_oxide",
  "tempfile",
@@ -1993,7 +1993,7 @@ dependencies = [
 
 [[package]]
 name = "omega-switch"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2006,7 +2006,7 @@ dependencies = [
 
 [[package]]
 name = "omega-ui"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "fontdue",
  "omega-gfx",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "omega-zero"
-version = "2.8.0"
+version = "3.0.0"
 dependencies = [
  "cpal",
  "gilrs",

@@ -1,6 +1,6 @@
 [package]
 name = "omega-ui"
-version = "2.8.0"
+version = "3.0.0"
 description = "omega-zero's interface: the shelf, the menus and the UI kit they are drawn in"
 edition.workspace = true
 rust-version.workspace = true

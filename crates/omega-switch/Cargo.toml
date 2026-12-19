@@ -1,6 +1,6 @@
 [package]
 name = "omega-switch"
-version = "2.8.0"
+version = "3.0.0"
 description = "Switch Local: a Gen 3 Pokémon game's wireless link hosted for a Nintendo Switch nearby, over LDN and Pia"
 edition.workspace = true
 rust-version.workspace = true

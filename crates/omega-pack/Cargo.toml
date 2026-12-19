@@ -1,6 +1,6 @@
 [package]
 name = "omega-pack"
-version = "2.8.0"
+version = "3.0.0"
 description = "Packs the card's System folder into the manifest and data files Settings' Update fetches"
 edition.workspace = true
 rust-version.workspace = true

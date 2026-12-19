@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Proto-Zero 3.0.0
+
 - **Nintendo DS support is gone.** 2.8.0's DS games on melonDS, its DS Game Cards and its
   screen layouts were never released on their own and are left out of 3.0.0. DS games, saves and
   states on the card are left where they are; the update takes melonDS's core off the card, and
