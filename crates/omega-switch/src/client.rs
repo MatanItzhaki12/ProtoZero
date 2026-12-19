@@ -121,6 +121,22 @@ pub struct Client {
     outbound: VecDeque<Vec<u8>>,
     last_queued: Vec<u8>,
     idle: Option<Vec<u8>>,
+    /// For the trace: the host's messages by protocol (net, session, RTT, stream) and its
+    /// stream's frames by first letter.
+    heard: [u32; 4],
+    frames: String,
+}
+
+/// The stream's first frame: 'J', 0, its length, then the game's version and title. Not an
+/// adapter frame: it has no 'W'.
+fn opening() -> Vec<u8> {
+    let mut title = vec![crate::ldn::GAME_VERSION as u8, 1, 0];
+    title.extend_from_slice(TITLE);
+    title.resize(42, 0);
+    let mut f = vec![b'J', 0];
+    f.extend_from_slice(&(title.len() as u16).to_le_bytes());
+    f.extend_from_slice(&title);
+    f
 }
 
 /// A child frame that says nothing: past its two header bytes, all zero.
@@ -165,6 +181,8 @@ impl Client {
             outbound: VecDeque::new(),
             last_queued: Vec::new(),
             idle: None,
+            heard: [0; 4],
+            frames: String::new(),
         }
     }
 
@@ -321,6 +339,13 @@ impl Client {
 
     fn dispatch(&mut self, m: &Message, now: u64, out: &mut Out, events: &mut Vec<ClientEvent>) {
         let p = &m.payload;
+        let kind = match m.protocol {
+            pia::NET => 0,
+            SESSION => 1,
+            RTT => 2,
+            _ => 3,
+        };
+        self.heard[kind] += 1;
         match m.protocol {
             pia::NET if p.len() >= 8 && p[0] == 1 => {
                 let request = matches!(p[1], 0x11 | 0x50 | 0x80);
@@ -440,6 +465,10 @@ impl Client {
     /// An adapter frame from the host, in order. WA and WD go to every station in the room:
     /// the connect id says whose they are.
     fn on_frame(&mut self, f: &[u8], events: &mut Vec<ClientEvent>) {
+        if self.frames.len() < 24 {
+            let c = f.get(1).filter(|_| f[0] == b'W').copied().unwrap_or(b'?');
+            self.frames.push(c as char);
+        }
         if f.len() < 4 || f[0] != b'W' || u16::from_le_bytes([f[2], f[3]]) as usize + 4 != f.len() {
             return;
         }
@@ -535,10 +564,7 @@ impl Client {
         }
         let mut m = Vec::new();
         if !self.opened {
-            let mut title = vec![crate::ldn::GAME_VERSION as u8, 1, 0];
-            title.extend_from_slice(TITLE);
-            title.resize(42, 0);
-            let j = self.queue(w_frame(b'J', &title), now);
+            let j = self.queue(opening(), now);
             let host = self.host_id;
             self.connected(host, &[j], &mut out);
             return out;
@@ -611,10 +637,16 @@ impl Client {
 
     /// Our stream, for the room's trace: the slot, frames unacknowledged and waiting, credits,
     /// the host's next frame we expect and its frames held out of order.
-    pub fn trace(&self) -> String {
+    pub fn trace(&mut self) -> String {
+        let heard = std::mem::take(&mut self.heard);
+        let frames = std::mem::take(&mut self.frames);
         format!(
-            "{:04x} slot {:?} unacked {} waiting {} credits {} wk {} recv {:04x} held {}",
+            "{:04x} {:?} heard {heard:?} frames [{frames}] opened {} connect {} slot {:?} \
+             unacked {} waiting {} credits {} wk {} recv {:04x} held {}",
             self.me.id,
+            self.phase,
+            self.opened,
+            self.connect_sent,
             self.slot,
             self.pending.len(),
             self.outbound.len(),
@@ -780,6 +812,16 @@ mod tests {
         client.send(&[0x10, 0x00, 0x05]);
         assert_eq!(client.outbound.len(), 2);
         assert_eq!(client.idle, Some(vec![0x10, 0, 0]));
+    }
+
+    /// The stream opens with 'J', 0 and its length, 42: the game's version and title after.
+    #[test]
+    fn the_stream_opens_with_the_games_title() {
+        let f = opening();
+        assert_eq!(f.len(), 46);
+        assert_eq!(f[..7], [0x4a, 0x00, 0x2a, 0x00, 0x58, 0x01, 0x00]);
+        assert_eq!(&f[7..18], b"LeafGreen_e");
+        assert!(f[18..].iter().all(|&b| b == 0));
     }
 
     /// A later client's data frame carries its length in its slot's bits and in byte 8.

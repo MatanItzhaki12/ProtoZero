@@ -23,7 +23,7 @@ const HEARD_PATH: &str = "/sys/module/ldnadv/parameters/heard";
 const HEARD_READS: usize = 16;
 /// The driver surveys the channel before it joins: 4.5 s seen.
 const ASSOCIATE_MS: u64 = 12_000;
-const CONNECT_TRIES: u32 = 3;
+const CONNECT_TRIES: u32 = 6;
 
 /// 8821cs's action table in a /proc/kallsyms text: the address of `OnAction_tbl` in the
 /// module's own symbols.
