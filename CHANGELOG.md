@@ -17,8 +17,8 @@
   still link with and see 3.0 ones as friends.
 - **A new logo.** A red helmet lined with circuits behind a slanted black banner, PROTO in blue
   and ZERO in fire, edged in chrome and outlined in white, in place of the title traced from
-  Mega Man Zero 2's artwork. It is on the boot screen, where the BIOS screen shows it in 16
-  colors at its top right, and in the README and on the site, which also uses the helmet as its
+  Mega Man Zero 2's artwork. It is on the boot screen, alone in the middle of the black in
+  place of the BIOS screen's text, and in the README and on the site, which also uses the helmet as its
   tab icon. The logo is Matan's, made with Gemini; its master is `branding/proto-zero-logo.png`,
   and `task logos` makes every size from it.
 - **Switch Local, to try.** FireRed, LeafGreen and Emerald on gpSP have a third WITH on the

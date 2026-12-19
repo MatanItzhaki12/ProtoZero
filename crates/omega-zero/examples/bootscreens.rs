@@ -1,42 +1,17 @@
-//! The boot images as an old PC's BIOS screen, after Award's, told about omega-zero: the
-//! still screen the bootloader shows while Linux starts, in the opening's letters and where its
-//! terminal prints, so it runs on into the opening. The Proto-Zero logo stands where Award put
-//! its Energy Star.
+//! The boot images: the Proto-Zero logo alone, centered on black, the still screen the
+//! bootloader shows while Linux starts.
 //!
 //! `bootscreens OUT_DIR` writes OUT_DIR/bootlogo-<w>x<h>.bmp for each panel omega-zero runs on,
-//! with the logo `assets/logo/logos.py` made.
+//! with the 420 wide logo `assets/logo/logos.py` made.
 
 use std::path::{Path, PathBuf};
 
-use omega_ui::{opening_line, UndoFace, OPENING_ADVANCE, OPENING_PITCH, OPENING_RISE};
-use omega_zero::opening::terminal_origin;
+use omega_ui::UndoFace;
+use omega_zero::bootlogo::logo_origin;
 
 const PANELS: [(u32, u32); 3] = [(640, 480), (720, 480), (720, 720)];
 
-/// How far the logo's right edge stands past the terminal's last column, in screen pixels.
-const LOGO_OVERHANG: u32 = 8;
-
 const HEADER: usize = 54;
-
-/// The screen's lines, by the terminal's row.
-fn lines() -> Vec<(u32, String)> {
-    let version = env!("CARGO_PKG_VERSION");
-    [
-        (0, format!("Proto-Zero BIOS v{version},")),
-        (1, "An Anbernic Ally".into()),
-        (2, "Copyright (C) 2026,".into()),
-        (3, "Matan Software Inc.".into()),
-        (5, "ANBERNIC H700 Rev Beta".into()),
-        (7, "H700 x4 CPU at 1.5GHz".into()),
-        (8, "Memory Test : 1048576K OK".into()),
-        (10, "BaseOS Plug and Play Extension".into()),
-        (11, "Copyright (C) 2026, BaseOS".into()),
-        (13, "_".into()),
-        (20, "Press START to enter SETTINGS".into()),
-        (21, "10/11/26-H700-AXP2202-8821CS-00".into()),
-    ]
-    .into()
-}
 
 fn main() {
     let Some(out) = std::env::args().nth(1).map(PathBuf::from) else {
@@ -44,20 +19,12 @@ fn main() {
         std::process::exit(2);
     };
     let logo_path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logo/proto-zero-logo-bios.png");
-    let logo = read_png(&logo_path).expect("read the BIOS logo; make it with assets/logo/logos.py");
-    let faces: Vec<(u32, UndoFace)> = lines()
-        .into_iter()
-        .map(|(row, text)| (row, opening_line(&text)))
-        .collect();
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/logo/proto-zero-logo.png");
+    let logo = read_png(&logo_path).expect("read the logo; make it with assets/logo/logos.py");
     for (w, h) in PANELS {
         let mut screen = Screen::black(w, h);
-        let (x0, y0) = terminal_origin(w, h);
-        for (row, face) in &faces {
-            screen.put(face, x0, y0 + row * OPENING_PITCH - OPENING_RISE);
-        }
-        let right = x0 + 32 * OPENING_ADVANCE + LOGO_OVERHANG;
-        screen.put(&logo, right - logo.w, y0);
+        let (x, y) = logo_origin((w, h), (logo.w, logo.h));
+        screen.put(&logo, x, y);
         let path = out.join(format!("bootlogo-{w}x{h}.bmp"));
         std::fs::write(&path, screen.bmp()).expect("write the boot image");
         println!("{}", path.display());
@@ -79,15 +46,14 @@ impl Screen {
         }
     }
 
-    /// `face`'s opaque pixels, its top left at (`x`, `y`), clipped to the screen.
+    /// `face` over the black, its top left at (`x`, `y`), clipped to the screen.
     fn put(&mut self, face: &UndoFace, x: u32, y: u32) {
         for fy in 0..face.h.min(self.h.saturating_sub(y)) {
             for fx in 0..face.w.min(self.w.saturating_sub(x)) {
                 let i = ((fy * face.w + fx) * 4) as usize;
-                if face.rgba[i + 3] >= 128 {
-                    let p = &face.rgba[i..i + 3];
-                    self.rgb[((y + fy) * self.w + x + fx) as usize] = [p[0], p[1], p[2]];
-                }
+                let p = &face.rgba[i..i + 4];
+                self.rgb[((y + fy) * self.w + x + fx) as usize] =
+                    [p[0], p[1], p[2]].map(|c| over_black(c, p[3]));
             }
         }
     }
@@ -117,6 +83,11 @@ impl Screen {
         }
         b
     }
+}
+
+/// One channel of a pixel `alpha` opaque, laid over black.
+fn over_black(c: u8, alpha: u8) -> u8 {
+    ((c as u32 * alpha as u32 + 127) / 255) as u8
 }
 
 /// A png as four bytes a pixel, top row first.

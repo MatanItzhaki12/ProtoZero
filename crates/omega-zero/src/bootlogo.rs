@@ -41,6 +41,15 @@ pub fn dims(bmp: &[u8]) -> Option<(u32, u32)> {
     (well_formed && bmp.len() == HEADER + stride * h as usize).then_some((w, h))
 }
 
+/// Where a `logo` sized picture's top left stands so it sits in the middle of a `panel`, as the
+/// boot images draw the Proto-Zero logo.
+pub fn logo_origin(panel: (u32, u32), logo: (u32, u32)) -> (u32, u32) {
+    (
+        panel.0.saturating_sub(logo.0) / 2,
+        panel.1.saturating_sub(logo.1) / 2,
+    )
+}
+
 pub fn valid(bmp: &[u8]) -> bool {
     dims(bmp).is_some()
 }

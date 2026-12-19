@@ -1,12 +1,10 @@
-//! The logos made from branding/proto-zero-logo.png by assets/logo/logos.py: the BIOS screen's
-//! is drawn as a BIOS's VGA logo was and clear of the terminal's lines, the boot images on the
-//! card carry it as it is now, and the README's and the site's are one drawing at three sizes.
+//! The logos made from branding/proto-zero-logo.png by assets/logo/logos.py: the boot images on
+//! the card are the logo alone in the middle, as it is now, and the README's and the site's are
+//! one drawing at three sizes.
 
 use std::path::{Path, PathBuf};
 
-use omega_ui::{OPENING_ADVANCE, OPENING_PITCH, OPENING_RISE};
-use omega_zero::bootlogo::face;
-use omega_zero::opening::terminal_origin;
+use omega_zero::bootlogo::{face, logo_origin};
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -39,8 +37,8 @@ fn png(path: &Path) -> Png {
     }
 }
 
-fn bios_logo() -> Png {
-    png(&repo().join("assets/logo/proto-zero-logo-bios.png"))
+fn logo() -> Png {
+    png(&repo().join("assets/logo/proto-zero-logo.png"))
 }
 
 #[test]
@@ -59,59 +57,34 @@ fn the_master_is_in_branding() {
 }
 
 #[test]
-fn the_bios_logo_is_176_wide_in_16_colours_with_a_clean_edge() {
-    let logo = bios_logo();
-    assert_eq!(logo.w, 176);
-    let mut colours = std::collections::HashSet::new();
-    for p in logo.rgba.chunks_exact(4) {
-        assert!(
-            p[3] == 0 || p[3] == 255,
-            "a half-see-through pixel: {}",
-            p[3]
-        );
-        if p[3] == 255 {
-            colours.insert([p[0], p[1], p[2]]);
-        }
-    }
-    assert!(
-        colours.len() <= 16,
-        "{} colours, not 16 at most",
-        colours.len()
-    );
-}
-
-#[test]
-fn the_bios_logo_stays_above_the_cpu_line() {
-    // the terminal's row 7, "H700 x4 CPU at 1.5GHz", is the first one long enough to reach
-    // under the logo, whose left edge stands at column 22 of 32
-    let logo = bios_logo();
-    let row7 = 7 * OPENING_PITCH - OPENING_RISE;
-    assert!(
-        logo.h <= row7,
-        "the logo is {} tall and reaches the CPU line at {row7}",
-        logo.h
-    );
-}
-
-#[test]
-fn each_boot_image_carries_the_bios_logo_as_it_is_now() {
-    let logo = bios_logo();
+fn each_boot_image_is_the_logo_alone_in_the_middle() {
+    let logo = logo();
     for (w, h) in [(640u32, 480u32), (720, 480), (720, 720)] {
         let path = repo().join(format!("card/System/bootlogo-{w}x{h}.bmp"));
         let screen = face(&std::fs::read(&path).unwrap()).expect("a 24-bit bmp");
         assert_eq!((screen.w, screen.h), (w, h));
-        let (x0, y0) = terminal_origin(w, h);
-        let left = x0 + 32 * OPENING_ADVANCE + 8 - logo.w;
-        for y in 0..logo.h {
-            for x in 0..logo.w {
-                let l = ((y * logo.w + x) * 4) as usize;
-                if logo.rgba[l + 3] == 0 {
+        let (left, top) = logo_origin((w, h), (logo.w, logo.h));
+        assert_eq!((left, top), ((w - logo.w) / 2, (h - logo.h) / 2));
+        for y in 0..h {
+            for x in 0..w {
+                let s = ((y * w + x) * 4) as usize;
+                let shown = &screen.rgba[s..s + 3];
+                let inside = (left..left + logo.w).contains(&x) && (top..top + logo.h).contains(&y);
+                if !inside {
+                    assert_eq!(
+                        shown,
+                        [0, 0, 0],
+                        "{}: something besides the logo at ({x}, {y}); run `task bootlogos`",
+                        path.display()
+                    );
                     continue;
                 }
-                let s = (((y0 + y) * w + left + x) * 4) as usize;
+                let l = (((y - top) * logo.w + x - left) * 4) as usize;
+                let a = logo.rgba[l + 3] as u32;
+                let want = [0, 1, 2].map(|c| ((logo.rgba[l + c] as u32 * a + 127) / 255) as u8);
                 assert_eq!(
-                    screen.rgba[s..s + 3],
-                    logo.rgba[l..l + 3],
+                    shown,
+                    want,
                     "{}: not the logo at ({x}, {y}); run `task logos` and `task bootlogos`",
                     path.display()
                 );

@@ -12,11 +12,10 @@ The files, in assets/logo:
 
     proto-zero-logo@2x.png        840 wide, the README's, shown 420 wide so it stays sharp on a
                                   2x screen
-    proto-zero-logo.png           420 wide, the site's
+    proto-zero-logo.png           420 wide, the site's, and the boot screen's, where it stands
+                                  alone in the middle (`task bootlogos` draws card/System's boot
+                                  images with it)
     proto-zero-logo-small.png     324 wide, the site's on a phone
-    proto-zero-logo-bios.png      176 wide in 16 colours with no dither and its edge cut clean,
-                                  the boot screen's, where an Award BIOS put its Energy Star
-                                  (`task bootlogos` draws card/System's boot images with it)
     proto-zero-icon.png           64x64, the helmet alone, the site's favicon
     bootlogo-pixel-640x480.png    the logo over the shelf's grid on a 640x480 panel, as pixel
                                   art drawn 2x2; the site's link preview and the storybook's
@@ -89,22 +88,6 @@ def save(im: Image.Image, path: Path) -> None:
     print(f"wrote {path} ({im.width}x{im.height})")
 
 
-def bios(logo: Image.Image) -> Image.Image:
-    """176 wide, as a BIOS's VGA logo was drawn: 16 colours, no dither, a clean edge."""
-    small = sized(logo, 176)
-    opaque = small.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
-    flat = Image.new("RGB", small.size, (0, 0, 0))
-    flat.paste(small.convert("RGB"), mask=opaque)
-    # the palette from the logo's own pixels only, so the black around it takes no colour
-    rgb, alpha = flat.tobytes(), opaque.tobytes()
-    pixels = b"".join(rgb[3 * i : 3 * i + 3] for i, a in enumerate(alpha) if a)
-    palette = Image.frombytes("RGB", (len(pixels) // 3, 1), pixels)
-    palette = palette.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    out = flat.quantize(palette=palette, dither=Image.Dither.NONE).convert("RGBA")
-    out.putalpha(opaque)
-    return out
-
-
 def icon(master: Image.Image, logo_box: tuple[int, int, int, int], logo: Image.Image) -> Image.Image:
     """The helmet's dome, 64x64: the cut-out logo's pixels inside HELMET, in the middle of a
     see-through square."""
@@ -159,7 +142,6 @@ def main() -> None:
     save(sized(logo, 840), HERE / "proto-zero-logo@2x.png")
     save(sized(logo, 420), HERE / "proto-zero-logo.png")
     save(sized(logo, 324), HERE / "proto-zero-logo-small.png")
-    save(bios(logo), HERE / "proto-zero-logo-bios.png")
     save(icon(master, box, logo), HERE / "proto-zero-icon.png")
     save(boot(logo, "pixel", 640, 480, BOOT_WIDTH), HERE / "bootlogo-pixel-640x480.png")
     save(boot(logo, "smooth", 640, 480, BOOT_WIDTH), HERE / "bootlogo-smooth-640x480.png")

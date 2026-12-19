@@ -274,15 +274,14 @@ tasks:
 
   bootlogos:
     desc: >-
-      Render the boot images in card/System, one per panel: an old PC's BIOS screen after
-      Award's, in the opening's letters, with the logo assets/logo/logos.py made (run `task
-      logos` again after the logo changes)
+      Render the boot images in card/System, one per panel: the logo assets/logo/logos.py made,
+      alone in the middle on black (run `task logos` again after the logo changes)
     cmds:
       - cargo run -q -p omega-zero --example bootscreens -- card/System
 
   bootlogos:logo:
     desc: >-
-      Render the boot images in card/System as they were before the BIOS screen: the logo from
+      Render the boot images in card/System as they were before the BIOS screen, an older look: the logo from
       branding/proto-zero-logo.png over the shelf's grid, one per panel so the grid stays
       whole. STYLE=smooth for the drawn-straight version instead of pixel art (needs python3
       with Pillow)

@@ -937,10 +937,10 @@ The binary is at `target/aarch64-unknown-linux-gnu/device/omega-zero`. Copy it t
 The logo's master is `branding/proto-zero-logo.png`: the helmet and the PROTO ZERO banner on
 a black grid. `task logos` (`python3 assets/logo/logos.py`, with Pillow) cuts the logo out along
 its white outline and makes every size in `assets/logo` from it: the README's, the site's and
-its phone size, the site's 64x64 helmet icon, the boot previews over the shelf's grid, and the
-BIOS screen's, 176 pixels wide in 16 colors. `task bootlogos` then draws the boot images in
-`card/System` with that last one. `tests/suite/logo.rs` checks the sizes and that the boot
-images carry the logo as it is now. The UI's colors (green, amber, night) never tint the logo.
+its phone size, the site's 64x64 helmet icon and the boot previews over the shelf's grid.
+`task bootlogos` then draws the boot images in `card/System`: the site's 420 wide logo alone in
+the middle of the black, for each panel. `tests/suite/logo.rs` checks the sizes and that the
+boot images are the logo as it is now and nothing else. The UI's colors (green, amber, night) never tint the logo.
 
 ### Tests
 
