@@ -410,7 +410,10 @@ fn serve(
                 trace.datagrams_out += out.len();
                 send_to(&j.radio.udp, out);
             }
-            j.follow.tick(now);
+            j.follow.tick(now, &mut j.client);
+            for n in j.follow.take_notes() {
+                log(&format!("switch: {n}"));
+            }
             if now >= next_poll {
                 next_poll = now + POLL_MS;
                 let quiet = match j.client.heard_ms() {

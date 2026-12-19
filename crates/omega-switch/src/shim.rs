@@ -446,6 +446,214 @@ impl Lead {
     }
 }
 
+/// Post-trade rounds answered, then this long with nothing said, before the Switch's extra
+/// round is sent for the handheld's game; or this long after the first answered round.
+const SETTLE_MS: u64 = 750;
+const FALLBACK_MS: u64 = 8000;
+/// The extra round sent again when the Switch has not answered it, at most this many times.
+const EXTRA_AGAIN_MS: u64 = 2000;
+const EXTRA_TRIES: u32 = 4;
+
+/// The other way round: the Switch leads and the handheld's game is its child. The Switch
+/// then runs its extra round as the parent, and waits for the child to ask it, which a
+/// cartridge never does: both wait at "Communication standby". Here:
+///
+/// - Every command frame of the game's goes to the Switch with the next tag in bits 5..7 of
+///   its slot. The Switch takes a command only with the tag after the last one's, so a round
+///   sent for the game has to take its place in that count.
+/// - Once the trade is confirmed and the game's five rounds are answered, the extra round is
+///   sent for the game; the Switch's answer to it is kept from the game, and the Switch's
+///   later round numbers are mapped back to the game's, the game's forward to the Switch's.
+#[derive(Default)]
+pub struct Follow {
+    tag: Option<u8>,
+    host_block_count: u16,
+    post_trade: bool,
+    closing: bool,
+    answered: u32,
+    /// The newest round the Switch answered, and the newest the game asked, in the Switch's
+    /// numbers.
+    last_round: i32,
+    last_child_round: i32,
+    extra: Vec<u16>,
+    base: i32,
+    sent: Option<u16>,
+    sent_acked: bool,
+    sent_ms: u64,
+    tries: u32,
+    quiet_since: u64,
+    notes: Vec<String>,
+}
+
+impl Follow {
+    pub fn new() -> Follow {
+        Follow::default()
+    }
+
+    pub fn take_notes(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.notes)
+    }
+
+    fn ahead(&self, round: i32) -> i32 {
+        let mut a = round + self.base;
+        for &x in &self.extra {
+            if x as i32 <= a {
+                a += 1;
+            }
+        }
+        a
+    }
+
+    fn behind(&self, round: i32) -> i32 {
+        let mut b = round - self.base;
+        for &x in &self.extra {
+            if (x as i32) < round {
+                b -= 1;
+            }
+        }
+        b
+    }
+
+    fn stamp(&mut self, f: &mut [u8]) {
+        let tag = self.tag.unwrap_or(f[2] >> 5);
+        f[2] = tag << 5 | (f[2] & 0x1f);
+        self.tag = Some((tag + 1) & 7);
+    }
+
+    /// A frame of the game's on its way to the Switch.
+    pub fn to_switch(&mut self, f: &mut [u8], now: u64) {
+        if f.len() < 16 || (rd16(f) >> 10) & 15 != UNI as u16 || f[3] == 0 {
+            return;
+        }
+        self.quiet_since = now;
+        let command = u16::from(f[3]) << 8;
+        if command == READY_CLOSE_LINK && self.post_trade {
+            self.closing = true;
+        }
+        if command == READY_EXIT_STANDBY {
+            let round = self.ahead(i32::from(rd16(&f[4..])));
+            wr16(&mut f[4..], round as u16);
+            self.last_child_round = self.last_child_round.max(round);
+        }
+        self.stamp(f);
+    }
+
+    /// A frame of the Switch's on its way to the game: slot 0 the Switch's own command, slot
+    /// `echo` its echo of the game's.
+    pub fn to_game(&mut self, f: &mut [u8], echo: usize, now: u64) {
+        if f.len() < 3 {
+            return;
+        }
+        let header = u32::from(f[0]) | u32::from(f[1]) << 8 | u32::from(f[2]) << 16;
+        let size = (header & 0x7f) as usize;
+        if (header >> 14) & 15 != UNI || size < 28 || 3 + size > f.len() {
+            return;
+        }
+        for i in [0, echo] {
+            if 14 * (i + 1) > size {
+                break;
+            }
+            let at = 3 + 14 * i;
+            let (command, value) = (rd16(&f[at..]), rd16(&f[at + 2..]));
+            if command == 0 {
+                continue;
+            }
+            self.quiet_since = now;
+            if i == 0 {
+                if command == SEND_BLOCK_INIT {
+                    self.host_block_count = value;
+                } else if command == SEND_BLOCK
+                    && self.host_block_count == 2
+                    && value == CONFIRM_FINISH_TRADE
+                {
+                    self.post_trade = true;
+                    self.closing = false;
+                    self.answered = 0;
+                    self.sent = None;
+                    self.sent_acked = false;
+                    self.tries = 0;
+                } else if command == SEND_BLOCK_REQ && self.post_trade {
+                    // the Switch went on: asking for the party again
+                    self.post_trade = false;
+                    self.sent_acked = true;
+                }
+            }
+            if command != READY_EXIT_STANDBY {
+                continue;
+            }
+            if self.extra.contains(&value) {
+                // the Switch's half of the round sent for the game: the game never asked it
+                if i == 0 && self.sent == Some(value) && !self.sent_acked {
+                    self.sent_acked = true;
+                    self.notes
+                        .push(format!("the Switch answered its extra round {value}"));
+                }
+                f[at..at + 4].fill(0);
+                continue;
+            }
+            if i == 0 && i32::from(value) > self.last_round {
+                self.last_round = i32::from(value);
+                if self.post_trade {
+                    self.answered += 1;
+                }
+            }
+            let behind = self.behind(i32::from(value));
+            wr16(&mut f[at + 2..], behind as u16);
+        }
+    }
+
+    /// The Switch's extra round, sent for the game when it is due: a child frame with one
+    /// command, stamped with the next tag.
+    pub fn extra_round(&mut self, now: u64) -> Option<Vec<u8>> {
+        if !self.post_trade || self.tag.is_none() {
+            return None;
+        }
+        let quiet = now.saturating_sub(self.quiet_since);
+        let round = match self.sent {
+            None => {
+                let due = self.closing
+                    || (self.answered >= CARTRIDGE_ROUNDS && quiet >= SETTLE_MS)
+                    || (self.answered >= 1 && quiet >= FALLBACK_MS);
+                if !due {
+                    return None;
+                }
+                let round = (self.last_round.max(self.last_child_round) + 1) as u16;
+                if self.extra.len() == MAX_EXTRA {
+                    self.extra.remove(0);
+                    self.base += 1;
+                }
+                self.extra.push(round);
+                self.sent = Some(round);
+                self.sent_acked = false;
+                self.tries = 1;
+                self.quiet_since = now;
+                self.notes.push(format!(
+                    "sent the Switch its extra round {round} after {} answered",
+                    self.answered
+                ));
+                round
+            }
+            Some(round) => {
+                if self.sent_acked
+                    || now.saturating_sub(self.sent_ms) < EXTRA_AGAIN_MS
+                    || self.tries >= EXTRA_TRIES
+                {
+                    return None;
+                }
+                self.tries += 1;
+                round
+            }
+        };
+        self.sent_ms = now;
+        let mut f = vec![0u8; 16];
+        wr16(&mut f, (UNI << 10) as u16 | 14);
+        f[3] = (READY_EXIT_STANDBY >> 8) as u8;
+        wr16(&mut f[4..], round);
+        self.stamp(&mut f);
+        Some(f)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -591,5 +799,111 @@ mod tests {
     fn group_activities_are_told_apart() {
         assert!(group_activity(0x83));
         assert!(!group_activity(4));
+    }
+
+    /// The Switch's frame to its child: its own command, and its echo of the child's in slot 1.
+    fn switch_leads(cmd: u16, value: u16, echo: u16, echo_value: u16) -> Vec<u8> {
+        leader(cmd, value, echo, echo_value)
+    }
+
+    /// The game's frame as a child.
+    fn game(cmd: u16, value: u16, tag: u8) -> Vec<u8> {
+        let mut f = switch(cmd, value);
+        f[2] |= tag << 5;
+        f
+    }
+
+    /// A trade the Switch led, then the game's five rounds answered: the extra round goes to
+    /// the Switch once things settle, with the next tag, and its answer never reaches the game.
+    #[test]
+    fn the_switchs_extra_round_is_asked_for_the_child() {
+        let mut follow = Follow::new();
+        let mut tag = 3;
+        let mut f = game(SEND_BLOCK_INIT, 2, tag);
+        follow.to_switch(&mut f, 0);
+        assert_eq!(f[2] >> 5, 3, "the count starts from the game's own");
+        follow.to_game(&mut switch_leads(SEND_BLOCK_INIT, 2, 0, 0), 1, 0);
+        follow.to_game(
+            &mut switch_leads(SEND_BLOCK, CONFIRM_FINISH_TRADE, 0, 0),
+            1,
+            0,
+        );
+        for r in 1..=5u16 {
+            tag = (tag + 1) & 7;
+            let mut f = game(READY_EXIT_STANDBY, r, tag);
+            follow.to_switch(&mut f, 100 * u64::from(r));
+            assert_eq!((rd16(&f[4..]), f[2] >> 5), (r, tag));
+            let mut f = switch_leads(READY_EXIT_STANDBY, r, READY_EXIT_STANDBY, r);
+            follow.to_game(&mut f, 1, 100 * u64::from(r));
+            assert_eq!(round_of(&f, 0), r);
+        }
+        assert!(
+            follow.extra_round(600).is_none(),
+            "not before things settle"
+        );
+        let extra = follow
+            .extra_round(500 + SETTLE_MS)
+            .expect("the extra round");
+        assert_eq!(
+            (extra[3], rd16(&extra[4..]), extra[2] >> 5),
+            (0x66, 6, (tag + 1) & 7)
+        );
+        assert!(
+            follow.extra_round(600 + SETTLE_MS).is_none(),
+            "once, until it goes unanswered"
+        );
+        // the Switch answers it; the game never sees round 6
+        let mut f = switch_leads(READY_EXIT_STANDBY, 6, READY_EXIT_STANDBY, 6);
+        follow.to_game(&mut f, 1, 2000);
+        assert_eq!((rd16(&f[3..]), rd16(&f[17..])), (0, 0));
+        assert!(follow.extra_round(9000).is_none(), "answered: not again");
+        // from here the numbers are one apart each way
+        let mut f = game(READY_EXIT_STANDBY, 6, 0);
+        follow.to_switch(&mut f, 9100);
+        assert_eq!(rd16(&f[4..]), 7);
+        let mut f = switch_leads(READY_EXIT_STANDBY, 7, READY_EXIT_STANDBY, 7);
+        follow.to_game(&mut f, 1, 9200);
+        assert_eq!((round_of(&f, 0), round_of(&f, 1)), (6, 6));
+    }
+
+    /// An extra round the Switch does not answer is sent again, a few times only.
+    #[test]
+    fn an_unanswered_extra_round_is_sent_again() {
+        let mut follow = Follow::new();
+        follow.to_switch(&mut game(SEND_BLOCK_INIT, 2, 0), 0);
+        follow.to_game(&mut switch_leads(SEND_BLOCK_INIT, 2, 0, 0), 1, 0);
+        follow.to_game(
+            &mut switch_leads(SEND_BLOCK, CONFIRM_FINISH_TRADE, 0, 0),
+            1,
+            0,
+        );
+        follow.to_game(&mut switch_leads(READY_EXIT_STANDBY, 1, 0, 0), 1, 0);
+        assert!(follow.extra_round(FALLBACK_MS - 1).is_none());
+        let first = follow.extra_round(FALLBACK_MS).unwrap();
+        let mut sent = 1;
+        for t in 1..20 {
+            if let Some(again) = follow.extra_round(FALLBACK_MS + t * EXTRA_AGAIN_MS) {
+                assert_eq!(rd16(&again[4..]), rd16(&first[4..]));
+                sent += 1;
+            }
+        }
+        assert_eq!(sent, EXTRA_TRIES);
+    }
+
+    /// Before any trade, frames pass with their numbers as they are, only their tags counted.
+    #[test]
+    fn a_child_outside_a_trade_is_only_counted() {
+        let mut follow = Follow::new();
+        let mut f = game(READY_EXIT_STANDBY, 9, 5);
+        follow.to_switch(&mut f, 0);
+        assert_eq!((rd16(&f[4..]), f[2] >> 5), (9, 5));
+        let mut f = game(READY_EXIT_STANDBY, 10, 2);
+        follow.to_switch(&mut f, 0);
+        assert_eq!(f[2] >> 5, 6, "the tag after the last one sent");
+        let mut idle = vec![0u8; 16];
+        wr16(&mut idle, (UNI << 10) as u16 | 14);
+        follow.to_switch(&mut idle, 0);
+        assert_eq!(idle[2], 0, "an idle frame carries no tag");
+        assert!(follow.extra_round(100_000).is_none());
     }
 }

@@ -64,6 +64,11 @@
   would drop. Finding one, it joins the room as a Switch would, and its game sees the Switch's
   group under JOIN GROUP; once the game becomes a leader itself, the handheld leaves the Switch's
   room and hosts as before. The new module takes effect after a restart.
+  Tried with a real Switch: the handheld finds and joins its room, its game lists the Switch's
+  group, both walk into the Trade Center and a trade goes through. After the trade the Switch
+  leading runs one save round more than a cartridge and waited for the handheld's game to ask
+  it, which it never does, so both stood at "Communication standby": the round is now asked
+  for the game, kept out of its sight, and the later rounds' numbers mapped between the two.
   A Switch now sees the room: it takes only adverts sent to every BSSID, which the handheld's
   kernel lets no access point send, so `System/ldnadv.ko`, a small kernel module of
   Proto-Zero's own (source in `crates/omega-switch/kmod/`, and with the release under

@@ -315,6 +315,11 @@ pub struct Follow {
     slot: Option<u8>,
     next_broadcast_ms: u64,
     to_core: VecDeque<Vec<u8>>,
+    /// The trade's rounds between the Switch leading and the game, except in a group
+    /// activity; and the time of the last tick.
+    shim: Option<shim::Follow>,
+    now: u64,
+    last_sent: Vec<u8>,
 }
 
 impl Follow {
@@ -327,6 +332,9 @@ impl Follow {
             slot: None,
             next_broadcast_ms: 0,
             to_core: VecDeque::new(),
+            shim: (!shim::group_activity(beacon[12])).then(shim::Follow::new),
+            now: 0,
+            last_sent: Vec::new(),
         }
     }
 
@@ -369,7 +377,15 @@ impl Follow {
             }
             CLIENT_SEND if self.slot.is_some() => {
                 let n = ((header >> 24) as usize).min(16).min(p.len() - 12);
-                client.send(&p[12..12 + n]);
+                let mut frame = p[12..12 + n].to_vec();
+                // an exact repeat is the adapter sending it again: it goes once, untouched
+                if frame != self.last_sent {
+                    self.last_sent.clone_from(&frame);
+                    if let Some(s) = self.shim.as_mut() {
+                        s.to_switch(&mut frame, self.now);
+                    }
+                    client.send(&frame);
+                }
             }
             DISCONNECT => {
                 self.slot = None;
@@ -387,7 +403,10 @@ impl Follow {
                 ClientEvent::Accepted { slot } if self.asked && self.slot.is_none() => {
                     self.accept(slot);
                 }
-                ClientEvent::Data(d) if self.slot.is_some() => {
+                ClientEvent::Data(mut d) if self.slot.is_some() => {
+                    if let (Some(s), Some(slot)) = (self.shim.as_mut(), self.slot) {
+                        s.to_game(&mut d, usize::from(slot) + 1, self.now);
+                    }
                     let n = d.len().min(92);
                     self.to_core
                         .push_back(packet(HOST_SEND, n as u32, &d[..n], 104));
@@ -409,8 +428,23 @@ impl Follow {
         self.asked = false;
     }
 
-    /// The room's broadcast, again before the game forgets it.
-    pub fn tick(&mut self, now: u64) {
+    /// What the trade's rounds did, for the log.
+    pub fn take_notes(&mut self) -> Vec<String> {
+        self.shim
+            .as_mut()
+            .map(shim::Follow::take_notes)
+            .unwrap_or_default()
+    }
+
+    /// The room's broadcast, again before the game forgets it, and a round the Switch waits
+    /// for that the game never sends.
+    pub fn tick(&mut self, now: u64, client: &mut PiaClient) {
+        self.now = now;
+        if self.slot.is_some() {
+            if let Some(f) = self.shim.as_mut().and_then(|s| s.extra_round(now)) {
+                client.send(&f);
+            }
+        }
         if now >= self.next_broadcast_ms {
             self.next_broadcast_ms = now + FOLLOW_BROADCAST_MS;
             let mut data = [0u8; 24];
@@ -613,7 +647,8 @@ mod tests {
         let mut beacon = [0u8; 24];
         beacon[0..4].copy_from_slice(&[2, 0, 0x82, 0x13]);
         let mut f = Follow::new(beacon, 0x5150, 0x2222);
-        f.tick(0);
+        let mut c = client();
+        f.tick(0, &mut c);
         let p = f.to_core().unwrap();
         assert_eq!(
             (be32(&p[4..]), be32(&p[8..]), p.len()),
@@ -623,9 +658,9 @@ mod tests {
         let mut b = Bridge::new();
         b.from_core(&p, None, 0);
         assert_eq!(b.beacon(), Some(&beacon));
-        f.tick(500);
+        f.tick(500, &mut c);
         assert!(f.to_core().is_none());
-        f.tick(FOLLOW_BROADCAST_MS);
+        f.tick(FOLLOW_BROADCAST_MS, &mut c);
         assert!(f.to_core().is_some(), "again within gpSP's 255 frames");
     }
 
