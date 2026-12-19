@@ -75,7 +75,9 @@ impl PhonePage {
     {
         let config = Config {
             thread,
-            conns: 1,
+            // a phone asks for the page and its picture at once, and a connection just answered
+            // can still be counted for a moment; the answers still run one at a time, below
+            conns: 4,
             idle: OPEN_FOR,
             open_for: Some(OPEN_FOR),
             body_max: BODY_MAX,
@@ -276,6 +278,24 @@ pub(crate) mod tests {
         assert!(bare.starts_with("HTTP/1.1 303"), "{bare}");
         let token = url.trim_end_matches('/').rsplit('/').next().unwrap();
         assert!(bare.contains(&format!("Location: /{token}/\r\n")), "{bare}");
+    }
+
+    #[test]
+    fn a_second_connection_is_answered_while_one_is_still_open() {
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        let served = PhonePage::open(ip, hint(), || Some(b"PNG!".to_vec())).unwrap();
+        let url = served.url().to_string();
+        let at = url
+            .strip_prefix("http://")
+            .unwrap()
+            .split('/')
+            .next()
+            .unwrap();
+        // a phone's first connection, open and not yet asking, as it fetches the page
+        let _first = std::net::TcpStream::connect(at).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let picture = get(&format!("{url}screen.png"));
+        assert!(picture.ends_with("PNG!"), "{picture}");
     }
 
     /// Every page the handheld serves fits a phone's screen: laid out at the phone's own width,

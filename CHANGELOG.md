@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The phone pages take a phone's second connection.** Game Hint's page and the AI key page
+  answered one connection at a time, so a phone fetching the page and its screenshot together,
+  or asking again a moment after an answer, could be told 503 Busy; they now take four, still
+  answered one at a time.
 - **Set up from a phone or a computer.** Online, first boot's new HOW TO CONTINUE offers On a
   Phone or Computer: scan the QR code or type the address shown, and the page the handheld serves
   on the Wi-Fi sends games, BIOS files and `prod.keys` straight to the right folders, a piece at
