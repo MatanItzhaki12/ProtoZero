@@ -712,7 +712,7 @@ tasks:
     vars:
       SD: '{{.SD | default "/mnt/sdcard"}}'
     cmds:
-      - adb shell 'cat {{.SD}}/omega-zero.log'
+      - adb shell 'cat {{.SD}}/proto-zero.log'
 
   deploy:wifi:
     desc: >-

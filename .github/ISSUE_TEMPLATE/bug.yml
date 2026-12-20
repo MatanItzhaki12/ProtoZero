@@ -38,6 +38,6 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: omega-zero.log
-      description: Paste omega-zero.log from the root of the card Proto-Zero runs from.
+      label: proto-zero.log
+      description: Paste proto-zero.log from the root of the card Proto-Zero runs from.
       render: text

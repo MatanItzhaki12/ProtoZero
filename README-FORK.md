@@ -707,7 +707,7 @@ Each frame's animations step by the time between the last two frames the panel s
 their swaps returned, rather than by when the frame began, which moves with how long recent
 frames took to make.
 
-Every line of `omega-zero.log` starts with the seconds since Proto-Zero started, as
+Every line of `proto-zero.log` starts with the seconds since Proto-Zero started, as
 `[   12.345] omega-zero: …`, so the time between two lines can be read off. The log says
 where a slow frame's time went, so a hitch can be found without a debugger:
 

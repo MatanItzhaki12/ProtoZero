@@ -41,6 +41,6 @@ if [ -n "${SIM_QUOTA:-}" ]; then
 	fi
 fi
 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe OMEGA_SILENT=1 \
-	$run "$card" "$script" "$out" 2> "$out/omega-zero.log"
-grep "record:" "$out/omega-zero.log" || true
+	$run "$card" "$script" "$out" 2> "$out/proto-zero.log"
+grep "record:" "$out/proto-zero.log" || true
 ls "$out"

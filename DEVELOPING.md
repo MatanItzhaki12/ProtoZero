@@ -138,7 +138,7 @@ started:
 [   12.345] omega-zero: audio: no device
 ```
 
-On the card the log is `omega-zero.log`, and the one before is `omega-zero.log.1`.
+On the card the log is `proto-zero.log`, and the one before is `proto-zero.log.1`.
 
 ## Testing
 

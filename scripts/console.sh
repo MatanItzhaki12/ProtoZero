@@ -127,7 +127,7 @@ deploy)
 		;;
 	*) exit 1 ;;
 	esac
-	log="$sd/omega-zero-session.log"
+	log="$sd/proto-zero-session.log"
 	before="$(lines "$log")"
 	# the build running now is kept beside the new one, as Settings > Update keeps it, so a
 	# deploy that will not start can be undone: System/omega-zero.previous back over it
@@ -181,7 +181,7 @@ deploy)
 	exit 1
 	;;
 log)
-	on "cat '$sd/omega-zero.log'"
+	on "cat '$sd/proto-zero.log'"
 	;;
 *)
 	echo "usage: console.sh deploy BINARY [FILE...] | console.sh log" >&2

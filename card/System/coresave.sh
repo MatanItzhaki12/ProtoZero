@@ -39,7 +39,7 @@ echo "$(date '+%F %T') pid=$1 signal=$2 thread=$3 exe=$exe${prog:+ prog=$prog}$c
 
 if [ -n "$ours" ]; then
 	# what it said before it went down, which the next start of it writes over
-	cp "$SD/omega-zero.log" "$DIR/omega-zero.log" 2>/dev/null
+	cp "$SD/proto-zero.log" "$DIR/proto-zero.log" 2>/dev/null
 	cp "/proc/$1/maps" "$DIR/omega-zero.maps" 2>/dev/null
 fi
 

@@ -1,5 +1,5 @@
 //! omega-zero's log: one line to stderr for each thing worth knowing, which the launch script
-//! keeps as `omega-zero.log` on the card. Every line is stamped with the seconds since
+//! keeps as `proto-zero.log` on the card. Every line is stamped with the seconds since
 //! omega-zero started, so a stall or a slow start can be read off the gaps between lines, and
 //! starts with `omega-zero:` as the lines the cores print beside it do not.
 //!

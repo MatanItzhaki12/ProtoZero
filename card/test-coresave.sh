@@ -62,20 +62,20 @@ run /mnt/sdcard/System/omega-zero "third core"
 	|| { echo "cores.log did not record all three crashes" >&2; exit 1; }
 
 setup
-echo "fatal runtime error: Rust cannot catch foreign exceptions, aborting" > "$TMP/card/omega-zero.log"
+echo "fatal runtime error: Rust cannot catch foreign exceptions, aborting" > "$TMP/card/proto-zero.log"
 run "$LOADER" "core through the loader" 4321 6 omega-emu /mnt/sdcard/System/omega-zero
 [ "$(kept)" = "core through the loader" ] \
 	|| { echo "the core of omega-zero run through the loader was not saved" >&2; exit 1; }
-grep -q 'cannot catch foreign exceptions' "$TMP/card/crash/omega-zero.log" \
+grep -q 'cannot catch foreign exceptions' "$TMP/card/crash/proto-zero.log" \
 	|| { echo "the log of the run that went down was not kept" >&2; exit 1; }
 grep -q "signal=6 thread=omega-emu exe=$LOADER prog=/mnt/sdcard/System/omega-zero core=saved" \
 	"$TMP/card/crash/cores.log" \
 	|| { echo "cores.log does not name the program: [$(cat "$TMP/card/crash/cores.log")]" >&2; exit 1; }
 
 setup
-echo "omega-zero is fine" > "$TMP/card/omega-zero.log"
+echo "omega-zero is fine" > "$TMP/card/proto-zero.log"
 run "$LOADER" "another program" 4321 11 worker /usr/bin/other
-[ ! -f "$TMP/card/crash/omega-zero.log" ] \
+[ ! -f "$TMP/card/crash/proto-zero.log" ] \
 	|| { echo "kept omega-zero's log for another program run through the loader" >&2; exit 1; }
 [ ! -f "$TMP/card/crash/omega-zero.core.gz" ] \
 	|| { echo "kept a core for another program run through the loader" >&2; exit 1; }

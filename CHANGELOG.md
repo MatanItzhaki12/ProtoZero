@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The logs on the card are Proto-Zero's.** `proto-zero.log`, `proto-zero.log.1` and
+  `proto-zero-session.log` in place of the omega-zero names; the first start after the update
+  renames the old ones, and the bug form asks for `proto-zero.log`.
+
 ## Proto-Zero 3.0.1
 
 - **A new README**, with pictures of 3.0.0: the shelf drawn on made-up games with labels of
