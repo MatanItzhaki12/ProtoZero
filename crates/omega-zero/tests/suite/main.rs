@@ -49,6 +49,7 @@ mod keys;
 mod label_cuts;
 mod label_screen;
 mod label_sync;
+mod launch_script;
 mod led;
 mod levels;
 mod link_kind;

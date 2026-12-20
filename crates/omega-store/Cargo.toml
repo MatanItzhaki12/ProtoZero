@@ -1,6 +1,6 @@
 [package]
 name = "omega-store"
-version = "3.0.0"
+version = "3.0.1"
 description = "omega-zero's card: the games, settings, saves and states kept on the SD card"
 edition.workspace = true
 rust-version.workspace = true

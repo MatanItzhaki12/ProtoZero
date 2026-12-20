@@ -19,19 +19,23 @@ const GAME_KEY: [u8; 16] = [
     0x83, 0xca, 0x7f, 0xab, 0x73, 0x4c, 0x34, 0x63, 0x3b, 0x10, 0x18, 0x35, 0x26, 0xc1, 0xe8, 0x5b,
 ];
 
+/// The standard CRC-32 (IEEE), as zip and a Switch network id use it.
 pub fn crc32(data: &[u8]) -> u32 {
-    let mut crc = !0u32;
-    for &b in data {
-        crc ^= b as u32;
+    let mut table = [0u32; 256];
+    for (i, entry) in table.iter_mut().enumerate() {
+        let mut c = i as u32;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xedb8_8320
+            c = if c & 1 != 0 {
+                0xedb8_8320 ^ (c >> 1)
             } else {
-                crc >> 1
+                c >> 1
             };
         }
+        *entry = c;
     }
-    !crc
+    !data.iter().fold(!0u32, |c, &b| {
+        table[((c ^ u32::from(b)) & 0xff) as usize] ^ (c >> 8)
+    })
 }
 
 /// The session's key and network id.

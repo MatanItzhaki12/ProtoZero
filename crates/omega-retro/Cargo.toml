@@ -1,6 +1,6 @@
 [package]
 name = "omega-retro"
-version = "3.0.0"
+version = "3.0.1"
 description = "omega-zero's libretro host: loads and runs the emulator cores"
 edition.workspace = true
 rust-version.workspace = true

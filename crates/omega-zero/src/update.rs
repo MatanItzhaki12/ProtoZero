@@ -24,7 +24,7 @@
 //! reads where it stands each frame.
 
 use std::fmt::Write as _;
-use std::io::Read;
+use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, RwLock};
@@ -682,12 +682,22 @@ fn install(program: &Path, url: &str, sum_url: &str, gate: &Gate) -> Result<(), 
     if !gate.commit() {
         return Err(STOPPED);
     }
-    std::fs::write(&fresh, &bytes).map_err(|e| unwritten(&e))?;
+    write_synced(&fresh, &bytes).map_err(|e| unwritten(&e))?;
     set_executable(&fresh);
     // the running one is kept to go back to; the new one takes its name in one step
     std::fs::copy(program, &previous).map_err(|e| unwritten(&e))?;
     std::fs::rename(&fresh, program).map_err(|e| unwritten(&e))?;
+    let _ = Command::new("sync").status();
     Ok(())
+}
+
+/// `bytes` written to `path` and on the card before this returns. On FAT a rename can reach
+/// the card before the data it names, and power lost between them left a program that would
+/// not start: so each new file is on the card before it is renamed into place.
+fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut f = std::fs::File::create(path)?;
+    f.write_all(bytes)?;
+    f.sync_all()
 }
 
 /// Where the card keeps what it was given: one line a file, its sum, size, time and path.
@@ -815,7 +825,7 @@ fn install_system(
             if let Some(dir) = fresh.parent() {
                 std::fs::create_dir_all(dir).map_err(|e| unwritten(&e))?;
             }
-            std::fs::write(&fresh, &bytes).map_err(|e| unwritten(&e))?;
+            write_synced(&fresh, &bytes).map_err(|e| unwritten(&e))?;
             if file.exec {
                 set_executable(&fresh);
             }

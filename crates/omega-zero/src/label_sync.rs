@@ -351,23 +351,7 @@ pub fn label_regions(want: &Want) -> Vec<&'static str> {
 }
 
 /// The CRC-32 a ROM is known by.
-pub fn crc32(bytes: &[u8]) -> u32 {
-    let mut table = [0u32; 256];
-    for (i, entry) in table.iter_mut().enumerate() {
-        let mut c = i as u32;
-        for _ in 0..8 {
-            c = if c & 1 != 0 {
-                0xedb8_8320 ^ (c >> 1)
-            } else {
-                c >> 1
-            };
-        }
-        *entry = c;
-    }
-    !bytes.iter().fold(!0u32, |c, &b| {
-        table[((c ^ b as u32) & 0xff) as usize] ^ (c >> 8)
-    })
-}
+pub use omega_switch::pia::crc32;
 
 /// `value` as a URL's query or a form's body carries it: every byte but the plain ones as `%XX`.
 pub fn escape(value: &str) -> String {

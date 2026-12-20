@@ -314,28 +314,10 @@ impl Drop for WebServer {
     }
 }
 
-/// Bytes from the system's own random source, or, where it cannot be read, from the hasher
-/// std seeds at random, crossed with the time.
+/// Bytes from the system's own random source.
 pub fn random_bytes(n: usize) -> Vec<u8> {
     let mut out = vec![0u8; n];
-    if std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut out))
-        .is_ok()
-    {
-        return out;
-    }
-    use std::collections::hash_map::RandomState;
-    use std::hash::{BuildHasher, Hasher};
-    for (i, chunk) in out.chunks_mut(8).enumerate() {
-        let mut h = RandomState::new().build_hasher();
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        h.write_u128(now.as_nanos());
-        h.write_usize(i);
-        let bytes = h.finish().to_le_bytes();
-        chunk.copy_from_slice(&bytes[..chunk.len()]);
-    }
+    getrandom::fill(&mut out).expect("the system's random numbers");
     out
 }
 

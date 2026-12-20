@@ -1,6 +1,6 @@
 [package]
 name = "omega-zero"
-version = "3.0.0"
+version = "3.0.1"
 description = "A cartridge-shelf frontend for Anbernic H700 handhelds"
 edition.workspace = true
 rust-version.workspace = true
@@ -25,6 +25,7 @@ omega-ui = { path = "../omega-ui" }
 winit = { workspace = true, optional = true }
 cpal = { workspace = true, optional = true }
 gilrs = { workspace = true, optional = true }
+getrandom = "0.3"
 libloading = { workspace = true }
 lz4_flex = { workspace = true }
 png = { workspace = true }

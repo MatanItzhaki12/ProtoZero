@@ -1,6 +1,6 @@
 [package]
 name = "omega-power"
-version = "3.0.0"
+version = "3.0.1"
 description = "omega-zero's power: battery, backlight, lid, LED, rumble, clock and shutdown"
 edition.workspace = true
 rust-version.workspace = true

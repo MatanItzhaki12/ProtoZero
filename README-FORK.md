@@ -893,7 +893,9 @@ to releases, the latest release is offered, so a test build is left for it.
 1. A asks GitHub for the latest release. The row says *UP TO DATE*, or *GET V…* for a newer one.
 2. A again downloads that release's `omega-zero-aarch64`, checks it against the SHA-256 published
    beside it and that it is a program for the handheld, and puts it in place. The one it replaces
-   is kept as `System/omega-zero.previous`.
+   is kept as `System/omega-zero.previous`. Each new file is on the card before it takes the old
+   one's name, and should power be lost anyway and leave an omega-zero that is not a program,
+   the next start puts `omega-zero.previous` back.
 3. The row says *RESTART*: A restarts the handheld onto the new version.
 
 X on Update puts off an update offered, until the next look for one, and stops one downloading

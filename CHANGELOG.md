@@ -2,11 +2,21 @@
 
 ## Unreleased
 
+## Proto-Zero 3.0.1
+
 - **A new README**, with pictures of 3.0.0: the shelf drawn on made-up games with labels of
   their own, and the settings in several themes, taken on an RG SP. Its download links point at
   the repository's own name, MatanItzhaki12/ProtoZero, as the site's do.
 - **Updates ask for the repository by its own name**, MatanItzhaki12/ProtoZero, rather than
   counting on GitHub to send the old one on.
+- **An update survives power lost as it ends.** Each file an update brings is on the card before
+  it takes the old one's name: on FAT the name could reach the card first, and a battery dying
+  right after an update could leave an omega-zero that would not start. Should that happen
+  anyway, the launcher finds the program is not one and puts omega-zero.previous back.
+- **Fewer copies of the same code.** One CRC-32, one SHA-256 (the sha2 crate's, which Friends
+  already brought) and one source of random numbers (getrandom) in place of two or three each;
+  the setup page's and Switch Local's random numbers no longer fall back to the clock.
+
 ## Proto-Zero 3.0.0
 
 - **Nintendo DS support is gone.** 2.8.0's DS games on melonDS, its DS Game Cards and its

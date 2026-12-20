@@ -159,23 +159,8 @@ fn serve(_: Config, _: Receiver<Vec<u8>>, _: Sender<Vec<u8>>, _: &Shared, log: &
 
 #[cfg(target_os = "linux")]
 fn random<const N: usize>() -> [u8; N] {
-    use std::io::Read;
     let mut b = [0u8; N];
-    if std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut b))
-        .is_err()
-    {
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-        let mut x = t.as_nanos() as u64 | 1;
-        for v in &mut b {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            *v = x as u8;
-        }
-    }
+    getrandom::fill(&mut b).expect("the system's random numbers");
     b
 }
 

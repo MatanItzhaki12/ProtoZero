@@ -22,6 +22,12 @@ if [ -f "$SD/RUN_PROBE" ]; then
 	log "probe $(AGS_PROBE_NET_WAIT_S=15 sh "$SYS/probe.sh" 2>&1)"
 fi
 
+# power lost mid-update can leave a program that will not start: the one before it is kept
+if [ "$(head -c 4 "$SYS/omega-zero" 2>/dev/null | tail -c 3)" != "ELF" ] && [ -f "$SYS/omega-zero.previous" ]; then
+	log "omega-zero is not a program: omega-zero.previous put back"
+	cp -f "$SYS/omega-zero.previous" "$SYS/omega-zero" && sync
+fi
+
 [ -f "$SD/omega-zero.log" ] && mv -f "$SD/omega-zero.log" "$SD/omega-zero.log.1"
 log "exec $SYS/omega-zero"
 

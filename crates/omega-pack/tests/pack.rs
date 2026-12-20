@@ -27,17 +27,12 @@ fn sha256_matches_the_standard_vectors_in_pieces_or_whole() {
     );
     let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     assert_eq!(sha256::hex(b"abc"), abc);
-    let mut s = sha256::Sha256::default();
-    s.update(b"a");
-    s.update(b"bc");
-    assert_eq!(s.hex(), abc);
-    let long = vec![b'a'; 1_000_000];
-    let mut s = sha256::Sha256::default();
-    for piece in long.chunks(777) {
-        s.update(piece);
-    }
+    // a file longer than one read, so it is summed in pieces
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("long");
+    std::fs::write(&path, vec![b'a'; 1_000_000]).unwrap();
     assert_eq!(
-        s.hex(),
+        sha256::file(&path).unwrap(),
         "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
     );
 }

@@ -1,6 +1,6 @@
 [package]
 name = "omega-pack"
-version = "3.0.0"
+version = "3.0.1"
 description = "Packs the card's System folder into the manifest and data files Settings' Update fetches"
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 bsdiff = "0.2"
 lz4_flex = { workspace = true }
+sha2 = "0.11"
 
 [dev-dependencies]
 tempfile = { workspace = true }
