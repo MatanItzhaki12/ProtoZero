@@ -13,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use omega_store::atomic_write;
+
 use crate::lock;
 
 /// Where every request is sent.
@@ -118,16 +120,28 @@ fn cached(dir: &Path, key: &str) -> Option<Vec<u8>> {
 
 fn keep(dir: &Path, key: &str, body: &[u8]) {
     let _ = std::fs::create_dir_all(dir.join("cache"));
-    let path = dir.join("cache").join(format!("{key}.json"));
-    let part = path.with_extension("part");
-    if std::fs::write(&part, body).is_ok() {
-        let _ = std::fs::rename(&part, &path);
-    }
+    let _ = atomic_write(&dir.join("cache").join(format!("{key}.json")), body);
 }
 
 fn succeeded(body: &[u8]) -> bool {
     let text = String::from_utf8_lossy(body);
     text.contains("\"Success\":true")
+}
+
+/// The site has this unlock: it took it now, or, by the words clients are to look for, had it
+/// already, which it answers as a failure.
+fn has_unlock(body: &[u8]) -> bool {
+    succeeded(body) || String::from_utf8_lossy(body).contains("User already has")
+}
+
+/// pending.txt as it stands: none kept is empty. A card that cannot be read is an error, so
+/// what it holds is never written over with less.
+fn read_pending(dir: &Path) -> std::io::Result<String> {
+    match std::fs::read(dir.join(PENDING)) {
+        Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e),
+    }
 }
 
 /// A request is about to go out: notes the game a session starts for.
@@ -176,10 +190,10 @@ pub fn answer_offline(post: &str, scores: (u32, u32)) -> Option<(c_int, Vec<u8>)
             ]
             .join("\t");
             let _held = lock(&PENDING_FILE);
-            let mut text = std::fs::read_to_string(dir.join(PENDING)).unwrap_or_default();
+            let mut text = read_pending(&dir).ok()?;
             text.push_str(&line);
             text.push('\n');
-            std::fs::write(dir.join(PENDING), text).ok()?;
+            atomic_write(&dir.join(PENDING), text.as_bytes()).ok()?;
             if let Some(game) = lock(&GAME).clone() {
                 note_unlock(&dir, &game, id, hardcore);
             }
@@ -249,15 +263,15 @@ pub fn pending() -> Vec<Pending> {
     let Some(dir) = store() else {
         return Vec::new();
     };
-    std::fs::read_to_string(dir.join(PENDING))
+    read_pending(&dir)
         .unwrap_or_default()
         .lines()
         .filter_map(parse)
         .collect()
 }
 
-/// Sends the kept unlocks, on a thread of its own, once at a time: each the site answers leaves
-/// the file; with the network gone again the rest stay. `award` makes an unlock's request, the
+/// Sends the kept unlocks, on a thread of its own, once at a time: each the site has leaves the
+/// file; one it refuses stays, and with the network gone again so do the rest. `award` makes an unlock's request, the
 /// seconds since it was earned given; `fetch` sends it; `done` hears how many were sent.
 pub fn send_pending(
     award: impl Fn(&Pending, u32) -> Option<String> + Send + 'static,
@@ -291,10 +305,9 @@ fn send_now(award: &dyn Fn(&Pending, u32) -> Option<String>, fetch: Fetch) -> us
         let Some(post) = award(&p, ago) else {
             continue;
         };
-        let (status, _) = fetch(URL, &post, FORM);
+        let (status, body) = fetch(URL, &post, FORM);
         match status {
-            // answered: awarded, or already had, or never to be; it leaves the file
-            200 => sent += 1,
+            200 if has_unlock(&body) => sent += 1,
             // the network is gone again: this one and the rest wait for the next time
             s if s <= 0 => break,
             _ => continue,
@@ -307,7 +320,9 @@ fn send_now(award: &dyn Fn(&Pending, u32) -> Option<String>, fetch: Fetch) -> us
 /// Takes one unlock out of the file, as it stands now: an unlock kept while sending stays.
 fn drop_pending(dir: &Path, gone: &Pending) {
     let _held = lock(&PENDING_FILE);
-    let text = std::fs::read_to_string(dir.join(PENDING)).unwrap_or_default();
+    let Ok(text) = read_pending(dir) else {
+        return;
+    };
     let mut dropped = false;
     let rest: String = text
         .lines()
@@ -321,7 +336,7 @@ fn drop_pending(dir: &Path, gone: &Pending) {
             rest.push('\n');
             rest
         });
-    let _ = std::fs::write(dir.join(PENDING), rest);
+    let _ = atomic_write(&dir.join(PENDING), rest.as_bytes());
 }
 
 #[cfg(test)]
@@ -450,6 +465,42 @@ mod tests {
             let fetch = |_: &str, _: &str, _: &str| (200, b"{\"Success\":true}".to_vec());
             assert_eq!(send_now(&award, &fetch), 2);
             assert!(pending().is_empty());
+        });
+    }
+
+    #[test]
+    fn a_kept_unlock_the_site_refuses_stays_and_one_it_had_leaves() {
+        with_store(|_| {
+            for a in [1, 2, 3] {
+                answer_offline(&format!("r=awardachievement&u=Ash&t=tok&a={a}&h=0"), (0, 0));
+            }
+            let award = |p: &Pending, _ago: u32| Some(format!("r=awardachievement&a={}", p.id));
+            // refused with a 200, had already, and refused by its status
+            let fetch = |_: &str, post: &str, _: &str| match post.chars().last() {
+                Some('1') => (200, br#"{"Success":false,"Error":"Busy"}"#.to_vec()),
+                Some('2') => (
+                    200,
+                    br#"{"Success":false,"Error":"User already has this achievement unlocked."}"#
+                        .to_vec(),
+                ),
+                _ => (401, br#"{"Success":false}"#.to_vec()),
+            };
+            assert_eq!(send_now(&award, &fetch), 1);
+            let left: Vec<u32> = pending().iter().map(|p| p.id).collect();
+            assert_eq!(left, [1, 3]);
+        });
+    }
+
+    #[test]
+    fn kept_unlocks_that_cannot_be_read_are_not_written_over() {
+        with_store(|dir| {
+            // a folder in its place stands for a card that will not read
+            std::fs::create_dir(dir.join(PENDING)).unwrap();
+            assert_eq!(
+                answer_offline("r=awardachievement&u=Ash&t=tok&a=1&h=0", (0, 0)),
+                None
+            );
+            assert!(dir.join(PENDING).is_dir());
         });
     }
 

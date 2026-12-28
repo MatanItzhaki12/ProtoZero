@@ -1036,7 +1036,12 @@ fn fetch(url: &str, post: Option<&str>, content_type: &str, agent: &str) -> (c_i
     let Ok(out) = child.wait_with_output() else {
         return (RETRYABLE, Vec::new());
     };
-    let (status, body) = answer_of(&out.stdout);
+    // cut off as it came: curl still prints the status it began with, and half an answer kept
+    // for playing offline would take a whole one's place
+    let (status, body) = match out.status.success() {
+        true => answer_of(&out.stdout),
+        false => (RETRYABLE, Vec::new()),
+    };
     match (status > 0, host) {
         (true, Some((name, _))) => {
             if let Some(ip) = remote_ip_of(&out.stdout) {
@@ -1096,6 +1101,23 @@ pub fn answer_of(out: &[u8]) -> (c_int, Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn an_answer_cut_off_is_no_answer() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            let (mut conn, _) = listener.accept().unwrap();
+            let _ = conn.read(&mut [0u8; 4096]);
+            let _ = conn.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"Success\":true,\"Sets\":[",
+            );
+        });
+        assert_eq!(fetch(&url, None, "", "test"), (RETRYABLE, Vec::new()));
+        server.join().unwrap();
+    }
 
     #[test]
     fn the_status_is_the_line_after_the_body() {

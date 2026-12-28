@@ -50,10 +50,10 @@ wait 40
 shot shelf-scrolled
 tap left
 wait 40
-down start
+down menu
 wait 8
 shot slide-to-settings
-up start
+up menu
 wait 60
 down b
 wait 8
@@ -72,102 +72,10 @@ wait 90
 shot core-picker
 tap b
 wait 60
-tap start
+tap menu
 wait 60
 shot settings
 tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap a
-settle
-wait 30
-shot background
-tap right
-wait 10
-settle
-wait 10
-shot background-bits
-tap right
-wait 10
-tap down
-wait 10
-tap right
-wait 10
-tap right
-wait 10
-settle
-wait 10
-shot background-solid
-tap left
-wait 10
-tap left
-wait 10
-tap up
-wait 10
-tap right
-wait 10
-tap up
-wait 10
-tap right
-wait 10
-settle
-wait 10
-shot theme-thin
-tap b
-wait 30
-tap b
-wait 60
-settle
-shot shelf-thin
-tap start
-wait 60
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap a
-settle
-wait 30
-tap up
-wait 10
-tap left
-wait 10
-tap b
-wait 30
-tap down
-wait 10
-settle
-shot settings-scrolled
-tap up
-wait 10
-tap up
-wait 10
-tap up
 wait 10
 down a
 wait 8
@@ -230,21 +138,22 @@ settle
 shot network-ssh-off
 tap left
 wait 10
-tap left
-wait 10
 settle
-shot network-ssh-info
-tap a
+shot network-ssh-on
+tap y
 settle
-wait 30
+wait 60
+settle
 shot ssh
 tap b
-wait 30
+wait 60
 tap b
 wait 30
 settle
 wait 10
 shot settings-network
+tap down
+wait 10
 tap down
 wait 10
 settle
@@ -289,17 +198,93 @@ tap up
 wait 10
 tap up
 wait 10
-tap a
-settle
-wait 60
-shot clock
-tap b
-wait 60
 tap up
 wait 10
 tap a
 settle
-wait 30
+wait 60
+settle
+shot clock
+tap b
+wait 60
+tap down
+wait 10
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+shot set-up
+tap b
+wait 60
+tap down
+wait 10
+tap down
+wait 10
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+look about
+tap b
+wait 60
+tap down
+wait 10
+settle
+shot settings-configs
+tap a
+settle
+wait 60
+settle
+shot display
+tap b
+wait 60
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+shot gameplay
+tap b
+wait 60
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+shot shelf-settings
+tap down
+wait 10
+tap down
+wait 10
+tap down
+wait 10
+tap down
+wait 10
+tap down
+wait 10
+tap down
+wait 10
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+shot theme
+tap b
+wait 60
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
 shot labels
 tap a
 wait 6
@@ -324,21 +309,34 @@ shot labels-working
 tap a
 wait 10
 tap b
-wait 30
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
-tap down
-wait 10
+wait 60
+tap b
+wait 60
 tap down
 wait 10
 tap a
 settle
-wait 90
-look about
+wait 60
+settle
+shot achievements
+tap b
+wait 60
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+look friends
+tap b
+wait 60
+tap down
+wait 10
+tap a
+settle
+wait 60
+settle
+look saves
 tap b
 wait 60
 tap b
@@ -406,19 +404,6 @@ tap r1
 wait 30
 hold power 80
 wait 60
-shot power-menu
-tap a
-wait 30
-shot restarting
-boot
-wait 120
-lit
-hold power 80
-wait 60
-tap down
-wait 10
-tap a
-wait 30
 shot powering-off
 ";
 
@@ -887,7 +872,11 @@ fn main() {
             }
             Step::Lit => {
                 let mut left = LIT_FRAMES;
-                while frontend.app().screen_power() < 1.0 && left > 0 {
+                // the core draws its first frame in its own time, not the script's
+                while (frontend.app().screen_power() < 1.0 || !frontend.app().game_visible())
+                    && left > 0
+                {
+                    std::thread::sleep(Duration::from_millis(1));
                     tick(&mut frontend, &mut compositor, &mut input, &mut frame);
                     left -= 1;
                 }

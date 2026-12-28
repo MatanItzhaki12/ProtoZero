@@ -205,3 +205,14 @@ fn slots_cart_shell_txt_is_read_and_the_ini_wins_over_it() {
     );
     assert_eq!(shell("Both"), ShellChoice::parse("auto 222222 clear"));
 }
+
+#[test]
+fn a_choice_is_never_saved_over_a_file_that_will_not_read() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Labels")).unwrap();
+    let path = d.path().join(omega_store::LABELS_SHELL_FILE);
+    let latin1 = b"Pok\xe9mon = auto e2b413 clear\n";
+    std::fs::write(&path, latin1).unwrap();
+    assert!(omega_store::write_choice(d.path(), "Emerald", None).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), latin1);
+}

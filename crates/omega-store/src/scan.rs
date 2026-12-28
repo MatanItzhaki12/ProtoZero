@@ -95,9 +95,7 @@ pub fn scan(root: &Path) -> Result<Vec<Cart>, StoreError> {
             });
         }
     }
-    carts.sort_by(|a, b| {
-        (a.platform as u8, sort_key(&a.stem)).cmp(&(b.platform as u8, sort_key(&b.stem)))
-    });
+    carts.sort_by_cached_key(|c| (c.platform as u8, sort_key(&c.stem)));
     Ok(carts)
 }
 

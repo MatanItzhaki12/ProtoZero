@@ -90,14 +90,8 @@ pub fn write_choice(
     stem: &str,
     choice: Option<ShellChoice>,
 ) -> std::io::Result<()> {
-    let path = root.join(LABELS_SHELL_FILE);
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
     let value = choice.map_or_else(|| "auto".to_string(), |c| c.to_value());
-    let text = crate::ini::set(&text, stem, Some(&value))?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    crate::atomic_write(&path, text.as_bytes())
+    crate::ini::write(root, LABELS_SHELL_FILE, stem, &value)
 }
 
 pub fn key(stem: &str) -> String {

@@ -791,6 +791,10 @@ browser: both open the same page, served by the handheld itself on the home Wi-F
 no internet. Under the code the handheld says how many files have arrived and which one is on
 its way; **Done** leaves.
 
+- The page goes in steps, one open at a time: Games, BIOS files, Switch keys, RetroAchievements,
+  ScreenScraper and Game Hint's AI. Each has a place for what it asks for and its own **Skip**,
+  and a tap opens any of them again. The GBA BIOS and `prod.keys` places keep what they are
+  given under the right name, whatever the file was called.
 - **Games and BIOS files.** Pick or drop files and each goes where it belongs, decided on the
   handheld by its name: `.gba`, `.gb`, `.gbc`, `.sfc`/`.smc` to their system's folder, a
   PlayStation game's `.cue`, `.bin` and `.m3u` to `Games/PS1`, a PSP game's `.iso` and `.cso` to

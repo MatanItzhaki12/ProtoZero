@@ -140,7 +140,7 @@ fn controls_says_what_the_shelf_and_a_gba_game_do_with_each_button() {
             ("SELECT+Y", "COLOR"),
             ("SELECT+A B", "SCREEN FILTER"),
             ("VOL+ VOL-", "MUTE"),
-            ("HOLD POWER", "POWER MENU"),
+            ("HOLD POWER", "POWER OFF"),
         ]
     );
 }
@@ -185,7 +185,7 @@ fn a_snes_game_rewinds_and_fast_forwards_but_neither_links_nor_corrects_colour()
             ("SELECT+L1", "LOAD STATE"),
             ("SELECT+R1", "SAVE STATE"),
             ("VOL+ VOL-", "MUTE"),
-            ("HOLD POWER", "POWER MENU"),
+            ("HOLD POWER", "POWER OFF"),
         ]
     );
 }
@@ -208,7 +208,7 @@ fn a_playstation_game_fast_forwards_on_select_r2_and_swaps_discs() {
             ("SELECT+L1", "LOAD STATE"),
             ("SELECT+R1", "SAVE STATE"),
             ("VOL+ VOL-", "MUTE"),
-            ("HOLD POWER", "POWER MENU"),
+            ("HOLD POWER", "POWER OFF"),
         ]
     );
 }

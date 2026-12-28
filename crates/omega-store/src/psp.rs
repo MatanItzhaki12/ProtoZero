@@ -199,6 +199,11 @@ pub struct Cso {
 /// alignment of the blocks, and two bytes unused.
 const CSO_HEADER: usize = 24;
 
+/// The largest block and alignment taken: far past what any tool writes, and small enough that
+/// a damaged file's numbers never ask for more memory than the handheld has.
+const CSO_BLOCK_MAX: u32 = 1024 * 1024;
+const CSO_ALIGN_MAX: u8 = 16;
+
 impl Cso {
     pub fn open(path: &Path) -> Option<Cso> {
         let mut file = File::open(path).ok()?;
@@ -209,7 +214,12 @@ impl Cso {
         }
         let total = u64::from_le_bytes(head[8..16].try_into().ok()?);
         let block = le32(&head[16..]);
-        if block == 0 || !(block as usize).is_multiple_of(USER) {
+        let align = head[21];
+        if block == 0
+            || block > CSO_BLOCK_MAX
+            || !(block as usize).is_multiple_of(USER)
+            || align > CSO_ALIGN_MAX
+        {
             return None;
         }
         let blocks = total.div_ceil(block as u64) as usize;
@@ -220,7 +230,7 @@ impl Cso {
         Some(Cso {
             file,
             block,
-            align: head[21],
+            align,
             index: raw.chunks_exact(4).map(le32).collect(),
         })
     }
@@ -233,12 +243,18 @@ impl Cso {
         let plain = this & 0x8000_0000 != 0;
         let start = ((this & 0x7fff_ffff) as u64) << self.align;
         let end = ((next & 0x7fff_ffff) as u64) << self.align;
-        let mut stored = vec![0u8; end.checked_sub(start)? as usize];
+        // a block is stored in little more than its own size, then padded to the alignment
+        let most = 2 * u64::from(self.block) + (1 << self.align);
+        let len = end.checked_sub(start).filter(|len| *len <= most)?;
+        let mut stored = vec![0u8; len as usize];
         self.file.seek(SeekFrom::Start(start)).ok()?;
         self.file.read_exact(&mut stored).ok()?;
         let block = match plain {
             true => stored,
-            false => miniz_oxide::inflate::decompress_to_vec(&stored).ok()?,
+            false => {
+                miniz_oxide::inflate::decompress_to_vec_with_limit(&stored, self.block as usize)
+                    .ok()?
+            }
         };
         let within = (at % self.block as u64) as usize;
         block.get(within..within + USER)?.try_into().ok()
@@ -361,6 +377,24 @@ mod tests {
         let cso_path = d.path().join("Lumines.cso");
         std::fs::write(&cso_path, cso(&umd("ULUS10046", "LUMINES"))).unwrap();
         assert_eq!(info(&cso_path).map(|s| s.id), Some("ULUS10046".into()));
+    }
+
+    #[test]
+    fn a_damaged_compressed_image_is_not_taken_at_its_word() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("Damaged.cso");
+        let good = cso(&umd("ULUS10046", "LUMINES"));
+        // the block after the descriptor's starts terabytes on: the memory for one that long, on
+        // the alignment as it is or past any real one, is more than there is, and asking for it
+        // ends the program
+        let next = CSO_HEADER + 17 * 4;
+        for align in [CSO_ALIGN_MAX, 24] {
+            let mut bad = good.clone();
+            bad[21] = align;
+            bad[next..next + 4].copy_from_slice(&0x7fff_ffffu32.to_le_bytes());
+            std::fs::write(&path, bad).unwrap();
+            assert_eq!(info(&path), None, "alignment {align}");
+        }
     }
 
     #[test]

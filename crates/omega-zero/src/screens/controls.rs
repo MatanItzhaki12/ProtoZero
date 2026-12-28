@@ -110,7 +110,7 @@ impl ControlsView {
         if platform.owns_shoulders() {
             game.push(("L1 R1", "PICTURE SIZE"));
         }
-        game.extend([("VOL+ VOL-", "MUTE"), ("HOLD POWER", "POWER MENU")]);
+        game.extend([("VOL+ VOL-", "MUTE"), ("HOLD POWER", "POWER OFF")]);
 
         ControlsView {
             title: "CONTROLS",

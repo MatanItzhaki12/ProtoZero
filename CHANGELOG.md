@@ -5,6 +5,20 @@
 - **The logs on the card are Proto-Zero's.** `proto-zero.log`, `proto-zero.log.1` and
   `proto-zero-session.log` in place of the omega-zero names; the first start after the update
   renames the old ones, and the bug form asks for `proto-zero.log`.
+- **The setup page goes in steps.** Games, BIOS files, a Switch's `prod.keys`, RetroAchievements,
+  ScreenScraper and Game Hint's AI key each have a step of their own, with a place for each file
+  and a Skip. A GBA BIOS or a `prod.keys` sent to its place is kept under the right name whatever
+  it was called. A handheld busy for a moment no longer turns a file away for good, and a file
+  whose last piece landed as the Wi-Fi dropped no longer stays at Sending.
+- **Achievements earned offline are kept until the site has them.** One the site refused was
+  taken off the list as if sent. The list also survives power lost as it is written, and a card
+  that will not read never has it written over.
+- **A download cut off partway is a failed one.** Half an achievement list could take the place of
+  the whole one kept for playing offline, and half a label could go on a cart.
+- **A damaged `.cso` no longer takes Proto-Zero down** as the shelf looks at it.
+- **Saving a cart's look never wipes the others.** With a `Labels/cart_shell.ini` that is not
+  UTF-8, as some editors save it, the cart editor refuses to save, and leaves the file be.
+- **CONTROLS says what holding POWER does**: it powers off.
 
 ## Proto-Zero 3.0.1
 

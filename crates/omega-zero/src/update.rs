@@ -987,9 +987,10 @@ fn fetch_with(url: &str, extra: &[&str], gate: Option<&Gate>) -> Fetched {
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    let _ = child.wait();
+    // one cut off as it came fails, though curl prints the 200 it began with
+    let whole = child.wait().is_ok_and(|status| status.success());
     match reader.join() {
-        Ok((true, out)) => answered(&out),
+        Ok((true, out)) if whole => answered(&out),
         _ => Fetched::Unreachable,
     }
 }

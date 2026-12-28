@@ -830,7 +830,11 @@ fn curl(url: &str, form: Option<&str>) -> Option<(u16, Vec<u8>)> {
         config.push_str("\"\n");
     }
     child.stdin.take()?.write_all(config.as_bytes()).ok()?;
-    let out = child.wait_with_output().ok()?;
+    // one cut off as it came fails, though curl prints the 200 it began with
+    let out = child
+        .wait_with_output()
+        .ok()
+        .filter(|out| out.status.success())?;
     let split = out.stdout.iter().rposition(|&b| b == b'\n')?;
     let status: u16 = std::str::from_utf8(&out.stdout[split + 1..])
         .ok()?
